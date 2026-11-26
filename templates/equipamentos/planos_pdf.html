@@ -1,0 +1,751 @@
+{% extends 'base.html' %}
+{% block title %}Planos Preventivos — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+/* ── Estilos específicos desta tela ── */
+.pp-wrap { overflow-x: auto; }
+
+.pp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .72rem;
+  table-layout: fixed;
+}
+.pp-table th, .pp-table td {
+  border: 1px solid #cbd5e1;
+  padding: 3px 4px;
+  vertical-align: middle;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* Coluna Atividade — alinhada à esquerda e com mais espaço */
+.pp-table td.col-ativ, .pp-table th.col-ativ {
+  text-align: left;
+  width: 200px;
+  white-space: normal;
+  word-break: break-word;
+}
+/* Cabeçalho de mês (colspan=2) */
+.pp-table th.th-mes {
+  background: #1e3a8a;
+  color: #fff;
+  font-size: .65rem;
+  padding: 3px 1px;
+}
+/* Sub-cabeçalho Plan/Exec */
+.pp-table th.th-sub {
+  background: #334155;
+  color: #fff;
+  font-size: .6rem;
+  padding: 2px 1px;
+  width: 28px;
+}
+/* Linha de cabeçalho dos nomes da atividade / última exec */
+.pp-table th.th-info {
+  background: #0f172a;
+  color: #fff;
+}
+/* Linha de seção do plano */
+.pp-table tr.tr-plano td {
+  background: #dbeafe;
+  font-weight: 700;
+  text-align: left;
+  padding: 4px 6px;
+  font-size: .73rem;
+  color: #1e3a8a;
+  border-top: 2px solid #1e3a8a;
+}
+/* Plano externo — fundo âmbar */
+.pp-table tr.tr-plano.tr-ext td {
+  background: #fef3c7;
+  color: #78350f;
+  border-top-color: #f59e0b;
+}
+/* Badge de frequência na linha do plano */
+.freq-badge {
+  display: inline-block;
+  background: #1e3a8a;
+  color: #fff;
+  font-size: .65rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.ext-badge {
+  display: inline-block;
+  background: #f59e0b;
+  color: #fff;
+  font-size: .63rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+/* Linhas de checklist */
+.pp-table tr.tr-item td {
+  background: #fff;
+}
+.pp-table tr.tr-item:nth-child(even) td {
+  background: #f8fafc;
+}
+/* Células de planejado */
+.cell-plan { color: #1e3a8a; font-weight: 700; font-size: .8rem; }
+/* Células de executado */
+.cell-exec          { color: #059669; font-weight: 700; font-size: .68rem; }
+.cell-exec-pendente { color: #d97706; font-weight: 700; font-size: .68rem; }
+/* Sem planejamento */
+.cell-empty { color: #e2e8f0; }
+/* Coluna última execução */
+.col-ult { width: 68px; font-size: .65rem; }
+/* Linha de conferência do líder */
+.tr-conf td {
+  background: #faf5ff;
+  font-size: .62rem;
+  color: #7c3aed;
+  border-top: 1px dashed #c4b5fd;
+}
+.conf-ok  { color: #059669; font-weight: 700; font-size: .65rem; white-space: nowrap; }
+.conf-btn {
+  background: none; border: 1px solid #c4b5fd; border-radius: 3px;
+  color: #7c3aed; cursor: pointer; font-size: .65rem; padding: 1px 4px;
+  white-space: nowrap;
+}
+.conf-btn:hover { background: #ede9fe; }
+.conf-uncheck { color: #a78bfa; font-size: .6rem; background: none; border: none; cursor: pointer; padding: 0 2px; }
+.conf-uncheck:hover { color: #dc2626; }
+
+/* ── Histórico de execuções ── */
+.hist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .80rem;
+}
+.hist-table th {
+  background: #1e3a8a;
+  color: #fff;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+.hist-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 6px 8px;
+  vertical-align: top;
+}
+.hist-table tr:nth-child(even) td { background: #f8fafc; }
+.hist-table tr:hover td { background: #eff6ff; }
+.hist-plano-label {
+  display: inline-block;
+  background: #dbeafe;
+  color: #1e3a8a;
+  border-radius: 4px;
+  padding: 1px 7px;
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hist-status-validada  { color:#059669; font-weight:600 }
+.hist-status-executada { color:#d97706; font-weight:600 }
+.hist-status-reprovada { color:#dc2626; font-weight:600 }
+.hist-assinatura {
+  font-family: monospace;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: .78rem;
+  color: #334155;
+}
+.hist-horimetro {
+  background: #f3e8ff;
+  color: #7c3aed;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: .78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── Impressão A4 Paisagem ── */
+@media print {
+  .no-print, .sidebar, .topbar, .flash-container { display: none !important; }
+  .conf-btn, .conf-uncheck { display: none !important; }
+  .tr-conf td { background: #faf5ff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .card { box-shadow: none; border: none; }
+  .pp-table { font-size: .62rem; }
+  .pp-table th, .pp-table td { padding: 2px 3px; }
+  .pp-table td.col-ativ { width: 160px; }
+  .pp-table th.th-sub { width: 24px; }
+  .col-ult { width: 58px; }
+  .freq-badge  { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ext-badge   { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pp-table tr.tr-plano.tr-ext td { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fef3c7 !important; }
+  .print-header { display: flex !important; }
+  .print-title {
+    font-size: 1rem; font-weight: 700; margin-bottom: .3rem; color: #1e3a8a;
+  }
+  .print-sub { font-size: .75rem; color: #475569; margin-bottom: .5rem; }
+  @page { size: A4 landscape; margin: .7cm 1cm; }
+}
+.print-header { display: none; }
+.print-logo { height: 48px; width: auto; margin-right: 1rem; object-fit: contain; }
+.print-logo-fallback { font-size: 1.3rem; font-weight: 800; color: #1e3a8a; margin-right: 1rem; letter-spacing: .05em; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Cabeçalho de impressão -->
+<div class="print-header" style="align-items:center;border-bottom:2px solid #1e3a8a;padding-bottom:.4rem;margin-bottom:.4rem">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}" class="print-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="print-logo-fallback" style="display:none">SCREW</span>
+  <div style="flex:1">
+    <div class="print-title">Planos de Manutenção Preventiva</div>
+    <div class="print-sub">
+      Equipamento: <strong>{{ eq.codigo|cod_curto }}</strong> — {{ eq.nome }} &nbsp;|&nbsp;
+      Setor: {{ eq.setor_nome or '—' }} &nbsp;|&nbsp;
+      Fábrica: {{ eq.fabrica }} &nbsp;|&nbsp;
+      Ano: <strong>{{ ano }}</strong> &nbsp;|&nbsp;
+      <strong>Rev. {{ "%02d"|format(eq.revisao_planos or 0) }}</strong> &nbsp;|&nbsp;
+      Emissão: <script>document.write(new Date().toLocaleDateString('pt-BR'))</script>
+    </div>
+  </div>
+</div>
+
+<!-- Barra de ações (não impressa) -->
+<div class="page-header no-print">
+  <h2>📅 Planos Preventivos — <code>{{ eq.codigo|cod_curto }}</code> {{ eq.nome }}</h2>
+  <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+    <!-- Revisão vigente + botão configurar -->
+    <div style="display:flex;align-items:center;gap:.4rem;background:#e0e7ff;border-radius:.375rem;padding:.3rem .75rem">
+      <span style="color:#3730a3;font-weight:700;font-size:.85rem">Rev. {{ "%02d"|format(eq.revisao_planos or 0) }}</span>
+      <button onclick="toggleRevForm()" type="button"
+              style="background:none;border:none;cursor:pointer;color:#3730a3;font-size:.85rem;padding:0;line-height:1"
+              title="Configurar revisão">✏</button>
+    </div>
+    <label style="font-size:.85rem;font-weight:600;margin:0">Ano:</label>
+    <select class="form-control" style="width:auto" onchange="location.href='?ano='+this.value">
+      {% for a in anos_disp %}
+      <option value="{{ a }}" {% if a==ano %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF (A4 Paisagem)</button>
+    <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-secondary">← Equipamento</a>
+  </div>
+</div>
+
+<!-- Painel de configuração de revisão (inline, toggle) -->
+<div id="div_rev_form" class="no-print" style="display:none;margin-bottom:1rem">
+  <div class="card" style="border:2px solid #c7d2fe">
+    <div style="background:#e0e7ff;color:#3730a3;padding:.6rem 1rem;font-weight:600;display:flex;justify-content:space-between;align-items:center">
+      <span>🔖 Configurar Revisão dos Planos — <code>{{ eq.codigo|cod_curto }}</code> {{ eq.nome }}</span>
+      <button type="button" onclick="toggleRevForm()"
+              style="background:none;border:none;cursor:pointer;color:#3730a3;font-size:1.2rem;line-height:1">×</button>
+    </div>
+    <div style="padding:1rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
+      <!-- Formulário -->
+      <div>
+        <form method="POST" action="{{ url_for('equipamentos.revisao_definir', eid=eq.id) }}">
+          <div style="margin-bottom:.75rem">
+            <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">
+              Revisão vigente atual:
+              <span style="background:#3730a3;color:#fff;padding:.1rem .6rem;border-radius:4px;font-size:.8rem;margin-left:.3rem">
+                Rev. {{ "%02d"|format(eq.revisao_planos or 0) }}
+              </span>
+            </label>
+          </div>
+          <div style="margin-bottom:.75rem">
+            <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">
+              Definir nova revisão: <span style="color:red">*</span>
+            </label>
+            <input type="number" name="revisao" class="form-control"
+                   value="{{ (eq.revisao_planos or 0) + 1 }}" min="0" required
+                   style="width:100px">
+            <small style="color:#64748b">Informe o número (ex: 1 = Rev. 01, 2 = Rev. 02)</small>
+          </div>
+          <div style="margin-bottom:.75rem">
+            <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Motivo (opcional):</label>
+            <input type="text" name="motivo" class="form-control"
+                   placeholder="Ex: Inclusão de atividade semestral conforme norma interna">
+          </div>
+          <div style="display:flex;gap:.5rem">
+            <button type="submit" class="btn btn-primary">💾 Salvar Revisão</button>
+            <button type="button" onclick="toggleRevForm()" class="btn btn-secondary">Cancelar</button>
+          </div>
+        </form>
+      </div>
+      <!-- Histórico de revisões -->
+      <div>
+        <div style="font-size:.85rem;font-weight:600;margin-bottom:.5rem;color:#374151">Histórico de Revisões:</div>
+        {% if eq_revisoes %}
+        <table style="width:100%;font-size:.78rem;border-collapse:collapse">
+          <thead>
+            <tr style="background:#f1f5f9">
+              <th style="padding:4px 8px;text-align:left">Revisão</th>
+              <th style="padding:4px 8px;text-align:left">Data</th>
+              <th style="padding:4px 8px;text-align:left">Usuário</th>
+              <th style="padding:4px 8px;text-align:left">Motivo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in eq_revisoes %}
+            <tr style="border-bottom:1px solid #e2e8f0">
+              <td style="padding:4px 8px;font-weight:700;color:#3730a3">Rev. {{ "%02d"|format(r.revisao) }}</td>
+              <td style="padding:4px 8px">{{ r.criado_em[:10]|br_date }}</td>
+              <td style="padding:4px 8px">{{ r.usuario_nome or '—' }}</td>
+              <td style="padding:4px 8px;color:#64748b;font-style:italic">{{ r.motivo or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div style="color:#94a3b8;font-size:.82rem;font-style:italic">
+          Nenhuma revisão registrada ainda. Use o formulário ao lado para definir a primeira.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Legenda -->
+<div class="no-print" style="margin-bottom:.75rem;font-size:.83rem;color:#475569">
+  <strong>P</strong> = Planejado &nbsp;|&nbsp;
+  <strong style="color:#059669">DD</strong> = Executada e validada &nbsp;|&nbsp;
+  <strong style="color:#d97706">DD</strong> = Registrada (ag. validação) &nbsp;|&nbsp;
+  <strong style="color:#7c3aed">Conf. Líder</strong> = Conferência mensal do líder (quinzenal ou mais espaçado) &nbsp;|&nbsp;
+  Manutenções diárias e semanais não exigem conferência.
+</div>
+
+{% if planos_grid %}
+<div class="card pp-wrap">
+  <table class="pp-table">
+    <!-- ── CABEÇALHO ── -->
+    <thead>
+      <!-- Linha 1: nomes dos meses -->
+      <tr>
+        <th class="th-info col-ativ" rowspan="2">Atividade / Checklist</th>
+        {% for m in MESES %}
+        <th class="th-mes" colspan="2">{{ m }}</th>
+        {% endfor %}
+        <th class="th-info col-ult" rowspan="2">Últ. Exec.</th>
+      </tr>
+      <!-- Linha 2: P / E por mês -->
+      <tr>
+        {% for m in MESES %}
+        <th class="th-sub" title="Planejado {{ m }}">P</th>
+        <th class="th-sub" title="Executado {{ m }}">E</th>
+        {% endfor %}
+      </tr>
+    </thead>
+
+    <tbody>
+    {% for item in planos_grid %}
+      {% set p = item.plano %}
+      {% set meses_plan = item.meses_plan %}
+      {% set meses_exec = item.meses_exec %}
+      {% set itens = item.checklist %}
+      {% set ultima_exec = item.ultima_exec %}
+      {% set freq = item.freq_label %}
+      {% set is_hor = item.is_horimetro %}
+      {% set is_ext = p.manutencao_externa %}
+
+      <!-- ── Linha de cabeçalho do plano ── -->
+      <tr class="tr-plano{{ ' tr-ext' if is_ext else '' }}">
+        <td colspan="{{ total_cols }}">
+          {% if is_ext %}<span class="ext-badge">🔔 EXT</span>{% endif %}
+          <span class="freq-badge" style="{% if is_hor or item.is_duplo %}background:#7c3aed{% elif item.is_quando_necessario %}background:#059669{% elif is_ext %}background:#b45309{% endif %}">{{ freq }}</span>
+          {{ p.nome }}
+          {% if p.descricao and p.descricao != 'None' %} — <em style="font-weight:400;color:#78350f">{{ p.descricao }}</em>{% endif %}
+          {% if is_ext and p.fornecedor %}
+          <span style="font-weight:400;color:#92400e"> | Fornecedor: <strong>{{ p.fornecedor }}</strong></span>
+          {% elif is_ext %}
+          <span style="font-weight:400;color:#92400e;font-style:italic"> | Fornecedor não informado</span>
+          {% elif p.executor_nome %}
+          <span style="font-weight:400;color:#475569"> | Executor: {{ p.executor_nome }}</span>
+          {% endif %}
+        </td>
+      </tr>
+
+      <!-- ── Linhas de checklist ── -->
+      {% set rows = itens if itens else ['— (sem checklist cadastrado)'] %}
+      {% for idx_item in range(rows|length) %}
+      {% set item_txt = rows[idx_item] %}
+      <tr class="tr-item">
+        <td class="col-ativ">
+          {% if itens %}
+          <span style="color:#94a3b8;margin-right:.3rem">{{ loop.index }}.</span>{{ item_txt }}
+          {% else %}
+          <em class="text-muted">{{ item_txt }}</em>
+          {% endif %}
+        </td>
+
+        {% if item.is_quando_necessario %}
+        <!-- Plano sem periodicidade fixa -->
+        <td colspan="24" style="color:#059669;font-size:.75rem;text-align:left;padding-left:6px">
+          Execute quando necessário — sem periodicidade fixa
+        </td>
+        {% elif is_hor %}
+        <!-- Plano por horímetro: célula única explicativa -->
+        <td colspan="24" style="color:#7c3aed;font-size:.75rem;text-align:left;padding-left:6px">
+          Controlado por horímetro — a cada {{ p.intervalo_horas|int }}h de uso
+          {% if p.proxima_execucao_horas %} | próxima em {{ p.proxima_execucao_horas|int }}h{% endif %}
+        </td>
+        {% elif item.is_duplo %}
+        <!-- Plano duplo: horímetro OU tempo, o que chegar primeiro -->
+        {% for m_idx in range(12) %}
+          {% set planejado = meses_plan[m_idx] %}
+          {% set executado = meses_exec.get(m_idx + 1) %}
+          <td>{% if planejado %}<span class="cell-plan">✕</span>{% else %}<span class="cell-empty">·</span>{% endif %}</td>
+          <td>{% if executado %}
+            {% if executado.status == 'validada' %}
+              <span class="cell-exec" title="Validada">{{ executado.dia }}</span>
+            {% else %}
+              <span class="cell-exec-pendente" title="Ag. validação">{{ executado.dia }}</span>
+            {% endif %}
+          {% else %}<span class="cell-empty">·</span>{% endif %}</td>
+        {% endfor %}
+        {% elif item.is_alta_freq %}
+        <!-- Diário / Semanal: sem marcação de ✕, só execuções registradas -->
+        {% for m_idx in range(12) %}
+          {% set executado = meses_exec.get(m_idx + 1) %}
+          <td><span class="cell-empty">·</span></td>
+          <td>{% if executado %}
+            {% if executado.status == 'validada' %}
+              <span class="cell-exec" title="Validada">{{ executado.dia }}</span>
+            {% else %}
+              <span class="cell-exec-pendente" title="Ag. validação">{{ executado.dia }}</span>
+            {% endif %}
+          {% else %}<span class="cell-empty">·</span>{% endif %}</td>
+        {% endfor %}
+        {% else %}
+        <!-- Colunas mensais: Planejado | Executado -->
+        {% for m_idx in range(12) %}
+          {% set planejado = meses_plan[m_idx] %}
+          {% set executado = meses_exec.get(m_idx + 1) %}
+          <td>{% if planejado %}<span class="cell-plan">✕</span>{% else %}<span class="cell-empty">·</span>{% endif %}</td>
+          <td>{% if executado %}
+            {% if executado.status == 'validada' %}
+              <span class="cell-exec" title="Validada">{{ executado.dia }}</span>
+            {% else %}
+              <span class="cell-exec-pendente" title="Ag. validação">{{ executado.dia }}</span>
+            {% endif %}
+          {% else %}<span class="cell-empty">·</span>{% endif %}</td>
+        {% endfor %}
+        {% endif %}
+
+        {% if idx_item == 0 %}
+        <td class="col-ult" rowspan="{{ rows|length }}" style="color:#475569;vertical-align:middle">
+          {% if ultima_exec %}{{ ultima_exec|br_date }}{% else %}—{% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+
+      {# ── Linha de conferência do líder (apenas quinzenal ou mais espaçado) ── #}
+      {% set needs_conf = not item.is_horimetro and not item.is_alta_freq and (item.plano.intervalo_dias or 0) >= 15 %}
+      {% if needs_conf %}
+      <tr class="tr-conf no-print-conf">
+        <td class="col-ativ" style="font-style:italic;font-size:.63rem;color:#7c3aed">
+          Conf. Líder
+        </td>
+        {% for m_idx in range(12) %}
+          {% set mes_num = m_idx + 1 %}
+          {% set planejado = item.meses_plan[m_idx] %}
+          {% set executado = item.meses_exec.get(mes_num) %}
+          {% set conf = conferencias.get((item.plano.id, mes_num)) %}
+          <td colspan="2" style="text-align:center;padding:1px 2px">
+            {% if executado %}
+              {# Execução registrada — pode conferir #}
+              {% if conf %}
+                <span class="conf-ok" title="{% if conf.origem == 'validacao' %}Validado{% else %}Conferido{% endif %} em {{ conf.conferido_em[:16] }} por {{ conf.usuario_nome }}">✓ {{ conf.username }}</span>
+                {% if can_conferir %}
+                <form method="POST" action="{{ url_for('equipamentos.plano_conferir', eid=eq.id) }}" style="display:inline">
+                  <input type="hidden" name="plano_id" value="{{ item.plano.id }}">
+                  <input type="hidden" name="ano" value="{{ ano }}">
+                  <input type="hidden" name="mes" value="{{ mes_num }}">
+                  <input type="hidden" name="action" value="desmarcar">
+                  <button type="submit" class="conf-uncheck" title="Desmarcar conferência">✕</button>
+                </form>
+                {% endif %}
+              {% else %}
+                {% if can_conferir %}
+                <form method="POST" action="{{ url_for('equipamentos.plano_conferir', eid=eq.id) }}" style="display:inline">
+                  <input type="hidden" name="plano_id" value="{{ item.plano.id }}">
+                  <input type="hidden" name="ano" value="{{ ano }}">
+                  <input type="hidden" name="mes" value="{{ mes_num }}">
+                  <input type="hidden" name="action" value="marcar">
+                  <button type="submit" class="conf-btn">✓ Conf.</button>
+                </form>
+                {% else %}
+                <span style="color:#ddd8fe">○</span>
+                {% endif %}
+              {% endif %}
+            {% elif planejado %}
+              {# Planejado mas não executado — não permite conferência #}
+              <span style="color:#fca5a5;font-size:.65rem" title="Manutenção não realizada">✕</span>
+            {% else %}
+              <span style="color:#e2e8f0">·</span>
+            {% endif %}
+          </td>
+        {% endfor %}
+        <td></td>
+      </tr>
+      {% endif %}
+
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% else %}
+<div class="card">
+  <div class="card-body text-center text-muted no-print" style="padding:3rem">
+    Nenhum plano de manutenção preventiva cadastrado para este equipamento.<br>
+    <a href="{{ url_for('preventiva.novo') }}" class="btn btn-primary" style="margin-top:1rem">+ Cadastrar Plano</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- HISTÓRICO DE MANUTENÇÕES REALIZADAS                        -->
+<!-- ══════════════════════════════════════════════════════════ -->
+{% if historico_exec %}
+<div class="card" style="margin-top:1.5rem">
+  <div class="card-header" style="background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:space-between">
+    <span>📋 Histórico de Manutenções Realizadas — {{ ano }} ({{ historico_exec|length }} registros)</span>
+    <span style="font-size:.78rem;font-weight:400;opacity:.8">Equipamento: {{ eq.codigo|cod_curto }} — {{ eq.nome }}</span>
+  </div>
+
+  <div style="overflow-x:auto">
+    <table class="hist-table">
+      <thead>
+        <tr>
+          <th style="width:100px">Data</th>
+          <th style="width:150px">Plano de Manutenção</th>
+          <th style="width:150px">Executante / Empresa</th>
+          <th>Histórico / Descrição</th>
+          <th style="width:110px;text-align:center">Período / Duração</th>
+          <th style="width:90px;text-align:center">Horímetro</th>
+          <th style="width:120px;text-align:center">Assinatura (Login)</th>
+          <th style="width:90px;text-align:center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in historico_exec %}
+        <tr>
+          <!-- Data -->
+          <td style="white-space:nowrap;font-weight:600">{{ h.data_execucao|br_date }}</td>
+
+          <!-- Plano / OS -->
+          <td>
+            {% if h.origem == 'corretiva' %}
+              <span class="hist-plano-label" style="background:#fee2e2;color:#991b1b">
+                🔧 {{ h.plano_nome }}
+              </span>
+              {% if h.is_historico %}
+              <span style="font-size:.68rem;color:#64748b;display:block;margin-top:2px">hist. externo</span>
+              {% endif %}
+            {% else %}
+              <span class="hist-plano-label">{{ h.plano_nome }}</span>
+            {% endif %}
+          </td>
+
+          <!-- Executante: empresa externa tem prioridade sobre colaborador interno -->
+          <td>
+            {% if h.empresa_executante %}
+            <span style="color:#7c3aed;font-weight:600">🏢 {{ h.empresa_executante }}</span>
+            {% elif h.executor_nome %}
+            👤 {{ h.executor_nome }}
+            {% else %}
+            <span style="color:#94a3b8">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Descrição + relatório -->
+          <td style="min-width:180px">
+            {% if h.descricao %}
+            {{ h.descricao }}
+            {% else %}
+            <span style="color:#94a3b8;font-style:italic">Sem descrição registrada</span>
+            {% endif %}
+            {% if h.relatorio_arquivo %}
+            <div style="margin-top:4px">
+              <a href="{{ url_for('static', filename='uploads/os/' + h.relatorio_arquivo) }}"
+                 target="_blank"
+                 style="display:inline-flex;align-items:center;gap:.3rem;font-size:.75rem;color:#1d4ed8;text-decoration:none;background:#dbeafe;padding:2px 7px;border-radius:4px">
+                📄 {{ h.relatorio_nome_original or 'Ver relatório' }}
+              </a>
+            </div>
+            {% endif %}
+          </td>
+
+          <!-- Período e duração -->
+          <td style="text-align:center;white-space:nowrap;font-size:.78rem">
+            {% if h.hora_inicio %}
+              <span style="color:#475569">{{ h.hora_inicio }}{% if h.hora_fim %} – {{ h.hora_fim }}{% endif %}</span>
+              {% if h.duracao_fmt %}
+              <br><span style="color:#059669;font-weight:700">⏱ {{ h.duracao_fmt }}</span>
+              {% endif %}
+            {% else %}
+              <span style="color:#cbd5e1">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Horímetro na execução -->
+          <td style="text-align:center">
+            {% if h.horimetro_na_execucao %}
+            <span class="hist-horimetro">{{ "%.0f"|format(h.horimetro_na_execucao) }} h</span>
+            {% else %}
+            <span style="color:#cbd5e1">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Assinatura via login -->
+          <td style="text-align:center">
+            {% if h.registrado_por_login %}
+            <span class="hist-assinatura" title="Registrado por: {{ h.registrado_por_nome }}">{{ h.registrado_por_login }}</span>
+            {% else %}
+            <span style="color:#94a3b8">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Status -->
+          <td style="text-align:center">
+            {% if h.status == 'validada' %}
+            <span class="hist-status-validada">✅ Validada</span>
+            {% elif h.status == 'executada' %}
+            <span class="hist-status-executada">⏳ Ag. Validação</span>
+            {% elif h.status == 'reprovada' %}
+            <span class="hist-status-reprovada">❌ Reprovada</span>
+            {% else %}
+            {{ h.status }}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="no-print" style="padding:.5rem 1rem;font-size:.78rem;color:#64748b;border-top:1px solid #e2e8f0">
+    💡 <strong>Assinatura (Login)</strong>: usuário do sistema que registrou a manutenção — equivale à assinatura eletrônica do executante.
+    &nbsp;|&nbsp; <strong>Horímetro</strong>: leitura mais próxima anterior à data de execução.
+    &nbsp;|&nbsp; <strong>Período / Duração</strong>: horário de início e término registrado no momento da execução.
+  </div>
+</div>
+
+<!-- Cabeçalho de impressão do histórico (só aparece ao imprimir) -->
+<div class="print-header" style="margin-top:1.5rem;align-items:center;border-bottom:2px solid #1e3a8a;padding-bottom:.4rem;margin-bottom:.4rem">
+  <div style="flex:1">
+    <div class="print-title">Histórico de Manutenções Realizadas</div>
+    <div class="print-sub">
+      Equipamento: <strong>{{ eq.codigo|cod_curto }}</strong> — {{ eq.nome }} &nbsp;|&nbsp;
+      Setor: {{ eq.setor_nome or '—' }} &nbsp;|&nbsp;
+      Total de registros: {{ historico_exec|length }}
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="card no-print" style="margin-top:1.5rem;text-align:center;padding:1.5rem;color:#94a3b8;background:#f8fafc">
+  Nenhuma execução registrada para este equipamento ainda.
+</div>
+{% endif %}
+
+{% if rauber_registros %}
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- MANUTENÇÕES RAUBER                                         -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="card" style="margin-top:1.5rem">
+  <div class="card-header" style="background:#1e3a8a;color:#fff;display:flex;align-items:center;justify-content:space-between">
+    <span>⚡ Manutenções Rauber ({{ rauber_registros|length }} registros)</span>
+    <span style="font-size:.78rem;font-weight:400;opacity:.8">Equipamento: {{ eq.codigo|cod_curto }} — {{ eq.nome }}</span>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="hist-table">
+      <thead>
+        <tr>
+          <th style="width:110px">Data</th>
+          <th style="width:180px">Plano</th>
+          <th style="width:80px;text-align:center">Resultado</th>
+          <th>Observação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rauber_registros %}
+        <tr>
+          <td style="white-space:nowrap;font-weight:600">{{ r.data_execucao | br_date }}</td>
+          <td>
+            <span class="hist-plano-label">{{ r.plano_nome }}</span>
+          </td>
+          <td style="text-align:center">
+            {% if r.resultado == 'OK' %}
+              <span style="background:#dcfce7;color:#166534;padding:.15rem .5rem;border-radius:99px;font-size:.8rem;font-weight:700">✓ OK</span>
+            {% else %}
+              <span style="background:#fee2e2;color:#991b1b;padding:.15rem .5rem;border-radius:99px;font-size:.8rem;font-weight:700">✕ NOK</span>
+            {% endif %}
+          </td>
+          <td style="color:#475569;font-size:.85rem">{{ r.observacao or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if lubrificacao_registros %}
+<!-- ══════════════════════════════════════════════════════════ -->
+<!-- LUBRIFICACAO PRENSAS                                       -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="card" style="margin-top:1.5rem">
+  <div class="card-header" style="background:#166534;color:#fff;display:flex;align-items:center;justify-content:space-between">
+    <span>🛢 Plano Semanal Lubrificação ({{ lubrificacao_registros|length }} registros)</span>
+    <span style="font-size:.78rem;font-weight:400;opacity:.8">Equipamento: {{ eq.codigo|cod_curto }} — {{ eq.nome }}</span>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="hist-table">
+      <thead>
+        <tr>
+          <th style="width:110px">Data</th>
+          <th style="width:180px">Plano</th>
+          <th style="width:150px">Executor</th>
+          <th>Observação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in lubrificacao_registros %}
+        <tr>
+          <td style="white-space:nowrap;font-weight:600">{{ r.data_execucao | br_date }}</td>
+          <td><span class="hist-plano-label">{{ r.plano_nome }}</span></td>
+          <td style="color:#0f172a">{{ r.executor_nome or '—' }}</td>
+          <td style="color:#475569;font-size:.85rem">{{ r.observacao or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<script>
+function toggleRevForm() {
+  const d = document.getElementById('div_rev_form');
+  d.style.display = d.style.display === 'none' ? '' : 'none';
+  if (d.style.display !== 'none') d.scrollIntoView({behavior:'smooth', block:'start'});
+}
+</script>
+{% endblock %}

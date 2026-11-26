@@ -1,0 +1,709 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard Gerencial - Corretiva{% endblock %}
+
+{% block content %}
+{% macro custo_multiselect(nome, titulo, opcoes, selecionados, todas_label='Todos') -%}
+  <div class="cost-multi" data-cost-multi="{{ nome }}">
+    {% for valor in selecionados %}<input type="hidden" name="{{ nome }}" value="{{ valor }}">{% endfor %}
+    <button type="button" class="cost-multi-trigger">{{ titulo }}: {{ (selecionados|length ~ ' Selec.') if selecionados else todas_label }}</button>
+    <div class="cost-multi-menu">
+      {% for item in opcoes %}
+        <label><input type="checkbox" value="{{ item.valor }}" {% if item.valor|string in selecionados %}checked{% endif %}> <span>{{ (item.label if item.label is defined else item.valor)|upper }}</span></label>
+      {% endfor %}
+    </div>
+  </div>
+{%- endmacro %}
+<section class="manager-dashboard">
+  <div class="manager-subheading">
+    <div class="manager-title">
+      <button type="button" class="manager-back no-print" onclick="history.back()">Voltar</button>
+      <h1>Dashboard Gerencial</h1><span class="dashboard-print-area">Manuten&ccedil;&atilde;o</span><span class="dashboard-print-period" id="dashboardPrintPeriod">Período: {{ inicio|br_date }} a {{ fim|br_date }}</span>
+    </div>
+    <div class="manager-actions no-print">
+      <button type="button" onclick="imprimirDashboard('portrait')" class="manager-print">Imprimir Retrato</button>
+      <button type="button" onclick="imprimirDashboard('landscape')" class="manager-print">Imprimir Paisagem</button>
+    </div>
+  </div>
+
+  <nav class="manager-tabs no-print">
+    <button type="button" class="active" data-panel="corretiva">Corretiva</button>
+    <button type="button" data-panel="preventiva">Preventiva</button>
+    <button type="button" data-panel="custos">Custos</button>
+    <button type="button" data-panel="calendario">Calend&aacute;rio</button>
+    <button type="button" data-panel="mf">MF</button>
+  </nav>
+
+  <div class="manager-filters no-print">
+    <form method="GET">
+      <label class="date-range">
+        <b>Per&iacute;odo:</b>
+        <input type="date" name="inicio" value="{{ inicio }}" class="form-control">
+        <span>at&eacute;</span>
+        <input type="date" name="fim" value="{{ fim }}" class="form-control">
+      </label>
+      <button type="submit" class="manager-filter-button">Aplicar</button>
+      <a href="{{ url_for('dashboard.index') }}" class="manager-clear">Limpar Sele&ccedil;&otilde;es</a>
+    </form>
+  </div>
+
+  <section class="dashboard-panel active" id="panel-corretiva">
+  <div class="manager-kpis">
+    <article class="manager-kpi kpi-blue">
+      <span>Total de chamados</span>
+      <strong>{{ gerencial_kpis.total or 0 }}</strong>
+    </article>
+    <article class="manager-kpi kpi-amber">
+      <span>MTTR (tempo m&eacute;dio de reparo)</span>
+      <strong>{{ '%.1f'|format(gerencial_kpis.mttr_h or 0) }}h</strong>
+    </article>
+    <article class="manager-kpi kpi-green">
+      <span>MTBF (tempo entre falhas)</span>
+      <strong>{{ '%.1f'|format(gerencial_mtbf.mtbf_h or 0) }}h</strong>
+    </article>
+    <article class="manager-kpi kpi-cyan">
+      <span>Conclu&iacute;dos</span>
+      <strong>{{ kpis.concluidas or 0 }}</strong>
+    </article>
+  </div>
+
+  <article class="manager-chart-card">
+    <h2>Chamados por Setor</h2>
+    <div class="manager-chart"><canvas id="chartSetores"></canvas></div>
+  </article>
+
+  <article class="manager-chart-card">
+    <h2>Top M&aacute;quinas com Mais O.S</h2>
+    <div class="manager-chart"><canvas id="chartMaquinas"></canvas></div>
+  </article>
+
+  <div class="manager-chart-grid">
+    <article class="manager-chart-card">
+      <h2>Status dos Chamados</h2>
+      <div class="manager-chart manager-chart-short"><canvas id="chartStatus"></canvas></div>
+    </article>
+    <article class="manager-chart-card">
+      <h2>Chamados por Equipe</h2>
+      <div class="manager-chart manager-chart-short"><canvas id="chartEquipes"></canvas></div>
+    </article>
+  </div>
+
+  <article class="manager-chart-card">
+    <h2>Chamados por T&eacute;cnico (equipe atribu&iacute;da)</h2>
+    <div class="manager-chart"><canvas id="chartTecnicos"></canvas></div>
+  </article>
+
+  <article class="manager-pending-card" id="dashboard-drill-card" hidden>
+    <h2>
+      <span id="dashboardDrillTitle">Relat&oacute;rio filtrado</span>
+      <button type="button" class="manager-clear no-print" id="clearDashboardDrill">Mostrar tudo</button>
+    </h2>
+    <div class="dashboard-drill-chips" id="dashboardDrillChips"></div>
+    <div class="manager-table-wrap"><table class="manager-pending-table dashboard-drill-table">
+      <thead><tr><th>N&ordm; OS</th><th>Data</th><th>MF</th><th>Equipamento</th><th>Setor</th><th>Equipe</th><th>T&eacute;cnico</th><th>Solicitado</th><th>Situa&ccedil;&atilde;o</th></tr></thead>
+      <tbody id="dashboardDrillBody"></tbody>
+    </table></div>
+  </article>
+
+  <article class="manager-pending-card" id="pendentesCard">
+    <h2>Chamados pendentes no per&iacute;odo</h2>
+    <div class="manager-table-wrap"><table class="manager-pending-table">
+      <thead><tr><th>N&ordm; OS</th><th>MF</th><th>SETOR</th><th>SOLICITADO</th><th>DATA</th><th>MEC&Acirc;NICO</th><th>ELETRICISTA</th><th>STATUS</th></tr></thead>
+      <tbody>{% for os in gerencial_pendentes %}<tr>
+        <td><b><a href="{{ url_for('os.detalhe', oid=os.id) }}">{{ os.numero }}</a></b>{% if os.scan_drive_url %} <a class="dashboard-scan-link no-print" href="{{ os.scan_drive_url }}" target="_blank" rel="noopener" title="Abrir O.S. digitalizada">PDF</a>{% endif %}</td><td>{{ os.codigo or '-' }}</td><td>{{ os.setor or '-' }}</td><td>{{ os.descricao }}</td><td>{{ os.data_abertura|br_date }}</td>
+        <td>{{ os.tecnico if os.equipe == 'mec?nico' else '-' }}</td><td>{{ os.tecnico if os.equipe == 'eletricista' else '-' }}</td><td><span class="pending-status">{{ os.status_label }}</span></td>
+      </tr>{% else %}<tr><td colspan="8" class="manager-empty-row">Nenhum chamado pendente no per&iacute;odo.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </article>
+  </section>
+
+  <section class="dashboard-panel" id="panel-preventiva">
+    <article class="manager-chart-card preventive-years-card"><h2>Preventivas por ano</h2><div class="preventive-year-grid">{% for item in preventiva_anos %}<button type="button" class="preventive-year-item" data-preventive-year="{{ item.ano }}"><strong>{{ item.ano }}</strong><span>Total: {{ item.total }}</span><small>Pendentes: {{ item.pendentes }} &bull; Conclu&iacute;das: {{ item.concluidas }}</small></button>{% else %}<span class="manager-empty-row">Nenhuma preventiva anual encontrada.</span>{% endfor %}</div></article>
+    <div class="manager-kpis">
+      <article class="manager-kpi kpi-blue"><span>Preventivas planejadas</span><strong>{{ preventiva_kpis.planejadas }}</strong></article>
+      <article class="manager-kpi kpi-green"><span>Preventivas realizadas</span><strong>{{ preventiva_kpis.realizadas }}</strong></article>
+      <article class="manager-kpi kpi-amber"><span>Taxa de ader&ecirc;ncia</span><strong>{{ preventiva_kpis.aderencia }}%</strong></article>
+      <article class="manager-kpi kpi-red"><span>Preventivas atrasadas</span><strong>{{ preventiva_kpis.atrasadas }}</strong></article>
+    </div>
+    <article class="manager-chart-card"><h2>Cumprimento de Planos</h2><div class="manager-chart"><canvas id="chartCumprimento"></canvas></div></article>
+    <article class="manager-chart-card"><h2>Preventivas por Setor</h2><div class="manager-chart"><canvas id="chartPreventivasSetor"></canvas></div></article>
+    <article class="manager-pending-card">
+      <h2>Preventivas atrasadas / aguardando no per&iacute;odo</h2>
+      <div class="manager-table-wrap"><table class="manager-pending-table preventive-report-table">
+        <thead><tr><th>MF</th><th>DESCRI&Ccedil;&Atilde;O DA M&Aacute;QUINA</th><th>PLANO</th><th>FREQU&Ecirc;NCIA</th><th>N&ordm; OS</th><th>DATA PROGRAMADA</th><th>TIPO DE MANUTEN&Ccedil;&Atilde;O</th><th>MEC&Acirc;NICO</th><th>ELETRICISTA</th><th>SITUA&Ccedil;&Atilde;O</th></tr></thead>
+        <tbody>{% for item in preventiva_pendentes %}<tr>
+          <td><b>{{ item.codigo }}</b></td><td>{{ item.equipamento }}</td><td>{{ item.plano }}</td><td>{{ item.frequencia }}</td><td>-</td><td>{{ item.data_programada|br_date }}</td><td>{{ item.tipo_manutencao }}</td><td>{{ item.mecanico }}</td><td>{{ item.eletricista }}</td><td><span class="pending-status {% if item.situacao == 'ATRASADA' %}is-late{% endif %}">{{ item.situacao|title }}</span></td>
+        </tr>{% else %}<tr><td colspan="10" class="manager-empty-row">Nenhuma preventiva atrasada ou aguardando no per&iacute;odo.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </article>
+  </section>
+
+  <section class="dashboard-panel" id="panel-custos">
+    <div class="cost-filters no-print">
+      <form method="GET">
+        <input type="hidden" name="aba" value="custos">
+        <label class="cost-period"><b>Per&iacute;odo:</b><input type="date" name="custo_inicio" value="{{ custo_inicio }}" class="form-control"><span>&agrave;</span><input type="date" name="custo_fim" value="{{ custo_fim }}" class="form-control"></label>
+        {{ custo_multiselect('custo_controle', 'Controle', custo_controles_opcoes, custo_controles or []) }}
+        {{ custo_multiselect('custo_usuario', 'Usu&aacute;rio', custo_usuarios_opcoes, custo_usuarios or []) }}
+        {{ custo_multiselect('custo_situacao', 'Situa&ccedil;&atilde;o', custo_situacoes_opcoes, custo_situacoes or [], 'Todas') }}
+        <button type="submit" class="manager-filter-button">Aplicar</button>
+        <a class="manager-clear" href="{{ url_for('dashboard.index', aba='custos') }}">Limpar Sele&ccedil;&otilde;es</a>
+        <button type="button" class="manager-print" onclick="imprimirPlanilhaCustos()">Imprimir planilha de custos</button>
+      </form>
+    </div>
+
+    <div class="cost-drill-banner no-print" id="costDrillBanner" hidden><span>Dashboard filtrado por: <b id="costDrillLabel"></b></span><button type="button" id="clearCostDrillTop">Mostrar tudo</button></div>
+
+    <div class="manager-kpis manager-kpis-two cost-main-kpis">
+      <article class="manager-kpi kpi-red" data-cost-drill="total"><span>Custo total no per&iacute;odo</span><strong>{{ (custo_resumo.total or 0)|br_money }}</strong></article>
+      <article class="manager-kpi kpi-blue" data-cost-drill="total"><span>Total de SOF(s) registradas</span><strong>{{ custo_resumo.quantidade or 0 }}</strong></article>
+    </div>
+
+    <div class="manager-chart-grid cost-chart-grid">
+      <article class="manager-chart-card"><h2>Custos por Controle</h2><div class="manager-chart manager-chart-short"><canvas id="chartCustosControle"></canvas></div></article>
+      <article class="manager-chart-card"><h2>Custos por Usu&aacute;rio</h2><div class="manager-chart manager-chart-short"><canvas id="chartCustosUsuario"></canvas></div></article>
+    </div>
+    <div class="manager-chart-grid cost-chart-grid">
+      <article class="manager-chart-card"><h2>Custos por Centro de Custo</h2><div class="manager-chart manager-chart-short"><canvas id="chartCustosCentro"></canvas></div></article>
+      <article class="manager-chart-card cost-period-chart-card"><div class="chart-title-options"><h2>Custos por {{ 'Semana' if custo_agrupamento == 'semana' else ('Dia' if custo_agrupamento == 'dia' else 'Mês / Ano') }}</h2><select id="cost_grouping" class="form-control no-print"><option value="dia" {% if custo_agrupamento == 'dia' %}selected{% endif %}>Dias</option><option value="semana" {% if custo_agrupamento == 'semana' %}selected{% endif %}>Semanas</option><option value="mes" {% if custo_agrupamento == 'mes' %}selected{% endif %}>Meses</option></select></div><div class="manager-chart manager-chart-short"><canvas id="chartCustosPeriodo"></canvas></div></article>
+    </div>
+
+    <article class="manager-pending-card" id="cost-detail-card"><h2><span class="detail-icon">$</span> <span id="costDetailTitle">Relat&oacute;rio Detalhado de SOF e Itens</span> <button type="button" class="manager-clear no-print" id="clearCostDrill" hidden>Mostrar tudo</button></h2><div class="manager-table-wrap"><table class="manager-pending-table cost-detail-table"><thead><tr><th>SOF</th><th>Data</th><th>Descri&ccedil;&atilde;o SOF</th><th>Controle</th><th>Centro de Custo</th><th>Item</th><th>Situa&ccedil;&atilde;o</th><th>UM</th><th>Qtd</th><th>V. Unit (R$)</th><th>V. Total (R$)</th></tr></thead><tbody id="costDetailBody">{% for item in custos_detalhes %}{% if item.tipo_linha == 'sof' %}<tr class="cost-sof-header"><td><b>{{ item.numero }}</b></td><td>{{ item.data_abertura|br_date }}</td><td><b>{{ item.descricao }}</b></td><td><b>{{ item.controle }}</b></td><td><b>{{ item.centro_custo }}</b></td><td colspan="5" class="sof-total-label">TOTAL DA SOF:</td><td class="money total">{{ (item.valor_total or 0)|br_money }}</td></tr>{% else %}<tr class="cost-sof-item"><td colspan="5" class="user-cell">Usu&aacute;rio: {{ item.usuario or '-' }}</td><td>{{ item.item }}</td><td><span class="cost-situation">{{ item.situacao|title }}</span></td><td>{{ item.um or 'UN' }}</td><td>{{ (item.qtd or 0)|br_number }}</td><td class="money">{{ (item.valor_unitario or 0)|br_money }}</td><td class="money total">{{ (item.valor_total or 0)|br_money }}</td></tr>{% endif %}{% else %}<tr><td colspan="11" class="manager-empty-row">Nenhum custo encontrado com os filtros selecionados.</td></tr>{% endfor %}</tbody></table></div></article>
+  </section>
+
+  <section class="dashboard-panel" id="panel-calendario">
+    <article class="calendar-dashboard-card" id="calendar_dashboard">
+      <div class="calendar-toolbar no-print"><button type="button" id="calendar_back" class="manager-clear" hidden>Voltar</button><div class="calendar-toolbar-actions"><div class="calendar-mode-toggle"><button type="button" data-calendar-mode="geral" class="active">Geral</button><button type="button" data-calendar-mode="preventiva">Preventivas</button><button type="button" data-calendar-mode="corretiva">Corretivas</button><button type="button" data-calendar-mode="criticas">M&aacute;quinas cr&iacute;ticas</button></div><button type="button" id="calendar_fullscreen" class="manager-clear">Tela cheia</button><button type="button" onclick="window.print()" class="manager-print">Imprimir Visualiza&ccedil;&atilde;o</button></div></div>
+      <div id="calendar_year_view"><h2>SELECIONE O ANO</h2><div class="calendar-year-cards">{% for year in calendar_years %}{% set ys=calendar_year_summaries.get(year, {}) %}<button type="button" class="calendar-year-card {% if year == calendar_current_year %}current{% endif %}" data-calendar-year="{{ year }}"><strong>{{ year }}</strong><span>{{ ys.get('total',0) }} preventivas/corretivas</span><small>{{ ys.get('pendentes',0) }} pendentes &bull; {{ ys.get('concluidas',0) }} conclu&iacute;das</small></button>{% endfor %}</div></div>
+      <div id="calendar_month_view" hidden><h2 id="calendar_month_title"></h2><div class="calendar-month-cards" id="calendar_month_cards"></div></div>
+      <div id="calendar_day_view" hidden><h2 id="calendar_day_title"></h2><div class="calendar-period-toggle no-print"><button type="button" data-calendar-period="first">1&ordf; quinzena</button><button type="button" data-calendar-period="second">2&ordf; quinzena</button><button type="button" data-calendar-period="all" class="active">M&ecirc;s inteiro</button></div><div class="calendar-week-head">{% for dia in ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'] %}<b>{{ dia }}</b>{% endfor %}</div><div class="calendar-days" id="calendar_days"></div></div>
+      <div id="calendar_detail_view" hidden><div class="calendar-detail-heading"><h2 id="calendar_detail_title"></h2><div class="calendar-detail-filters no-print"><div class="calendar-type-toggle"><button type="button" data-calendar-type="preventiva" class="active">Preventivas</button><button type="button" data-calendar-type="corretiva">Corretivas</button></div><label>Situa&ccedil;&atilde;o: <select id="calendar_status_filter" class="form-control"><option value="">Todos os Status</option></select></label></div></div><div class="manager-table-wrap"><table class="manager-pending-table calendar-detail-table"><thead><tr><th>MF</th><th>Descri&ccedil;&atilde;o</th><th>Setor</th><th>Data</th><th>Mec&acirc;nico</th><th>Eletricista</th><th>Status</th></tr></thead><tbody id="calendar_detail_body"></tbody></table></div></div>
+    </article>
+  </section>
+
+  <section class="dashboard-panel" id="panel-mf">
+    <article class="manager-filter-card no-print"><form method="GET" class="mf-analysis-filter"><input type="hidden" name="aba" value="mf"><label>Buscar MF (c&oacute;digo)<input list="mf-options" name="mf_codigo" class="form-control" value="{{ mf_codigo }}" placeholder="Ex: MF2505"><datalist id="mf-options">{% for e in mf_opcoes %}<option value="{{ e.codigo }}">{{ e.nome }}</option>{% endfor %}</datalist></label><label>Per&iacute;odo - in&iacute;cio<input type="date" name="mf_inicio" class="form-control" value="{{ mf_inicio }}"></label><label>Per&iacute;odo - fim<input type="date" name="mf_fim" class="form-control" value="{{ mf_fim }}"></label><button class="manager-filter-button" type="submit">Buscar</button><a class="manager-clear" href="{{ url_for('dashboard.index',aba='mf') }}">Limpar</a></form></article>
+    {% if mf_equipamento %}
+    <article class="mf-machine-card"><div><h2>{{ mf_equipamento.codigo }} - {{ mf_equipamento.nome }}</h2><span>{{ mf_equipamento.setor_nome or mf_equipamento.fabrica or 'Sem setor' }}</span></div><div><span>MF</span><strong>R$ {{ '%.2f'|format(mf_equipamento.valor_aquisicao or 0) }}</strong></div></article>
+    <div class="mf-kpi-grid"><article><span>Corretivas no per&iacute;odo</span><strong class="red">{{ mf_metricas.corretivas }}</strong></article><article><span>MF</span><strong>{{ (mf_metricas.mtbf_horas|string + ' h') if mf_metricas.mtbf_horas is not none else 'Sem intervalo suficiente' }}</strong><small>Tempo m&eacute;dio entre falhas</small></article><article><span>Preventivas no per&iacute;odo</span><strong class="green">{{ mf_metricas.preventivas }}</strong></article><article><span>MF</span><strong>{{ (mf_metricas.mttr_horas|string + ' h') if mf_metricas.mttr_horas is not none else 'Sem conclus&atilde;o no per&iacute;odo' }}</strong><small>Tempo m&eacute;dio de reparo</small></article><article><span>Custo no per&iacute;odo</span><strong class="amber">R$ {{ '%.2f'|format(mf_metricas.custo) }}</strong></article></div>
+    {% endif %}
+    <article class="manager-chart-card"><h2>Ordens de Servi&ccedil;o por MF</h2><div class="manager-chart"><canvas id="chartMF"></canvas></div></article>
+  </section>
+
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script>
+const setores = {{ gerencial_setores | tojson }};
+const maquinas = {{ gerencial_maquinas | tojson }};
+const statusOs = {{ gerencial_status | tojson }};
+const equipes = {{ gerencial_equipes | tojson }};
+const gerencialDetalhes = {{ gerencial_detalhes | tojson }};
+const preventivasSetores = {{ preventiva_setores | tojson }};
+const preventivaKpis = {{ preventiva_kpis | tojson }};
+const custosControle = {{ custos_controle | tojson }};
+const custosUsuario = {{ custos_usuario | tojson }};
+const custosCentro = {{ custos_centro | tojson }};
+const custosPeriodo = {{ custos_periodo | tojson }};
+const custoPeriodoInicio = '{{ custo_inicio }}';
+const custoPeriodoFim = '{{ custo_fim }}';
+const dashboardPeriodoInicio = '{{ inicio }}';
+const dashboardPeriodoFim = '{{ fim }}';
+const custosDetalhes = {{ custos_detalhes | tojson }};
+const calendarEvents = {{ calendar_events | tojson }};
+const calendarEventDetails = {{ calendar_event_details | tojson }};
+
+if (window.Chart) {
+  Chart.defaults.font.family = "'Inter', 'Segoe UI', Arial, sans-serif";
+  Chart.defaults.color = '#64748b';
+}
+const brMoney = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const brNumber = new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
+let dashboardPrintMode=false;
+let dashboardOriginalTitle=document.title;
+function wrapPrintChartLabel(value,maxLength){
+  const words=String(value??'').trim().split(/\s+/).filter(Boolean),lines=[];
+  let line='';
+  words.forEach(word=>{
+    const next=line?`${line} ${word}`:word;
+    if(line&&next.length>maxLength){lines.push(line);line=word}else line=next;
+  });
+  if(line)lines.push(line);
+  return lines.length?lines:['-'];
+}
+function costCenterDisplayName(value){
+  const name=String(value??'').trim().replace(/^\d+(?:\.\d+)*\s*[-–—]\s*/,'')||'-';
+  return wrapPrintChartLabel(name,14);
+}
+function verticalCostDisplayName(value){
+  return wrapPrintChartLabel(value,14);
+}
+function setCostChartPrintMode(enabled){
+  dashboardPrintMode=!!enabled;
+  Object.values(costCharts||{}).forEach(chart=>{
+    if(!chart?.options?.scales)return;
+    chart.$printing=!!enabled;
+    const xTicks=chart.options.scales.x?.ticks;
+    const yTicks=chart.options.scales.y?.ticks;
+    const itemCount=chart.data?.labels?.length||0;
+    if(!chart.$screenLabels)chart.$screenLabels=[...(chart.data.labels||[])];
+    if(!chart.$screenTickRotation)chart.$screenTickRotation={min:xTicks?.minRotation,max:xTicks?.maxRotation};
+    if(chart.$screenYAxisDisplay===undefined)chart.$screenYAxisDisplay=yTicks?.display!==false;
+    if(chart.$screenBottomPadding===undefined)chart.$screenBottomPadding=chart.options.layout?.padding?.bottom||0;
+    if(chart.$screenDevicePixelRatio===undefined)chart.$screenDevicePixelRatio=chart.options.devicePixelRatio;
+    chart.data.labels=enabled?chart.$screenLabels.map(label=>wrapPrintChartLabel(Array.isArray(label)?label.join(' '):label,itemCount>5?12:18)):[...chart.$screenLabels];
+    const printRotation=0;
+    if(xTicks){xTicks.minRotation=enabled?printRotation:(chart.$screenTickRotation?.min??0);xTicks.maxRotation=enabled?printRotation:(chart.$screenTickRotation?.max??0);xTicks.autoSkip=false;xTicks.padding=enabled?6:5;xTicks.font={...(xTicks.font||{}),family:'Arial',size:enabled?10:11,weight:'700',lineHeight:1.15};}
+    if(yTicks){yTicks.display=enabled?false:chart.$screenYAxisDisplay;yTicks.font={...(yTicks.font||{}),family:'Arial',size:enabled?18:11,weight:'700',lineHeight:1.05};}
+    if(chart.$adaptiveHorizontal&&chart.canvas?.parentElement){chart.canvas.parentElement.style.setProperty('height',`${Math.max(230,Math.min(560,itemCount*(enabled?27:34)+65))}px`,enabled?'important':'');}
+    chart.options.layout.padding.top=enabled?38:22;
+    chart.options.layout.padding.bottom=enabled?48:chart.$screenBottomPadding;
+    chart.options.devicePixelRatio=enabled?3:chart.$screenDevicePixelRatio;
+    chart.resize();
+    chart.update('none');
+  });
+}
+function imprimirDashboard(orientacao='portrait'){
+  let estilo=document.getElementById('dashboardPrintOrientation');
+  if(!estilo){
+    estilo=document.createElement('style');
+    estilo.id='dashboardPrintOrientation';
+    document.head.appendChild(estilo);
+  }
+  const isLandscape=orientacao==='landscape';
+  estilo.textContent=`@media print{@page dashboard-print-page{size:A4 ${isLandscape?'landscape':'portrait'};margin:${isLandscape?'6mm':'7mm'}}html,body{page:dashboard-print-page;--print-scale:${isLandscape?'.92':'.82'}}}`;
+  document.body.classList.toggle('print-landscape',isLandscape);
+  document.body.classList.toggle('print-portrait',!isLandscape);
+  dashboardOriginalTitle=document.title;
+  const painelAtivo=document.querySelector('.dashboard-panel.active')?.id?.replace('panel-','')||'dashboard';
+  document.title=`Manuten\u00e7\u00e3o — ${painelAtivo.charAt(0).toUpperCase()+painelAtivo.slice(1)}`;
+  setCostChartPrintMode(true);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>window.print(),80)));
+}
+function imprimirPlanilhaCustos(){
+  document.body.classList.add('print-cost-sheet');
+  imprimirDashboard('landscape');
+  document.title='Planilha de custos';
+}
+function updateDashboardPrintPeriod(){const costs=document.getElementById('panel-custos')?.classList.contains('active'),start=costs?custoPeriodoInicio:dashboardPeriodoInicio,end=costs?custoPeriodoFim:dashboardPeriodoFim,format=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('/'):value;const label=document.getElementById('dashboardPrintPeriod');if(label)label.textContent=`Período: ${format(start)} a ${format(end)}`}
+window.addEventListener('beforeprint',()=>{setCostChartPrintMode(true);updateDashboardPrintPeriod();if(document.getElementById('panel-custos')?.classList.contains('active'))document.title='Manuten\u00e7\u00e3o — Custos'});
+window.addEventListener('afterprint',()=>{setCostChartPrintMode(false);document.body.classList.remove('print-landscape','print-portrait','print-cost-sheet');document.title=dashboardOriginalTitle});
+// Meta mensal de custos da manutencao (chave AAAA-MM). Para alterar/incluir metas, edite aqui.
+const metaCustosManutencao = {
+  '2026-01':217500.00,'2026-02':203685.97,'2026-03':234361.62,'2026-04':165596.86,
+  '2026-05':187360.32,'2026-06':235145.71,'2026-07':221430.43,'2026-08':281516.64,
+  '2026-09':278686.20,'2026-10':268741.41,'2026-11':258888.68,'2026-12':177398.68
+};
+function metaCustosDados(rows){const group=document.getElementById('cost_grouping')?.value||'mes';if(group!=='mes')return null;return rows.map(item=>{const value=metaCustosManutencao[String(item.label||'').slice(0,7)];return value===undefined?null:value;});}
+const META_ROW_HEIGHT=22;
+function aplicarMetaCustos(chart){if(!chart)return;const padding=chart.options.layout.padding;if(chart.$metaBasePadding===undefined)chart.$metaBasePadding=padding.bottom||0;const data=metaCustosDados(chart.$rows||[]),hasMeta=Array.isArray(data)&&data.some(value=>value!==null);let dataset=chart.data.datasets.find(item=>item.$meta);if(!hasMeta){if(dataset)chart.data.datasets=chart.data.datasets.filter(item=>!item.$meta);chart.options.plugins.legend.display=false;padding.bottom=chart.$metaBasePadding;return;}if(!dataset){dataset={$meta:true,type:'line',label:'Meta',data:[],borderColor:'#dc2626',backgroundColor:'#dc2626',borderWidth:2,pointRadius:3,pointHoverRadius:5,pointBackgroundColor:'#dc2626',tension:0,spanGaps:true,order:0,formatMoney:true};chart.data.datasets.push(dataset);chart.data.datasets[0].label='Gasto';chart.data.datasets[0].order=1;}dataset.data=data;padding.bottom=chart.$metaBasePadding+META_ROW_HEIGHT;chart.options.plugins.legend.display=true;chart.options.plugins.legend.labels={boxWidth:12,boxHeight:12,padding:16,color:'#374151',font:{size:12,weight:'700'},sort:(a,b)=>a.datasetIndex-b.datasetIndex};chart.options.plugins.tooltip.callbacks.label=ctx=>`${ctx.dataset.label||''}: ${brMoney.format(Number(ctx.raw||0))}`;}
+// Valores da meta numa linha propria abaixo dos meses, alinhados a cada barra (nao cobrem os valores do gasto).
+function drawLineValueLabels(chart,ctx,dataset,meta,printing){const xScale=chart.scales.x;if(!xScale)return;const count=Math.max(1,meta.data.length),slot=xScale.width/count-6,y=xScale.bottom+4;ctx.save();ctx.textAlign='center';ctx.textBaseline='top';meta.data.forEach((point,index)=>{const value=dataset.data[index];if(value===null||value===undefined||Number.isNaN(value))return;const label=`Meta ${brMoney.format(value)}`;let size=printing?13:11;ctx.font=`700 ${size}px Arial`;while(size>8&&ctx.measureText(label).width>slot){size-=1;ctx.font=`700 ${size}px Arial`;}ctx.fillStyle=dataset.borderColor||'#dc2626';ctx.fillText(label,point.x,y);});ctx.restore();}
+const valueLabels = {id:'valueLabels',afterDatasetsDraw(chart){const{ctx}=chart,horizontal=chart.options.indexAxis==='y',printing=dashboardPrintMode||chart.$printing;ctx.save();ctx.fillStyle='#111827';chart.data.datasets.forEach((dataset,datasetIndex)=>{const meta=chart.getDatasetMeta(datasetIndex);if(meta.hidden)return;if(dataset.type==='line'){drawLineValueLabels(chart,ctx,dataset,meta,printing);return;}const crowded=meta.data.length>5,large=printing||dataset.largeLabels,labelSize=printing?18:(dataset.largeLabels?15:10);ctx.font=`700 ${labelSize}px Arial`;meta.data.forEach((bar,index)=>{const value=dataset.data[index];if(value===null||value===undefined)return;const label=dataset.formatMoney?brMoney.format(value).replace(',00',''):brNumber.format(value);if(horizontal){ctx.textAlign='left';ctx.fillText(label,bar.x+5,bar.y+(large?6:4))}else{ctx.textAlign='center';const offset=large&&crowded&&index%2?25:(large?12:7);if(chart.data.datasets.some(item=>item.$meta)){ctx.save();ctx.strokeStyle='#ffffff';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeText(label,bar.x,bar.y-offset);ctx.restore();}ctx.fillText(label,bar.x,bar.y-offset)}});});ctx.restore();}};
+const costCharts = {};
+let activeCostDrill=null;
+function barChart(id, rows, color, options={}){rows=Array.isArray(rows)?rows:[];const canvas=document.getElementById(id);if(!canvas||!window.Chart)return null;let chart=null;const displayLabel=options.labelFormatter||((value)=>value),longest=Math.max(0,...rows.map(item=>String(item.label||'').length)),horizontal=!!options.adaptive&&(rows.length>6||longest>24),rotation=horizontal?0:Number(options.rotation||0);if(horizontal)canvas.parentElement.style.height=`${Math.max(230,Math.min(620,rows.length*34+65))}px`;chart=new Chart(canvas,{type:'bar',data:{labels:rows.map(item=>displayLabel(item.label)),datasets:[{data:rows.map(item=>item.total),backgroundColor:color,borderRadius:4,formatMoney:!!options.money,largeLabels:!!options.largeLabels}]},plugins:[valueLabels],options:{indexAxis:horizontal?'y':'x',onHover:(event,elements)=>{event.native.target.style.cursor=elements.length?'pointer':'default';},onClick:(event,elements)=>{if(elements.length){const atuais=chart?.$rows||rows;const item=atuais[elements[0].index];if(item)abrirDetalhamento(options.drill,item.label);}},responsive:true,maintainAspectRatio:false,layout:{padding:{top:options.largeLabels?34:22,left:4,right:horizontal?82:4,bottom:options.bottomPadding??0}},plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{label:ctx=>ctx.dataset.formatMoney?brMoney.format(Number(ctx.raw||0)):brNumber.format(Number(ctx.raw||0))}}},scales:{x:{beginAtZero:true,grace:horizontal?'18%':'15%',grid:{display:horizontal,color:'#eef2f7'},ticks:{autoSkip:false,maxRotation:rotation,minRotation:rotation,padding:5,font:{size:11,weight:'700',lineHeight:1.15},callback:horizontal?function(value){return brNumber.format(Number(value)||0)}:function(value){return this.getLabelForValue(value)}}},y:{beginAtZero:true,grace:horizontal?'0%':'15%',grid:{display:!horizontal,color:'#eef2f7'},ticks:{display:!options.hideYAxis,autoSkip:false,maxRotation:0,minRotation:0,padding:6,font:{size:11,weight:'700',lineHeight:1.15},callback:horizontal?function(value){return this.getLabelForValue(value)}:function(value){return brNumber.format(Number(value)||0)}}}}}});chart.$rows=rows;chart.$labelFormatter=displayLabel;chart.$adaptiveHorizontal=horizontal;return chart;}
+function normalizarCustoTexto(valor){return String(valor||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function formatarDataCusto(valor){const txt=String(valor||'').trim();if(!txt)return '-';if(/^\d{4}-\d{2}-\d{2}/.test(txt)){const[y,m,d]=txt.slice(0,10).split('-');return `${d}/${m}/${y}`;}return txt;}
+function valoresCustoAtuais(){const params=new URLSearchParams(location.search);return{custo_controle:params.getAll('custo_controle'),custo_usuario:params.getAll('custo_usuario'),custo_situacao:params.getAll('custo_situacao')};}
+function aplicarFiltroCustoUnico(nome,valor){const url=new URL(location.href);url.searchParams.set('aba','custos');url.searchParams.delete(nome);url.searchParams.append(nome,valor);location.href=url.toString();}
+function costItemsBase(){return custosDetalhes.filter(item=>item.tipo_linha!=='sof');}
+function costTotalItem(item){return Number(item.valor_total||0)||0;}
+function costPeriodLabel(row){const txt=String(row.data_abertura||'').trim();if(!txt)return 'Sem data';const group=document.getElementById('cost_grouping')?.value||'mes';if(group==='dia')return txt.slice(0,10);if(group==='semana'&&/^\d{4}-\d{2}-\d{2}/.test(txt)){const dt=new Date(txt.slice(0,10)+'T00:00:00'),naturalStart=new Date(dt);naturalStart.setDate(dt.getDate()-((dt.getDay()+6)%7));const start=new Date(naturalStart),end=new Date(naturalStart);end.setDate(start.getDate()+6);const filterStart=/^\d{4}-\d{2}-\d{2}$/.test(custoPeriodoInicio)?new Date(custoPeriodoInicio+'T00:00:00'):null,filterEnd=/^\d{4}-\d{2}-\d{2}$/.test(custoPeriodoFim)?new Date(custoPeriodoFim+'T00:00:00'):null;if(filterStart&&start<filterStart)start.setTime(filterStart.getTime());if(filterEnd&&end>filterEnd)end.setTime(filterEnd.getTime());const fmt=value=>String(value).padStart(2,'0'),dateLabel=value=>`${fmt(value.getDate())}/${fmt(value.getMonth()+1)}/${value.getFullYear()}`,yearStart=new Date(dt.getFullYear(),0,1),firstMonday=new Date(yearStart);firstMonday.setDate(yearStart.getDate()+((8-yearStart.getDay())%7));const week=naturalStart<firstMonday?0:Math.floor((naturalStart-firstMonday)/604800000)+1;return `Semana ${week} — ${dateLabel(start)} a ${dateLabel(end)}`;}return txt.slice(0,7);}
+function costMatches(tipo,label,item){if(!tipo||tipo==='total')return true;const alvo=normalizarCustoTexto(label);if(tipo==='custo_controle')return normalizarCustoTexto(item.controle)===alvo;if(tipo==='custo_usuario')return normalizarCustoTexto(item.usuario)===alvo;if(tipo==='custo_centro')return normalizarCustoTexto(item.centro_custo)===alvo;if(tipo==='custo_periodo')return normalizarCustoTexto(costPeriodLabel(item))===alvo;return true;}
+function costAggregate(items,reader){const mapa=new Map();items.forEach(item=>{const label=String(reader(item)||'Não informado').trim()||'Não informado';mapa.set(label,(mapa.get(label)||0)+costTotalItem(item));});return [...mapa.entries()].map(([label,total])=>({label,total})).sort((a,b)=>b.total-a.total).slice(0,12);}
+function updateCostChart(chart,rows){if(!chart)return;chart.$rows=rows;chart.$screenLabels=rows.map(item=>(chart.$labelFormatter||((value)=>value))(item.label));chart.data.labels=[...chart.$screenLabels];chart.data.datasets[0].data=rows.map(item=>item.total);if(chart===costCharts.periodo)aplicarMetaCustos(chart);chart.update();}
+function setCostDashboard(items,label){const total=items.reduce((sum,item)=>sum+costTotalItem(item),0);const sofs=new Set(items.map(item=>String(item.numero||'-')));const totalEl=document.querySelector('.cost-main-kpis .kpi-red strong');const qtdEl=document.querySelector('.cost-main-kpis .kpi-blue strong');if(totalEl)totalEl.textContent=brMoney.format(total);if(qtdEl)qtdEl.textContent=sofs.size.toLocaleString('pt-BR');updateCostChart(costCharts.controle,costAggregate(items,item=>item.controle));updateCostChart(costCharts.usuario,costAggregate(items,item=>item.usuario));updateCostChart(costCharts.centro,costAggregate(items,item=>item.centro_custo));updateCostChart(costCharts.periodo,costAggregate(items,costPeriodLabel));const banner=document.getElementById('costDrillBanner');const labelEl=document.getElementById('costDrillLabel');if(banner&&labelEl){labelEl.textContent=label||'';banner.hidden=!label;}}
+function renderCostDetail(tipo,label){const body=document.getElementById('costDetailBody');if(!body)return;const title=document.getElementById('costDetailTitle');const clear=document.getElementById('clearCostDrill');if(tipo&&tipo.startsWith('custo_')){const key=`${tipo}::${normalizarCustoTexto(label)}`;if(activeCostDrill===key){tipo=null;label='';activeCostDrill=null;}else{activeCostDrill=key;}}else{activeCostDrill=null;}let itens=costItemsBase().filter(item=>costMatches(tipo,label,item));setCostDashboard(itens,(tipo&&tipo!=='total')?label:'');const grupos=new Map();itens.forEach(item=>{const sof=String(item.numero||'-');if(!grupos.has(sof))grupos.set(sof,[]);grupos.get(sof).push(item);});body.innerHTML=[...grupos.entries()].map(([sof,rows])=>{const first=rows[0]||{},total=rows.reduce((sum,row)=>sum+Number(row.valor_total||0),0);return `<tr class="cost-sof-header"><td><b>${sof}</b></td><td>${formatarDataCusto(first.data_abertura)}</td><td><b>${first.descricao||'-'}</b></td><td><b>${first.controle||'-'}</b></td><td><b>${first.centro_custo||'-'}</b></td><td colspan="5" class="sof-total-label">TOTAL DA SOF:</td><td class="money total">${brMoney.format(total)}</td></tr>`+rows.map(row=>`<tr class="cost-sof-item"><td colspan="5" class="user-cell">Usu&aacute;rio: ${row.usuario||'-'}</td><td>${row.item||'-'}</td><td><span class="cost-situation">${row.situacao||'-'}</span></td><td>${row.um||'UN'}</td><td>${Number(row.qtd||0).toLocaleString('pt-BR')}</td><td class="money">${brMoney.format(Number(row.valor_unitario||0))}</td><td class="money total">${brMoney.format(Number(row.valor_total||0))}</td></tr>`).join('');}).join('')||'<tr><td colspan="11" class="manager-empty-row">Nenhum custo encontrado para este conte&uacute;do.</td></tr>';if(title)title.textContent=(tipo&&tipo!=='total'&&label)?`Relatório Detalhado — ${label}`:'Relatório Detalhado de SOF e Itens';if(clear)clear.hidden=!(tipo&&tipo!=='total'&&label);if(tipo&&tipo.startsWith('custo_'))document.getElementById('panel-custos')?.scrollIntoView({behavior:'smooth',block:'start'});}
+function normalizarDashboardTexto(valor){return String(valor||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();}
+function escapeDashboardHtml(valor){return String(valor??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
+function dashboardOsCell(row){const numero=escapeDashboardHtml(row.numero||'-'),id=row.id?encodeURIComponent(row.id):'',detalhe=id?`<a class="dashboard-os-link" href="/os/${id}"><b>${numero}</b></a>`:`<b>${numero}</b>`,scan=row.scan_drive_url?` <a class="dashboard-scan-link no-print" target="_blank" rel="noopener" href="${escapeDashboardHtml(row.scan_drive_url)}" title="Abrir O.S. digitalizada">PDF</a>`:'';return detalhe+scan}
+// ── Corretiva: filtros combinados entre gráficos (período + status + equipe + técnico + setor + máquina) ──
+const corretivaCharts={};
+const corretivaFiltros={setor:new Set(),maquina:new Set(),status:new Set(),equipe:new Set(),tecnico:new Set()};
+const corretivaNomes={setor:'Setor',maquina:'Máquina',status:'Status',equipe:'Equipe',tecnico:'Técnico'};
+const corretivaCores={setor:'#2864e8',maquina:'#f0a000',status:'#10b981',equipe:'#0789c9',tecnico:'#7c3aed'};
+// Situação real da O.S. (mesma da coluna "Situação" dos chamados), vinda do servidor.
+function corretivaStatus(row){return String(row.status_label||'ABERTA').trim()||'ABERTA';}
+function corretivaEquipe(row){const equipe=normalizarDashboardTexto(row.equipe),cargo=normalizarDashboardTexto(row.executor_cargo);if(equipe.includes('MECAN')&&equipe.includes('ELETR'))return 'MECÂNICA/ELÉTRICA';if(equipe.includes('ELETR')||cargo.includes('ELETR'))return 'ELÉTRICA';if(equipe.includes('MECAN')||cargo.includes('MECAN'))return 'MECÂNICA';return 'SEM EQUIPE';}
+function corretivaTecnicos(row){const nomes=String(row.tecnico||'').split(',').map(nome=>nome.trim()).filter(nome=>nome&&nome!=='-');return nomes.length?nomes:['Sem técnico'];}
+const corretivaValores={setor:row=>[row.setor||'Sem setor'],maquina:row=>[row.codigo||'-'],status:row=>[corretivaStatus(row)],equipe:row=>[corretivaEquipe(row)],tecnico:corretivaTecnicos};
+function corretivaPassa(row,ignorar){return Object.keys(corretivaFiltros).every(tipo=>{if(tipo===ignorar)return true;const ativos=corretivaFiltros[tipo];if(!ativos.size)return true;return corretivaValores[tipo](row).some(valor=>ativos.has(normalizarDashboardTexto(valor)));});}
+function corretivaLinhas(ignorar){return (Array.isArray(gerencialDetalhes)?gerencialDetalhes:[]).filter(row=>corretivaPassa(row,ignorar));}
+// Cada gráfico mostra só o que passa em todos os filtros ativos, inclusive o dele.
+function corretivaAgrupar(tipo){const mapa=new Map();corretivaLinhas(null).forEach(row=>corretivaValores[tipo](row).forEach(valor=>mapa.set(valor,(mapa.get(valor)||0)+1)));let itens=[...mapa.entries()].map(([label,total])=>({label,total}));itens.sort((a,b)=>b.total-a.total||String(a.label).localeCompare(String(b.label),'pt-BR'));if(tipo==='maquina')itens=itens.slice(0,40);return itens;}
+function corretivaAtualizarGrafico(tipo){const chart=corretivaCharts[tipo];if(!chart)return;const rows=corretivaAgrupar(tipo),ativos=corretivaFiltros[tipo],cor=corretivaCores[tipo];chart.$rows=rows;chart.data.labels=rows.map(item=>item.label);chart.data.datasets[0].data=rows.map(item=>item.total);chart.data.datasets[0].backgroundColor=rows.map(item=>!ativos.size||ativos.has(normalizarDashboardTexto(item.label))?cor:cor+'40');chart.update();}
+// Com filtro ativo, só o "Relatório filtrado" aparece; sem filtro, volta a tabela de pendentes do período.
+function corretivaFiltrarPendentes(ativos){const card=document.getElementById('pendentesCard');if(card)card.hidden=!!ativos;}
+function corretivaAplicar(rolar){Object.keys(corretivaCharts).forEach(corretivaAtualizarGrafico);corretivaFiltrarPendentes(Object.values(corretivaFiltros).some(ativos=>ativos.size));const card=document.getElementById('dashboard-drill-card'),body=document.getElementById('dashboardDrillBody'),title=document.getElementById('dashboardDrillTitle'),chips=document.getElementById('dashboardDrillChips');if(!card||!body)return;const ativos=Object.keys(corretivaFiltros).filter(tipo=>corretivaFiltros[tipo].size);if(!ativos.length){card.hidden=true;body.innerHTML='';if(chips)chips.innerHTML='';return;}const linhas=corretivaLinhas(null);renderDashboardDrillRows(linhas);if(title)title.textContent=`Relatório filtrado — ${linhas.length} chamado(s)`;if(chips)chips.innerHTML=[`<span class="drill-chip period">Período: ${formatarDataCusto(dashboardPeriodoInicio)} a ${formatarDataCusto(dashboardPeriodoFim)}</span>`,...ativos.map(tipo=>`<button type="button" class="drill-chip" data-chip-tipo="${tipo}" title="Remover filtro">${corretivaNomes[tipo]}: ${escapeDashboardHtml([...corretivaFiltros[tipo]].map(v=>corretivaRotulo(tipo,v)).join(', '))}<span class="no-print"> ✕</span></button>`)].join('');card.hidden=false;if(rolar)card.scrollIntoView({behavior:'smooth',block:'start'});}
+function corretivaRotulo(tipo,chave){const item=corretivaAgrupar(tipo).find(row=>normalizarDashboardTexto(row.label)===chave);return item?item.label:chave;}
+function corretivaAlternar(tipo,label){const chave=normalizarDashboardTexto(label),ativos=corretivaFiltros[tipo];if(ativos.has(chave))ativos.delete(chave);else ativos.add(chave);corretivaAplicar(true);}
+function renderDashboardDrill(tipo,label){Object.values(corretivaFiltros).forEach(ativos=>ativos.clear());if(tipo&&corretivaFiltros[tipo])corretivaFiltros[tipo].add(normalizarDashboardTexto(label));corretivaAplicar(!!tipo);}
+document.addEventListener('click',event=>{const chip=event.target.closest('[data-chip-tipo]');if(!chip)return;corretivaFiltros[chip.dataset.chipTipo]?.clear();corretivaAplicar(false);});
+function renderDashboardDrillRows(linhas){const body=document.getElementById('dashboardDrillBody');if(!body)return;
+body.innerHTML=linhas.map(row=>`<tr><td>${dashboardOsCell(row)}</td><td>${formatarDataCusto(row.data_abertura)}</td><td>${escapeDashboardHtml(row.codigo||'-')}</td><td>${escapeDashboardHtml(row.equipamento||'-')}</td><td>${escapeDashboardHtml(row.setor||'-')}</td><td>${escapeDashboardHtml(row.equipe||'-')}</td><td>${escapeDashboardHtml(row.tecnico||'-')}</td><td>${escapeDashboardHtml(row.descricao||'-')}</td><td><span class="pending-status">${escapeDashboardHtml(row.status_label||'-')}</span></td></tr>`).join('')||'<tr><td colspan="9" class="manager-empty-row">Nenhum chamado encontrado para este filtro.</td></tr>';}
+function abrirDetalhamento(tipo,label){if(!tipo||label===undefined)return;if(tipo.startsWith('custo_')){renderCostDetail(tipo,label);return;}if(corretivaFiltros[tipo]){corretivaAlternar(tipo,label);return;}if(tipo==='preventiva_setor'||tipo==='cumprimento'){renderDashboardDrill('setor',label);}}
+
+function setupCostMultiFilters(){
+  document.querySelectorAll('.cost-multi').forEach(box=>{
+    const trigger=box.querySelector('.cost-multi-trigger'),menu=box.querySelector('.cost-multi-menu'),name=box.dataset.costMulti;
+    const sync=()=>{box.querySelectorAll(`input[type="hidden"][name="${name}"]`).forEach(el=>el.remove());const checked=[...box.querySelectorAll('input[type="checkbox"]:checked')];checked.forEach(ch=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=ch.value;box.prepend(input);});const title=trigger.textContent.split(':')[0];trigger.textContent=`${title}: ${checked.length?checked.length+' Selec.':(name==='custo_situacao'?'Todas':'Todos')}`;};
+    trigger.addEventListener('click',()=>{document.querySelectorAll('.cost-multi.open').forEach(other=>{if(other!==box)other.classList.remove('open')});box.classList.toggle('open');});
+    menu.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',sync));
+    sync();
+  });
+}
+setupCostMultiFilters();
+document.addEventListener('click',event=>{if(!event.target.closest('.cost-multi'))document.querySelectorAll('.cost-multi.open').forEach(box=>box.classList.remove('open'));});
+
+function setupDashboardTabs(){
+  const activate = panelName => {
+    document.querySelectorAll('.manager-tabs button').forEach(item => item.classList.remove('active'));
+    document.querySelectorAll('.dashboard-panel').forEach(panel => panel.classList.remove('active'));
+    document.querySelector(`.manager-tabs button[data-panel="${panelName}"]`)?.classList.add('active');
+    document.getElementById(`panel-${panelName}`)?.classList.add('active');
+    const globalFilters=document.querySelector('.manager-filters');
+    if(globalFilters)globalFilters.style.display=(panelName==='custos'||panelName==='mf')?'none':'';
+  };
+  document.querySelectorAll('.manager-tabs button').forEach(tab=>{
+    if(tab.dataset.bound==='1')return;
+    tab.dataset.bound='1';
+    tab.addEventListener('click',()=>activate(tab.dataset.panel));
+  });
+  activate(new URLSearchParams(location.search).get('aba')||'corretiva');
+  window.activateDashboardPanel = activate;
+}
+setupDashboardTabs();
+document.addEventListener('DOMContentLoaded', setupDashboardTabs);
+try {
+corretivaCharts.setor=barChart('chartSetores',setores,'#2864e8',{rotation:32,drill:'setor'});
+corretivaCharts.maquina=barChart('chartMaquinas',maquinas,'#f0a000',{rotation:32,drill:'maquina'});
+corretivaCharts.status=barChart('chartStatus',statusOs,'#10b981',{drill:'status'});
+corretivaCharts.equipe=barChart('chartEquipes',equipes,'#0789c9',{drill:'equipe'});
+corretivaCharts.tecnico=barChart('chartTecnicos',[],'#7c3aed',{rotation:32,drill:'tecnico'});
+corretivaAplicar(false);
+barChart('chartMF',maquinas,'#2864e8',{rotation:32,drill:'maquina'});
+barChart('chartPreventivasSetor',preventivasSetores,'#3b82f6',{rotation:28,drill:'preventiva_setor'});
+costCharts.controle=barChart('chartCustosControle',custosControle,'#ef4444',{rotation:30,bottomPadding:72,labelFormatter:verticalCostDisplayName,drill:'custo_controle',money:true,hideYAxis:true,largeLabels:true});
+costCharts.usuario=barChart('chartCustosUsuario',custosUsuario.slice(0,12),'#3b82f6',{rotation:30,bottomPadding:72,labelFormatter:verticalCostDisplayName,drill:'custo_usuario',money:true,hideYAxis:true,largeLabels:true});
+costCharts.centro=barChart('chartCustosCentro',custosCentro.slice(0,12),'#10b981',{rotation:30,bottomPadding:78,labelFormatter:costCenterDisplayName,drill:'custo_centro',money:true,hideYAxis:true,largeLabels:true});
+costCharts.periodo=barChart('chartCustosPeriodo',custosPeriodo,'#7c3aed',{rotation:0,bottomPadding:30,labelFormatter:verticalCostDisplayName,drill:'custo_periodo',money:true,hideYAxis:true,largeLabels:true});if(costCharts.periodo){aplicarMetaCustos(costCharts.periodo);costCharts.periodo.update();}
+const cumprimentoCanvas=document.getElementById('chartCumprimento');if(cumprimentoCanvas&&window.Chart){new Chart(cumprimentoCanvas,{type:'bar',data:{labels:['Realizadas','Atrasadas','Pendentes'],datasets:[{data:[preventivaKpis.realizadas,preventivaKpis.atrasadas,preventivaKpis.pendentes],backgroundColor:['#10b981','#ef4444','#f0a000'],borderRadius:4}]},plugins:[valueLabels],options:{responsive:true,maintainAspectRatio:false,onHover:(event,elements)=>{event.native.target.style.cursor=elements.length?'pointer':'default';},onClick:(event,elements,chart)=>{if(elements.length)abrirDetalhamento('cumprimento',chart.data.labels[elements[0].index]);},layout:{padding:{top:22}},plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{precision:0}}}}});}
+} catch(err) { console.error('Falha ao montar gr?ficos do dashboard', err); }
+document.getElementById('clearDashboardDrill')?.addEventListener('click',()=>renderDashboardDrill(null,''));document.getElementById('clearCostDrill')?.addEventListener('click',()=>renderCostDetail(null,''));document.getElementById('clearCostDrillTop')?.addEventListener('click',()=>renderCostDetail(null,''));document.querySelectorAll('[data-cost-drill]').forEach(card=>card.addEventListener('click',()=>renderCostDetail(null,'')));document.getElementById('cost_grouping')?.addEventListener('change',event=>{const url=new URL(location.href);url.searchParams.set('aba','custos');url.searchParams.set('custo_agrupamento',event.target.value);location.href=url.toString();});
+const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const calendarIndex=new Map();calendarEvents.forEach(row=>calendarIndex.set(`${row.data_evento}|${row.tipo}`,row));
+let calendarYear={{ calendar_current_year }},calendarMonth=new Date().getMonth(),calendarLevel='years',calendarSelectedDate='',calendarSelectedType='preventiva',calendarCriticalMode='geral',calendarPeriod='all';
+const yearView=document.getElementById('calendar_year_view'),monthView=document.getElementById('calendar_month_view'),dayView=document.getElementById('calendar_day_view'),detailView=document.getElementById('calendar_detail_view'),calendarBack=document.getElementById('calendar_back');
+const isCalendarDone=status=>['realizado','realizada','concluido','concluida','validada'].includes(String(status||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim());
+const modeAllowsType=type=>calendarCriticalMode==='geral'||calendarCriticalMode==='criticas'||calendarCriticalMode===type;
+const filteredCalendarDetails=()=>calendarEventDetails.filter(row=>modeAllowsType(row.tipo)&&(calendarCriticalMode!=='criticas'||Number(row.critica||0)===1));
+const eventFor=(date,type)=>{if(!modeAllowsType(type))return{total:0,pendentes:0};if(calendarCriticalMode!=='criticas'&&calendarCriticalMode!=='preventiva')return calendarIndex.get(`${date}|${type}`)||{total:0,pendentes:0};const rows=filteredCalendarDetails().filter(row=>row.data_evento===date&&row.tipo===type);return{total:rows.length,pendentes:rows.filter(row=>!isCalendarDone(row.status)).length}};
+function setCalendarView(view){yearView.hidden=view!=='years';monthView.hidden=view!=='months';dayView.hidden=view!=='days';detailView.hidden=view!=='detail'}
+function calendarMonthTotals(year,month,type){const prefix=`${year}-${String(month+1).padStart(2,'0')}-`;if(!modeAllowsType(type))return{total:0,pendentes:0};if(calendarCriticalMode!=='criticas'&&calendarCriticalMode!=='preventiva')return calendarEvents.filter(row=>row.tipo===type&&String(row.data_evento).startsWith(prefix)).reduce((sum,row)=>({total:sum.total+Number(row.total||0),pendentes:sum.pendentes+Number(row.pendentes||0)}),{total:0,pendentes:0});const rows=filteredCalendarDetails().filter(row=>row.tipo===type&&String(row.data_evento).startsWith(prefix));return{total:rows.length,pendentes:rows.filter(row=>!isCalendarDone(row.status)).length}}
+function showCalendarYears(){calendarLevel='years';setCalendarView('years');calendarBack.hidden=true}
+function showCalendarMonths(year){calendarYear=Number(year);calendarLevel='months';setCalendarView('months');calendarBack.hidden=false;calendarBack.textContent='← Voltar para os anos';document.getElementById('calendar_month_title').textContent=`INDICADORES MENSAIS — ${calendarYear}`;const holder=document.getElementById('calendar_month_cards');holder.innerHTML='';monthNames.forEach((name,month)=>{const prev=calendarMonthTotals(calendarYear,month,'preventiva'),corr=calendarMonthTotals(calendarYear,month,'corretiva'),rate=value=>value.total?Math.round(((value.total-value.pendentes)/value.total)*100):0,card=document.createElement('button');card.type='button';card.className='calendar-month-card'+(calendarYear===new Date().getFullYear()&&month===new Date().getMonth()?' current':'');card.innerHTML=`<strong>${name}</strong><div>${prev.total?`<span class="calendar-prev">Preventivas: ${prev.total-prev.pendentes} realizadas · ${prev.pendentes} pendentes · ${rate(prev)}%</span>`:''}${corr.total?`<span class="calendar-corr">Corretivas: ${corr.total-corr.pendentes} realizadas · ${corr.pendentes} pendentes · ${rate(corr)}%</span>`:''}${!prev.total&&!corr.total?'<em>Sem O.S. agendadas</em>':''}</div>`;card.onclick=()=>showCalendarDays(month);holder.appendChild(card)})}
+function showCalendarDays(month){calendarMonth=month;calendarLevel='days';setCalendarView('days');calendarBack.hidden=false;calendarBack.textContent='← Voltar para os meses';document.getElementById('calendar_day_title').textContent=`${monthNames[month]} — ${calendarYear}`;document.querySelectorAll('[data-calendar-period]').forEach(button=>button.classList.toggle('active',button.dataset.calendarPeriod===calendarPeriod));const holder=document.getElementById('calendar_days');holder.innerHTML='';const first=new Date(calendarYear,month,1).getDay(),count=new Date(calendarYear,month+1,0).getDate();for(let i=0;i<first;i++)holder.appendChild(document.createElement('span'));for(let day=1;day<=count;day++){const date=`${calendarYear}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,prev=eventFor(date,'preventiva'),corr=eventFor(date,'corretiva'),outside=calendarPeriod==='first'&&day>15||calendarPeriod==='second'&&day<16,cell=document.createElement('button');cell.type='button';cell.className='calendar-day'+(date===new Date().toISOString().slice(0,10)?' today':'')+(outside?' outside-period':'');cell.disabled=outside;cell.innerHTML=`<b>${day}</b>${prev.total?`<span class="calendar-day-summary is-preventive" data-type="preventiva"><strong>Prev.</strong><small>${prev.total} / ${prev.pendentes} pend.</small></span>`:''}${corr.total?`<span class="calendar-day-summary is-corrective" data-type="corretiva"><strong>Corr.</strong><small>${corr.total} / ${corr.pendentes} pend.</small></span>`:''}`;if(!outside){cell.onclick=()=>showCalendarDetail(date,prev.total?'preventiva':'corretiva');cell.querySelectorAll('[data-type]').forEach(item=>item.onclick=event=>{event.stopPropagation();showCalendarDetail(date,item.dataset.type)})}holder.appendChild(cell)}}
+const normalizedStatus=value=>String(value||'Pendente').trim();
+function renderCalendarDetail(){const status=document.getElementById('calendar_status_filter').value,rows=filteredCalendarDetails().filter(row=>row.data_evento===calendarSelectedDate&&row.tipo===calendarSelectedType&&(!status||normalizedStatus(row.status)===status));document.getElementById('calendar_detail_body').innerHTML=rows.length?rows.map(row=>{const done=isCalendarDone(row.status);return`<tr><td><b>${escapeDashboardHtml(row.maquina)}</b></td><td>${escapeDashboardHtml(row.equipamento)}</td><td>${escapeDashboardHtml(row.setor)}</td><td>${calendarSelectedDate.split('-').reverse().join('/')}</td><td>${escapeDashboardHtml(row.mecanico||'-')}</td><td>${escapeDashboardHtml(row.eletricista||'-')}</td><td><span class="calendar-result ${done?'done':'pending'}" title="${escapeDashboardHtml(normalizedStatus(row.status))}">${done?'✓':'✕'}</span> ${escapeDashboardHtml(normalizedStatus(row.status))}</td></tr>`}).join(''):'<tr><td colspan="7" class="manager-empty-row">Nenhuma manutenção encontrada para esta seleção.</td></tr>'}
+function showCalendarDetail(date,type){calendarSelectedDate=date;calendarSelectedType=type;calendarLevel='detail';setCalendarView('detail');calendarBack.hidden=false;calendarBack.textContent='← Voltar para o calendário';document.getElementById('calendar_detail_title').textContent=`Manutenções agendadas — ${date.split('-').reverse().join('/')}`;const statuses=[...new Set(calendarEventDetails.filter(row=>row.data_evento===date).map(row=>normalizedStatus(row.status)))].sort();document.getElementById('calendar_status_filter').innerHTML='<option value="">Todos os status</option>'+statuses.map(value=>`<option value="${escapeDashboardHtml(value)}">${escapeDashboardHtml(value)}</option>`).join('');document.querySelectorAll('[data-calendar-type]').forEach(button=>button.classList.toggle('active',button.dataset.calendarType===type));renderCalendarDetail()}
+const calendarMachineEvents=(date,type)=>filteredCalendarDetails().filter(row=>row.data_evento===date&&row.tipo===type);
+function calendarMachineHtml(date,type,summary){if(!summary.total)return'';const rows=calendarMachineEvents(date,type),grouped=new Map();rows.forEach(row=>{const mf=String(row.maquina||'').trim(),name=String(row.equipamento||'').trim(),sector=String(row.setor||'Sem setor').trim(),key=`${mf}|${name}|${sector}`,done=isCalendarDone(row.status);if(!grouped.has(key))grouped.set(key,{mf,name,sector,done});else if(!done)grouped.get(key).done=false});const machines=[...grouped.values()];const shown=machines.slice(0,3).map(item=>{const detail=calendarCriticalMode==='criticas'?`${item.name} — ${item.sector}`:item.name;return`<span class="calendar-day-event ${type==='preventiva'?'is-preventive':'is-corrective'}" data-type="${type}" title="${escapeDashboardHtml(item.mf+' — '+item.name+' — '+item.sector)}"><i class="calendar-state ${item.done?'done':'pending'}">${item.done?'✓':'✕'}</i><strong>${escapeDashboardHtml(item.mf)}</strong><small>${escapeDashboardHtml(detail)}</small></span>`}).join('');const remaining=machines.length-3,extra=remaining>0?`<span class="calendar-more">+${remaining} máquina${remaining===1?'':'s'}</span>`:'';return shown+extra}
+function calendarModeSummary(date,type=''){const rows=filteredCalendarDetails().filter(row=>row.data_evento===date&&(!type||row.tipo===type)),done=rows.filter(row=>isCalendarDone(row.status)).length,pending=rows.length-done,rate=rows.length?Math.round((done/rows.length)*100):0;if(!rows.length)return'';return`<span class="calendar-general-summary"><b class="done">✓ ${done} realizadas</b><b class="pending">✕ ${pending} pendentes</b><b class="rate">${rate}%</b></span>`}
+showCalendarDays=function(month){calendarMonth=month;calendarLevel='days';setCalendarView('days');calendarBack.hidden=false;calendarBack.textContent='← Voltar para os meses';document.getElementById('calendar_day_title').textContent=`${monthNames[month]} — ${calendarYear}`;document.querySelectorAll('[data-calendar-period]').forEach(button=>button.classList.toggle('active',button.dataset.calendarPeriod===calendarPeriod));const holder=document.getElementById('calendar_days');holder.innerHTML='';const first=new Date(calendarYear,month,1).getDay(),count=new Date(calendarYear,month+1,0).getDate();for(let i=0;i<first;i++)holder.appendChild(document.createElement('span'));for(let day=1;day<=count;day++){const date=`${calendarYear}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`,prev=eventFor(date,'preventiva'),corr=eventFor(date,'corretiva'),outside=calendarPeriod==='first'&&day>15||calendarPeriod==='second'&&day<16,cell=document.createElement('button');cell.type='button';cell.className='calendar-day'+(date===new Date().toISOString().slice(0,10)?' today':'')+(outside?' outside-period':'');cell.disabled=outside;const content=calendarCriticalMode==='criticas'?calendarMachineHtml(date,'preventiva',prev)+calendarMachineHtml(date,'corretiva',corr):calendarModeSummary(date,calendarCriticalMode==='preventiva'?'preventiva':calendarCriticalMode==='corretiva'?'corretiva':'');cell.innerHTML=`<b>${day}</b>${content}`;if(!outside){cell.onclick=()=>showCalendarDetail(date,prev.total?'preventiva':'corretiva');cell.querySelectorAll('[data-type]').forEach(item=>item.onclick=event=>{event.stopPropagation();showCalendarDetail(date,item.dataset.type)})}holder.appendChild(cell)}};
+document.querySelectorAll('[data-calendar-year]').forEach(button=>button.onclick=()=>showCalendarMonths(button.dataset.calendarYear));
+document.querySelectorAll('[data-calendar-period]').forEach(button=>button.onclick=()=>{calendarPeriod=button.dataset.calendarPeriod;showCalendarDays(calendarMonth)});
+document.querySelectorAll('[data-preventive-year]').forEach(button=>button.onclick=()=>{const year=button.dataset.preventiveYear,url=new URL(location.href);url.searchParams.set('aba','preventiva');url.searchParams.set('inicio',`${year}-01-01`);url.searchParams.set('fim',`${year}-12-31`);location.href=url.toString()});
+calendarBack?.addEventListener('click',()=>calendarLevel==='detail'?showCalendarDays(calendarMonth):calendarLevel==='days'?showCalendarMonths(calendarYear):showCalendarYears());
+document.querySelectorAll('[data-calendar-type]').forEach(button=>button.onclick=()=>{calendarSelectedType=button.dataset.calendarType;document.querySelectorAll('[data-calendar-type]').forEach(item=>item.classList.toggle('active',item===button));renderCalendarDetail()});
+document.getElementById('calendar_status_filter')?.addEventListener('change',renderCalendarDetail);
+document.querySelectorAll('[data-calendar-mode]').forEach(button=>button.addEventListener('click',()=>{calendarCriticalMode=button.dataset.calendarMode;document.querySelectorAll('[data-calendar-mode]').forEach(item=>item.classList.toggle('active',item===button));if(calendarCriticalMode==='preventiva'||calendarCriticalMode==='corretiva')calendarSelectedType=calendarCriticalMode;if(calendarLevel==='months')showCalendarMonths(calendarYear);else if(calendarLevel==='days')showCalendarDays(calendarMonth);else if(calendarLevel==='detail')showCalendarDetail(calendarSelectedDate,calendarSelectedType)}));
+document.getElementById('calendar_fullscreen')?.addEventListener('click',()=>{const el=document.getElementById('calendar_dashboard');if(!document.fullscreenElement)el?.requestFullscreen?.();else document.exitFullscreen?.()});
+</script>
+<style>
+.manager-dashboard{box-sizing:border-box;width:100%;max-width:none;margin:0;padding:1.15rem 1.25rem 3rem;background:#fff;color:#171717}
+.manager-dashboard *{box-sizing:border-box}
+.manager-subheading{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem}
+.manager-title{display:flex;align-items:center;gap:1rem}
+.manager-title h1{margin:0;font-size:1.55rem;line-height:1.2;color:#263d60;font-weight:800}
+.dashboard-print-area,.dashboard-print-period{display:none;color:#475569;font-weight:800;font-size:.95rem}
+.manager-back,.manager-clear{border:1px solid #8995a3;border-radius:5px;background:#fff;color:#425b76;padding:.48rem .65rem;text-decoration:none;cursor:pointer}
+.manager-print{border:0;border-radius:5px;background:#68737e;color:#fff;font-weight:700;padding:.55rem .75rem;cursor:pointer}
+.manager-actions{display:flex;gap:.5rem}
+.manager-tabs{display:flex;gap:.2rem;border-bottom:1px solid #d7dce3;margin-bottom:1.5rem}
+.manager-tabs button{border:0;background:transparent;padding:.65rem .9rem;color:#0564ef;font-weight:800;cursor:pointer}
+.manager-tabs .active{color:#050505;background:#fff;border:1px solid #d7dce3;border-bottom-color:#fff;border-radius:5px 5px 0 0;margin-bottom:-1px}
+.dashboard-panel{display:none}.dashboard-panel.active{display:block}
+.manager-filters{background:#fff;border:1px solid #dbe1e8;border-radius:9px;padding:.8rem 1rem;margin-bottom:1.4rem}
+.manager-filters form{display:flex;gap:.8rem;align-items:flex-end;flex-wrap:wrap}
+.manager-filters label{display:flex;align-items:center;gap:.7rem}
+.manager-filters label b{font-size:.8rem;color:#5d6775;white-space:nowrap}
+.manager-filters select{min-width:180px}
+.date-range input{width:150px}
+.manager-filter-button{border:0;border-radius:5px;background:#0867ef;color:#fff;padding:.55rem .9rem;font-weight:700;cursor:pointer}
+.manager-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:.75rem 0 1.5rem}
+.manager-kpi{min-width:0;min-height:108px;background:#fff;border:1px solid #c9c9c9;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.manager-kpi span{text-transform:uppercase;font-size:.7rem;font-weight:800;color:#303642;text-align:center;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.manager-kpi strong{font-size:2rem;line-height:1.2;margin-top:.55rem;font-weight:800}
+.kpi-blue strong{color:#0867ef}.kpi-amber strong{color:#f5ae00}.kpi-green strong{color:#14854c}.kpi-cyan strong{color:#06b9e9}
+.kpi-red strong{color:#e52b3f}.manager-kpis-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.manager-chart-card{width:100%;min-width:0;background:#fff;border:1px solid #c9c9c9;border-radius:9px;margin:.65rem 0;padding:.85rem 1rem .5rem;overflow:hidden}
+.manager-chart-card h2{text-align:center;font-size:1rem;color:#222;margin:0 0 .35rem;font-weight:800}
+.manager-chart{position:relative;width:100%;height:250px}.manager-chart-short{height:220px}
+.manager-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.manager-chart-grid .manager-chart-card{margin:.65rem 0}
+.dashboard-drill-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 .6rem}.drill-chip{border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:999px;padding:4px 10px;font-size:.78rem;font-weight:800;cursor:pointer}.drill-chip:hover{background:#e0e7ff}.drill-chip.period{background:#f1f5f9;border-color:#cbd5e1;color:#334155;cursor:default}
+.manager-pending-card{margin-top:1rem;border:1px solid #c9c9c9;border-radius:9px;background:#fff;overflow:hidden}.manager-pending-card h2{margin:0;padding:1rem;font-size:1.05rem;text-align:left;color:#263d60}.manager-table-wrap{overflow:auto}.manager-pending-table{width:100%;border-collapse:collapse;font-size:.83rem}.manager-pending-table th{background:#dfe7f1;color:#273b58;text-align:left;padding:.7rem;border:1px solid #95a5b8;white-space:nowrap}.manager-pending-table td{padding:.65rem;border:1px solid #aab7c6}.manager-pending-table td:nth-child(4){min-width:330px}.pending-status{display:inline-block;padding:.4rem .7rem;border-radius:999px;background:#df8500;color:#fff;font-weight:800;white-space:nowrap}.manager-empty-row{text-align:center!important;padding:2rem!important;color:#64748b}
+.dashboard-os-link{color:#0b63d8;text-decoration:none}.dashboard-os-link:hover{text-decoration:underline}.dashboard-scan-link{display:inline-flex;align-items:center;justify-content:center;margin-left:.25rem;border-radius:4px;background:#e8f1ff;color:#0b63d8;border:1px solid #9fc2ff;padding:.08rem .25rem;font-size:.68rem;font-weight:900;text-decoration:none}
+.pending-status.is-late{background:#dc2626}.preventive-report-table td:nth-child(2){min-width:260px}.preventive-report-table td:nth-child(3){min-width:180px}.preventive-report-table td:nth-child(4){min-width:110px}.preventive-report-table td:nth-child(7){min-width:150px}
+.cost-filters{background:#fff;border:1px solid #dbe1e8;border-radius:9px;padding:1rem 1.15rem;margin-bottom:1.35rem}.cost-filters form{display:grid;grid-template-columns:1.2fr 1fr 1.15fr 1.45fr auto auto;align-items:center;gap:.85rem}.cost-filters label{display:flex;align-items:center;gap:.45rem;margin:0}.cost-filters label b{font-size:.78rem;color:#5d6775;white-space:nowrap}.cost-filters input{height:34px;width:140px}.cost-filters select{height:34px;min-width:100%;background:#fff}.cost-period{justify-content:flex-start}.cost-multi{position:relative;min-width:190px}.cost-multi-trigger{width:100%;height:34px;border:1px solid #c9d4e2;border-radius:6px;background:#fff;color:#10213c;text-align:left;padding:0 32px 0 10px;font-weight:700;cursor:pointer;position:relative}.cost-multi-trigger:after{content:'▼';position:absolute;right:10px;top:8px;font-size:11px}.cost-multi-menu{display:none;position:absolute;z-index:40;top:38px;left:0;width:max(100%,280px);max-height:320px;overflow:auto;background:#fff;border:1px solid #c9d4e2;border-radius:8px;box-shadow:0 14px 35px rgba(16,36,70,.2);padding:8px}.cost-multi.open .cost-multi-menu{display:block}.cost-multi-menu label{display:flex;align-items:flex-start;gap:8px;padding:7px;border-radius:6px;cursor:pointer;line-height:1.25}.cost-multi-menu label:hover{background:#edf4ff}.cost-multi-menu input{width:16px;height:16px;flex:0 0 auto}.cost-drill-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #bfdbfe;background:#eff6ff;color:#0b2856;border-radius:9px;padding:.75rem 1rem;margin:-.65rem 0 1rem;font-weight:900}.cost-drill-banner[hidden]{display:none!important}.cost-drill-banner button{border:0;border-radius:7px;background:#1d63e9;color:#fff;font-weight:900;padding:.45rem .75rem;cursor:pointer}.cost-main-kpis{margin:0 0 1rem}.cost-main-kpis .manager-kpi{min-height:106px}.cost-main-kpis .manager-kpi span{color:#30445f}.cost-main-kpis .manager-kpi strong{font-size:1.8rem}.cost-chart-grid{gap:.75rem;margin-bottom:.75rem}.cost-chart-grid .manager-chart-card{margin:0;min-height:245px;padding:.8rem .9rem .55rem}.manager-chart-short{height:200px}.chart-title-options{display:flex;align-items:center;justify-content:center;gap:1rem}.chart-title-options h2{margin:0}.chart-title-options select{width:120px}.detail-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#253d63;color:#fff;font-size:.72rem}.cost-detail-table{font-size:.74rem;line-height:1.2}.cost-detail-table td:nth-child(3){min-width:160px}.cost-detail-table td:nth-child(5){min-width:135px}.cost-detail-table td:nth-child(6){min-width:170px}.cost-sof-header{background:#eef3f9;font-weight:800}.cost-sof-header td{padding-top:.55rem!important;padding-bottom:.55rem!important}.cost-sof-item td{padding-top:.42rem!important;padding-bottom:.42rem!important}.cost-sof-item .user-cell{color:#617086}.sof-total-label{text-align:right;font-weight:900}.cost-situation{display:inline-block;border-radius:999px;background:#68737e;color:#fff;padding:.22rem .45rem;font-weight:800}.money{text-align:right;white-space:nowrap}.money.total{color:#dc2626;font-weight:900}
+.calendar-dashboard-card{background:#fff;border:1px solid #dbe1e8;border-radius:9px;padding:1rem;min-height:410px}.calendar-dashboard-card h2{text-align:center;color:#5b6572;font-size:1.15rem;margin:1.2rem 0}.calendar-toolbar{display:flex;justify-content:space-between;align-items:center;border:1px solid #e1e6ec;border-radius:7px;padding:.7rem}.calendar-toolbar-actions{display:flex;gap:.55rem;align-items:center;margin-left:auto}.calendar-critical{border:0;background:#dc3545;color:#fff;border-radius:5px;padding:.55rem .75rem;font-weight:800;cursor:pointer}.calendar-critical.is-general{background:#1677ee}.calendar-year-cards{display:flex;justify-content:center;flex-wrap:wrap;gap:1rem}.calendar-year-card{width:min(290px,23%);min-width:200px;min-height:112px;border:1px solid #bdc9d6;border-radius:10px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55rem;cursor:pointer}.calendar-year-card strong{font-size:1.8rem}.calendar-year-card span{background:#68737e;color:#fff;border-radius:5px;padding:.3rem .55rem}.calendar-year-card.current{background:#edf5ff;border:2px solid #2574e8}.calendar-year-card.current span{background:#1677ee}.calendar-month-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}.calendar-month-card{min-height:92px;border:1px solid #bdc9d6;border-radius:10px;background:#fff;padding:.7rem;cursor:pointer}.calendar-month-card>strong{display:block;color:#1677ee;font-size:1rem;margin-bottom:.65rem}.calendar-month-card small{background:#1677ee;color:#fff;border-radius:5px;padding:.2rem .4rem}.calendar-month-card div{display:flex;justify-content:center;gap:.45rem;flex-wrap:wrap}.calendar-month-card em{color:#777;font-style:normal}.calendar-month-card.current{background:#edf5ff;border:2px solid #2574e8}.calendar-prev,.calendar-corr{display:flex;justify-content:space-between;gap:.5rem;border-radius:5px;padding:.28rem .45rem;font-weight:800;font-style:normal}.calendar-prev{background:#e8fbf4;border:1px solid #9ce9ca;color:#087b59}.calendar-corr{background:#fff0f1;border:1px solid #f3bfc4;color:#bb2634}.calendar-month-selector{display:flex;justify-content:flex-start;margin:.7rem 0}.calendar-month-selector label{display:flex;align-items:center;gap:.5rem;font-weight:800}.calendar-month-selector select{width:150px}.calendar-week-head,.calendar-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.calendar-week-head b{text-align:center;background:#dfe7f1;border-radius:5px;padding:.55rem;color:#34465d}.calendar-day,.calendar-days>span{min-height:76px;border:1px solid #c5d0dc;border-radius:6px;padding:.4rem;display:flex;flex-direction:column;gap:.25rem}.calendar-day.today{border:2px solid #1677ee;background:#edf5ff}.calendar-day>b{font-size:.8rem}.calendar-day span{font-size:.68rem;padding:.2rem .3rem}.calendar-day span i{font-style:normal;margin-left:auto}.calendar-day-summary{display:flex;align-items:center;justify-content:space-between;border-radius:5px;font-size:.72rem!important;font-style:normal}.calendar-day-summary.is-preventive{background:#e8fbf4;border:1px solid #9ce9ca;color:#087b59}.calendar-day-summary.is-corrective{background:#fff0f1;border:1px solid #f3bfc4;color:#bb2634}.calendar-day-summary small{font-size:.7rem;font-weight:800}.calendar-dashboard-card:fullscreen{overflow:auto;background:#f4f7fb;padding:1.5rem}
+.cost-detail-table{width:100%;table-layout:fixed;font-size:.7rem;line-height:1.16}.cost-detail-table th,.cost-detail-table td{padding:.38rem .42rem!important;white-space:normal!important;word-break:break-word;overflow-wrap:anywhere}.cost-detail-table th:nth-child(1),.cost-detail-table td:nth-child(1){width:6.4%}.cost-detail-table th:nth-child(2),.cost-detail-table td:nth-child(2){width:7.4%}.cost-detail-table th:nth-child(3),.cost-detail-table td:nth-child(3){width:13.5%;min-width:0}.cost-detail-table th:nth-child(4),.cost-detail-table td:nth-child(4){width:11.5%}.cost-detail-table th:nth-child(5),.cost-detail-table td:nth-child(5){width:12%;min-width:0}.cost-detail-table th:nth-child(6),.cost-detail-table td:nth-child(6){width:16%;min-width:0}.cost-detail-table th:nth-child(7),.cost-detail-table td:nth-child(7){width:7.5%}.cost-detail-table th:nth-child(8),.cost-detail-table td:nth-child(8){width:4.3%;text-align:center}.cost-detail-table th:nth-child(9),.cost-detail-table td:nth-child(9){width:4.5%;text-align:center}.cost-detail-table th:nth-child(10),.cost-detail-table td:nth-child(10){width:8.2%}.cost-detail-table th:nth-child(11),.cost-detail-table td:nth-child(11){width:8.7%}.cost-detail-table .money{white-space:normal}.cost-detail-table .cost-situation{padding:.18rem .36rem}
+.calendar-day{background:#fff;text-align:left;cursor:pointer}.calendar-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:1rem 0}.calendar-detail-heading h2{margin:0;text-align:left;color:#263d60}.calendar-detail-filters,.calendar-detail-filters label,.calendar-type-toggle{display:flex;align-items:center;gap:.55rem}.calendar-detail-filters label{font-weight:800}.calendar-detail-filters select{width:190px}.calendar-type-toggle{gap:0}.calendar-type-toggle button{border:1px solid #1677ee;background:#fff;color:#1677ee;padding:.48rem .7rem;font-weight:800}.calendar-type-toggle button:first-child{border-radius:5px 0 0 5px}.calendar-type-toggle button:last-child{border-radius:0 5px 5px 0}.calendar-type-toggle button.active{background:#1677ee;color:#fff}.calendar-detail-table td,.calendar-detail-table th{vertical-align:middle}.calendar-detail-table td:last-child{text-align:center}.calendar-status{display:inline-block;background:#f0a000;color:#fff;border-radius:14px;padding:.3rem .65rem;font-weight:800}
+.calendar-critical{border:0;cursor:pointer}.calendar-critical:hover{background:#bd2130}.calendar-day:has(.calendar-critical-event){min-height:150px}.calendar-critical-event{display:flex!important;flex-direction:column;gap:.12rem;background:#fff0f1!important;border:1px solid #f3bfc4!important;color:#a61f2b!important;padding:.3rem .4rem!important;border-radius:4px!important}.calendar-critical-event strong{font-size:.68rem;line-height:1.25}.calendar-critical-event small{font-size:.58rem;color:#6b4b50;line-height:1.2}
+.calendar-day:has(.calendar-day-event){min-height:135px}.calendar-day-event{display:flex!important;flex-direction:column;gap:.1rem;padding:.28rem .38rem!important;border-radius:4px!important;text-align:left}.calendar-day-event strong{font-size:.65rem;line-height:1.2}.calendar-day-event small{font-size:.56rem;line-height:1.15}.calendar-day-event.is-preventive{background:#e8fbf4;border:1px solid #9ce9ca;color:#087b59}.calendar-day-event.is-corrective{background:#fff0f1;border:1px solid #f3bfc4;color:#a61f2b}
+.calendar-more{display:block!important;padding:.15rem .25rem!important;color:#526176;font-size:.58rem!important;font-weight:800;text-align:center}.calendar-day-event small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.calendar-day-event{position:relative;padding-left:1.5rem!important}.calendar-state{position:absolute;left:.3rem;top:50%;transform:translateY(-50%);width:15px;height:15px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:.62rem;font-style:normal;font-weight:1000}.calendar-state.done{background:#16a34a}.calendar-state.pending{background:#dc2626}.calendar-general-summary{display:grid!important;grid-template-columns:1fr 1fr;gap:.18rem;padding:0!important;background:transparent!important}.calendar-general-summary b{padding:.18rem;border-radius:4px;text-align:center;font-size:.55rem;white-space:nowrap}.calendar-general-summary .done{background:#dcfce7;color:#15803d;border:1px solid #86efac}.calendar-general-summary .pending{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.calendar-general-summary .rate{grid-column:1/-1;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;font-size:.72rem}
+.empty-chart{height:210px;border-bottom:1px solid #d9dee5;display:flex;align-items:flex-end;justify-content:center;padding-bottom:.5rem;color:#a5afbb;font-weight:800}
+.mf-analysis-filter{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:.75rem;align-items:end}.mf-analysis-filter label{display:grid;gap:.3rem;font-size:.72rem;font-weight:800;color:#5d6775}.manager-filter-card{border:1px solid #dbe1e8;border-radius:9px;padding:.85rem 1rem;margin-bottom:1rem}.mf-machine-card{display:flex;justify-content:space-between;align-items:center;border:1px solid #dbe1e8;border-radius:9px;padding:1.1rem;margin-bottom:1rem;background:#fff}.mf-machine-card h2{margin:0;color:#263d60}.mf-machine-card>div:last-child{text-align:right}.mf-machine-card span{color:#64748b}.mf-machine-card strong{display:block;color:#14854c;margin-top:.3rem}.mf-kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem;margin-bottom:1rem}.mf-kpi-grid article{min-height:105px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #c9c9c9;border-radius:9px;background:#fff;text-align:center;padding:.7rem}.mf-kpi-grid span{font-size:.68rem;text-transform:uppercase;font-weight:800;color:#475569}.mf-kpi-grid strong{font-size:1.35rem;color:#0867ef;margin-top:.45rem}.mf-kpi-grid strong.red{color:#dc2626}.mf-kpi-grid strong.green{color:#059669}.mf-kpi-grid strong.amber{color:#d99a00}.mf-kpi-grid small{color:#64748b;margin-top:.25rem}@media(max-width:950px){.mf-kpi-grid{grid-template-columns:repeat(2,1fr)}.mf-analysis-filter{grid-template-columns:1fr 1fr}.mf-machine-card{align-items:flex-start}}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);border:1px solid #dbe1e8;border-radius:6px;overflow:hidden;margin-top:1rem}
+.calendar-grid>*{min-height:70px;padding:.55rem;border-right:1px solid #e3e7ec;border-bottom:1px solid #e3e7ec}
+.calendar-grid b{min-height:auto;text-align:center;background:#f4f7fb;color:#526176}
+#panel-custos .cost-chart-grid .manager-chart-card{min-height:355px}
+#panel-custos .cost-chart-grid .manager-chart{height:310px}
+#panel-custos .cost-chart-grid{grid-template-columns:minmax(0,1fr);gap:0;margin-bottom:.9rem}
+#panel-custos .cost-chart-grid .manager-chart-card{margin:0;min-height:355px;padding:1rem 1.15rem .65rem}
+#panel-custos .cost-chart-grid .manager-chart-short{height:315px}
+@media(max-width:800px){.manager-dashboard{padding:1rem}.manager-kpis,.manager-chart-grid{grid-template-columns:1fr;gap:.65rem;margin-bottom:1rem}.manager-heading h1{font-size:1.2rem}.manager-subheading h2{font-size:1.15rem}.manager-chart{height:300px}#panel-custos .cost-chart-grid .manager-chart-short{height:340px}}
+@media print{
+  @page{margin:7mm}
+  @page dashboard-portrait{size:A4 portrait;margin:7mm}
+  @page dashboard-landscape{size:A4 landscape;margin:6mm}
+  body.print-portrait{page:dashboard-portrait}
+  body.print-landscape{page:dashboard-landscape;width:297mm;min-height:210mm}
+  .no-print,.sidebar,.topbar{display:none!important}
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+  html,body{width:100%;margin:0!important;padding:0!important;background:#fff!important;color:#0b1f3a!important}
+  .main-content{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important}
+  .manager-dashboard{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;transform:none!important;background:#fff!important}
+  .dashboard-panel{display:none!important}.dashboard-panel.active{display:block!important}
+  .manager-heading{padding-bottom:.2rem;margin-bottom:.35rem}
+  .manager-heading h1{font-size:16pt}
+  .manager-subheading{margin-bottom:.35rem}
+  .manager-title{display:flex!important;align-items:baseline!important;gap:12px!important;flex-wrap:wrap!important}.dashboard-print-area,.dashboard-print-period{display:inline!important;font-family:Arial,sans-serif!important;font-size:14pt!important;font-weight:900!important;color:#263d60!important;white-space:nowrap!important}.dashboard-print-area::after{content:'—';margin-left:12px}
+  .manager-subheading h2{font-size:14pt}
+  .manager-kpis{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:7px;margin:.35rem 0 .45rem;break-inside:avoid}
+  .cost-main-kpis{grid-template-columns:repeat(2,1fr)!important}
+  .manager-kpi{min-height:58px;border-radius:6px;background:#fff!important;border:1px solid #cbd5e1!important;box-shadow:none!important}
+  .manager-kpi span{font-size:7.5pt}
+  .manager-kpi strong{font-size:18pt;margin-top:.12rem}
+  .manager-chart-grid{display:grid!important;grid-template-columns:repeat(2,1fr)!important;gap:7px!important;margin:0 0 7px!important;break-inside:avoid}
+  #panel-custos .cost-chart-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;width:94%!important;margin:0 auto 10px!important;align-items:stretch!important}
+  .manager-chart-card{break-inside:avoid;margin:0!important;padding:6px 8px 4px;border-radius:6px;background:#fff!important;border:1px solid #cbd5e1!important;box-shadow:none!important}
+  .manager-chart-card h2{font-size:11pt;margin-bottom:3px}
+  .manager-chart{height:205px!important}
+  #panel-custos .manager-chart-card{width:100%!important;min-width:0!important;min-height:0!important;margin:0 auto!important;padding:5px 7px 3px!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  #panel-custos .cost-period-chart-card{margin-top:0!important}
+  #panel-custos .manager-chart-card h2{font-family:Arial,sans-serif!important;font-size:18px!important;margin-bottom:0!important}
+  #panel-custos .cost-main-kpis span{font-family:Arial,sans-serif!important;font-size:18px!important}
+  #panel-custos .cost-main-kpis span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2!important;min-height:44px;display:flex;align-items:center;justify-content:center}
+  #panel-custos .cost-main-kpis strong{font-family:Arial,sans-serif!important;font-size:26px!important}
+  #panel-custos .manager-chart{width:100%!important;height:285px!important;overflow:visible!important;padding:0 6px 8px!important;margin:0 auto!important}.manager-chart canvas{display:block!important;width:100%!important;max-width:100%!important;margin:0 auto!important}
+  #panel-custos .manager-chart-card h2{white-space:normal!important;overflow:visible!important;line-height:1.25!important;padding:2px 0 5px!important}
+  .manager-table-wrap{overflow:visible!important;max-height:none!important}
+  .dashboard-panel.active>.manager-pending-card,
+  .dashboard-panel.active>.manager-chart-card+.manager-pending-card,
+  #cost-detail-card{break-before:page!important;page-break-before:always!important}
+  .manager-pending-card{break-inside:auto!important;background:#fff!important;border:1px solid #cbd5e1!important;box-shadow:none!important;padding:6px!important}
+  .manager-pending-table{width:100%!important;border-collapse:collapse!important;font-size:6.5pt!important;line-height:1.18!important;table-layout:fixed!important}
+  .manager-pending-table th{background:#0b2856!important;color:#fff!important}
+  .manager-pending-table td,.manager-pending-table th{border:1px solid #9fb1c7!important;padding:2px 3px!important;white-space:normal!important;word-break:break-word!important}
+  .cost-sof-header{background:#e8eef7!important}.cost-situation{background:#68737e!important;color:#fff!important}.money.total{color:#dc2626!important}
+  canvas{max-width:100%!important;min-height:100%!important}
+  body.print-landscape .manager-dashboard{font-size:8.5pt!important}
+  body.print-landscape .manager-subheading{margin-bottom:.18rem!important}
+  body.print-landscape .manager-title h1{font-size:15pt!important}
+  body.print-landscape .dashboard-print-area,
+  body.print-landscape .dashboard-print-period{font-size:11pt!important}
+  body.print-landscape .manager-kpis{gap:5px!important;margin:.2rem 0 .35rem!important}
+  body.print-landscape .manager-kpi{min-height:48px!important}
+  body.print-landscape .manager-kpi span{font-size:6.8pt!important;white-space:normal!important}
+  body.print-landscape .manager-kpi strong{font-size:18pt!important}
+  body.print-landscape .manager-chart-grid{gap:5px!important;margin-bottom:5px!important}
+  body.print-landscape .manager-chart-card{padding:4px 6px 3px!important;margin:0 0 5px!important}
+  body.print-landscape .manager-chart{height:165px!important}
+  body.print-landscape .manager-chart-short{height:150px!important}
+  body.print-landscape #panel-custos .manager-chart{height:190px!important}
+  body.print-landscape #panel-custos .cost-chart-grid{width:100%!important;gap:5px!important;margin-bottom:5px!important}
+  body.print-landscape .dashboard-panel.active>.manager-pending-card,
+  body.print-landscape .dashboard-panel.active>.manager-chart-card+.manager-pending-card{break-before:auto!important;page-break-before:auto!important}
+  body.print-landscape .manager-pending-card{margin-top:5px!important;padding:4px!important}
+  body.print-landscape .manager-pending-card h2{font-size:10pt!important;padding:.25rem!important}
+  body.print-landscape .manager-pending-table{font-size:7pt!important;line-height:1.12!important;table-layout:auto!important}
+  body.print-landscape .manager-pending-table td,
+  body.print-landscape .manager-pending-table th{padding:1.5px 2px!important}
+  body.print-landscape .manager-pending-table td:nth-child(4){min-width:0!important}
+  body.print-landscape .pending-status{padding:.16rem .32rem!important}
+  body.print-landscape .dashboard-os-link{color:#000!important;text-decoration:none!important}
+  body.print-cost-sheet #panel-custos>.cost-main-kpis,
+  body.print-cost-sheet #panel-custos>.cost-chart-grid,
+  body.print-cost-sheet #panel-custos>.cost-drill-banner{display:none!important}
+  body.print-cost-sheet #cost-detail-card{break-before:auto!important;page-break-before:auto!important;margin-top:0!important}
+  body.print-cost-sheet .cost-detail-table{font-size:7.5pt!important;table-layout:auto!important}
+}
+.preventive-years-card{margin-bottom:1rem}.preventive-year-grid{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}.preventive-year-item{min-width:180px;border:1px solid #bfd0e3;border-radius:9px;background:#f7faff;padding:.7rem;display:grid;gap:.25rem;color:#17345f;cursor:pointer}.preventive-year-item strong{font-size:1.35rem}.preventive-year-item span{font-weight:900}.preventive-year-item small,.calendar-year-card small{color:#60748e;font-weight:800}.preventive-year-item:hover{border-color:#1677ee;background:#edf5ff}
+.calendar-period-toggle{display:flex;justify-content:center;gap:.4rem;margin:0 0 .85rem}.calendar-period-toggle button{border:1px solid #1677ee;border-radius:6px;background:#fff;color:#1677ee;padding:.48rem .8rem;font-weight:800;cursor:pointer}.calendar-period-toggle button.active{background:#1677ee;color:#fff}.calendar-day.outside-period{opacity:.28;background:#eef1f5;cursor:not-allowed}.calendar-day.outside-period .calendar-day-summary{visibility:hidden}
+.calendar-mode-toggle{display:flex;gap:.3rem;flex-wrap:wrap}.calendar-mode-toggle button{border:1px solid #1677ee;border-radius:6px;background:#fff;color:#1677ee;padding:.5rem .7rem;font-weight:800;cursor:pointer}.calendar-mode-toggle button.active{background:#1677ee;color:#fff}.calendar-result{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:16px;font-weight:1000}.calendar-result.done{background:#16a34a}.calendar-result.pending{background:#dc2626}
+
+/* Ajuste de clareza do calendario gerencial */
+#panel-calendario .calendar-dashboard-card{
+  padding:1rem 1.1rem 1.25rem;
+  overflow-x:hidden;
+  background:#f8fafc;
+}
+#panel-calendario .calendar-toolbar{
+  gap:.75rem;
+  flex-wrap:wrap;
+  align-items:center;
+  background:#fff;
+  border-color:#cfd9e6;
+  box-shadow:0 1px 2px rgba(15,23,42,.06);
+}
+#panel-calendario .calendar-toolbar-actions{
+  flex:1 1 720px;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  min-width:0;
+}
+#panel-calendario #calendar_back{
+  flex:0 0 auto;
+  min-width:132px;
+}
+#panel-calendario .calendar-mode-toggle{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.35rem;
+  padding:.2rem;
+  border:1px solid #d7e3f3;
+  border-radius:8px;
+  background:#f1f6fd;
+}
+#panel-calendario .calendar-mode-toggle button,
+#panel-calendario .calendar-period-toggle button,
+#panel-calendario .calendar-toolbar .manager-clear,
+#panel-calendario .calendar-toolbar .manager-print{
+  min-height:34px;
+  padding:.46rem .72rem;
+  line-height:1.1;
+  white-space:nowrap;
+}
+#panel-calendario .calendar-dashboard-card h2{
+  margin:1rem 0 .8rem;
+  color:#334155;
+  font-size:1.18rem;
+  font-weight:900;
+}
+#calendar_day_view{
+  width:100%;
+  overflow-x:auto;
+  padding-bottom:.35rem;
+}
+#calendar_day_view .calendar-period-toggle,
+#calendar_day_view #calendar_day_title{
+  min-width:980px;
+}
+#calendar_day_view .calendar-week-head,
+#calendar_day_view .calendar-days{
+  min-width:980px;
+  grid-template-columns:repeat(7,minmax(136px,1fr));
+  gap:5px;
+}
+#calendar_day_view .calendar-week-head b{
+  padding:.55rem .35rem;
+  border:1px solid #d4deea;
+  background:#e8eef6;
+  color:#1f334d;
+  font-size:.78rem;
+}
+#calendar_day_view .calendar-day,
+#calendar_day_view .calendar-days>span{
+  min-height:150px;
+  padding:.45rem .42rem;
+  gap:.32rem;
+  border-color:#b9c8da;
+  background:#fff;
+  overflow:hidden;
+}
+#calendar_day_view .calendar-day>b{
+  display:block;
+  color:#0f172a;
+  font-size:.82rem;
+  line-height:1;
+}
+#calendar_day_view .calendar-day-event{
+  min-height:27px;
+  padding:.25rem .36rem .25rem 1.38rem!important;
+  gap:.04rem;
+  box-shadow:inset 3px 0 0 rgba(15,23,42,.12);
+}
+#calendar_day_view .calendar-day-event strong{
+  font-size:.68rem;
+  line-height:1.05;
+  color:#0f172a;
+}
+#calendar_day_view .calendar-day-event small{
+  font-size:.56rem;
+  line-height:1.15;
+  white-space:normal;
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+}
+#calendar_day_view .calendar-state{
+  left:.28rem;
+  width:14px;
+  height:14px;
+  font-size:.55rem;
+}
+#calendar_day_view .calendar-more{
+  margin-top:auto;
+  color:#1f334d;
+  background:#eef2f7;
+  border:1px dashed #b8c5d5;
+  border-radius:4px;
+}
+#calendar_day_view .calendar-general-summary{
+  margin-top:.25rem;
+  gap:.25rem;
+}
+#calendar_day_view .calendar-general-summary b{
+  padding:.24rem .2rem;
+  font-size:.62rem;
+}
+#calendar_day_view .calendar-general-summary .rate{
+  font-size:.78rem;
+}
+#panel-calendario .calendar-detail-heading{
+  flex-wrap:wrap;
+  align-items:flex-end;
+}
+#panel-calendario .calendar-detail-filters{
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+@media(max-width:900px){
+  #panel-calendario .calendar-toolbar-actions{justify-content:flex-start;flex-basis:100%}
+  #calendar_day_view .calendar-period-toggle,
+  #calendar_day_view #calendar_day_title,
+  #calendar_day_view .calendar-week-head,
+  #calendar_day_view .calendar-days{min-width:900px}
+  #calendar_day_view .calendar-week-head,
+  #calendar_day_view .calendar-days{grid-template-columns:repeat(7,minmax(124px,1fr))}
+}
+</style>
+{% endblock %}
+
+
+

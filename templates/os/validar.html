@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Validar Chamado — {{ ordem.numero }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>✅ Validar Chamado — {{ ordem.numero }}</h2>
+  <a href="{{ url_for('os.detalhe', oid=ordem.id) }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="detail-grid">
+  <div class="card">
+    <div class="card-header">Resumo da Execução</div>
+    <div class="card-body">
+      <div class="detail-row"><span>Equipamento</span><span>{{ ordem.eq_codigo|cod_curto }} — {{ ordem.eq_nome }}</span></div>
+      <div class="detail-row"><span>Executor</span><span>{{ ordem.executor_nome or '—' }}</span></div>
+      <div class="detail-row"><span>Data Execução</span><span>{{ ordem.data_execucao|br_date }}</span></div>
+      <div class="detail-row"><span>Custo</span><span>R$ {{ '%.2f'|format(ordem.custo or 0) }}</span></div>
+      <div class="detail-row" style="flex-direction:column;align-items:flex-start">
+        <span>Descrição da Execução</span>
+        <p style="margin-top:.3rem">{{ ordem.descricao_execucao }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Decisão do Líder</div>
+    <div class="card-body">
+      <form method="POST">
+        {% if pecas %}
+        <div style="margin-bottom:1rem">
+          <strong>Peças utilizadas:</strong>
+          <ul style="margin-top:.3rem">
+            {% for p in pecas %}
+            <li>{{ p.descricao }} — {{ p.quantidade }} {{ p.unidade }} (R$ {{ '%.2f'|format(p.custo_total or 0) }})</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if fotos %}
+        <div style="margin-bottom:1rem">
+          <strong>Evidências fotográficas:</strong>
+          <div class="foto-gallery" style="margin-top:.5rem">
+            {% for f in fotos %}
+            {% set ext = f.arquivo.rsplit('.', 1)|last|lower %}
+            {% if ext in ('jpg', 'jpeg', 'png', 'gif', 'webp') %}
+            <a href="{{ url_for('documentos.servir_arquivo', subfolder='os', filename=f.arquivo) }}" target="_blank">
+              <img src="{{ url_for('documentos.servir_arquivo', subfolder='os', filename=f.arquivo) }}"
+                   alt="{{ f.descricao or 'Foto' }}" class="foto-thumb">
+            </a>
+            {% else %}
+            <a href="{{ url_for('documentos.ver_arquivo', subfolder='os', filename=f.arquivo) }}"
+               target="_blank" class="doc-thumb" title="{{ f.descricao or f.arquivo }}">
+              <span class="doc-icon">{% if ext == 'pdf' %}📄{% elif ext in ('xls','xlsx') %}📊{% else %}📝{% endif %}</span>
+              <span class="doc-name">{{ f.descricao or ('Arquivo .' + ext) }}</span>
+            </a>
+            {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+          <label>Observação / Parecer (opcional para aprovação, obrigatório para reprovação)</label>
+          <textarea name="observacao" class="form-control" rows="3" id="obs-field"
+                    placeholder="Descreva seu parecer técnico..."></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" name="decisao" value="aprovar" class="btn btn-success"
+                  onclick="return confirm('Confirma a APROVAÇÃO deste chamado?')">✅ Aprovar e Concluir</button>
+          <button type="submit" name="decisao" value="reprovar" class="btn btn-danger"
+                  onclick="return validarReprovacao()">❌ Reprovar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function validarReprovacao() {
+  const obs = document.getElementById('obs-field').value.trim();
+  if (!obs) { alert('Informe o motivo da reprovação.'); return false; }
+  return confirm('Confirma a REPROVAÇÃO deste chamado? A execução retornará ao responsável.');
+}
+</script>
+{% endblock %}

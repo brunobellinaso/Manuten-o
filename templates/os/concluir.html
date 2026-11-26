@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Concluir Chamados{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>✅ Concluir Chamados</h2>
+  <a href="{{ session.get('os_lista_retorno') or url_for('os.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;color:#1e40af">
+      Use esta tela para registrar uma manutenção que já foi executada. O chamado será salvo diretamente como <strong>concluído</strong> no histórico.
+    </div>
+
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-row">
+        <div class="form-group col-8">
+          <label>Equipamento *</label>
+          <input type="text" id="busca-equipamento" class="form-control"
+                 placeholder="Buscar equipamento pelo nome..." autocomplete="off"
+                 oninput="filtrarEquipamento(this.value)" style="margin-bottom:.3rem">
+          <select name="equipamento_id" id="sel-equipamento" class="form-control" required>
+            <option value="">— Selecione o equipamento —</option>
+            {% for e in equipamentos %}
+            <option value="{{ e.id }}"
+                    data-local="{{ e.local_setor or '' }}"
+                    data-setor="{{ e.setor_nome or '' }}"
+                    data-fabrica="{{ e.fabrica or '' }}">
+              {{ e.codigo|cod_curto }} — {{ e.nome }} ({{ e.setor_nome or e.fabrica }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group col-4">
+          <label>Tipo *</label>
+          <select name="tipo" class="form-control" required>
+            {% for t in tipos %}
+            <option value="{{ t }}">{{ t|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>Prioridade</label>
+          <select name="prioridade" class="form-control">
+            {% for p in prioridades %}
+            <option value="{{ p }}" {% if p=='normal' %}selected{% endif %}>{{ p|upper }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group col-6">
+          <label>Data de Abertura</label>
+          <input type="date" class="form-control" value="{{ hoje }}" readonly aria-readonly="true">
+          <small class="text-muted">Definida automaticamente no dia do registro.</small>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>Solicitante</label>
+          <input type="text" class="form-control" value="{{ solicitante_nome }}" disabled>
+          <small class="text-muted">Preenchido automaticamente com seu usuário.</small>
+        </div>
+        <div class="form-group col-6">
+          <label>Local / Setor</label>
+          <input type="text" id="local-setor" class="form-control" readonly
+                 aria-readonly="true" placeholder="Selecione um equipamento">
+          <small class="text-muted">Preenchido automaticamente conforme o equipamento.</small>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Descrição do Problema / Serviço *</label>
+        <textarea name="descricao" class="form-control" rows="3" required
+                  placeholder="Descreva o problema ou serviço que foi realizado..."></textarea>
+      </div>
+
+      <div style="border:1.5px solid #e2e8f0;border-radius:8px;padding:1rem;margin-bottom:1rem;background:#f8fafc">
+        <div class="form-row">
+          <div class="form-group col-4">
+            <label>Data em que foi executada *</label>
+            <input type="date" name="data_execucao_hist" class="form-control" required max="{{ hoje }}">
+          </div>
+          <div class="form-group col-8">
+            <label>Executante</label>
+            <div style="display:flex;gap:.75rem;margin-bottom:.5rem;flex-wrap:wrap">
+              <label style="display:flex;align-items:center;gap:.3rem;font-weight:normal;cursor:pointer">
+                <input type="radio" name="tipo_executante_hist" value="interno" checked onchange="toggleEmpresa(this.value)">
+                Funcionário interno
+              </label>
+              <label style="display:flex;align-items:center;gap:.3rem;font-weight:normal;cursor:pointer">
+                <input type="radio" name="tipo_executante_hist" value="externo" onchange="toggleEmpresa(this.value)">
+                Empresa externa / Terceiro
+              </label>
+            </div>
+            <div id="div_hist_interno">
+              <select name="executor_id" class="form-control">
+                <option value="">— Selecione o funcionário —</option>
+                {% for c in colaboradores %}
+                <option value="{{ c.id }}">{{ c.nome }}{% if c.cargo %} — {{ c.cargo }}{% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div id="div_hist_externo" style="display:none">
+              <input type="text" name="empresa_executante" class="form-control"
+                     placeholder="Nome da empresa ou prestador de serviço">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>O que foi realizado / observações</label>
+          <textarea name="descricao_execucao" class="form-control" rows="3"
+                    placeholder="Descreva o que foi feito, peças trocadas, observações..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Relatório / Documento externo <span style="font-weight:400;color:#64748b">(opcional)</span></label>
+          <input type="file" name="relatorio" class="form-control"
+                 accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                 onchange="mostrarNomeArquivo(this)">
+          <small class="text-muted" id="nome_arquivo_sel" style="display:none;color:#059669;font-weight:600"></small>
+          <small class="text-muted">Aceita PDF, Word, Excel ou imagem.</small>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Concluir Chamado</button>
+        <a href="{{ session.get('os_lista_retorno') or url_for('os.lista') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function mostrarNomeArquivo(inp) {
+  var el = document.getElementById('nome_arquivo_sel');
+  if (inp.files && inp.files[0]) {
+    el.textContent = '📄 ' + inp.files[0].name;
+    el.style.display = 'block';
+  } else {
+    el.style.display = 'none';
+  }
+}
+function toggleEmpresa(val) {
+  document.getElementById('div_hist_interno').style.display = val === 'interno' ? '' : 'none';
+  document.getElementById('div_hist_externo').style.display = val === 'externo' ? '' : 'none';
+}
+function atualizarLocalSetor() {
+  var sel = document.getElementById('sel-equipamento');
+  var campo = document.getElementById('local-setor');
+  if (!sel || !campo) return;
+  var opt = sel.options[sel.selectedIndex];
+  if (!opt || !opt.value) { campo.value = ''; return; }
+  var local = (opt.dataset.local || '').trim();
+  var setor = (opt.dataset.setor || '').trim();
+  var fabrica = (opt.dataset.fabrica || '').trim();
+  campo.value = [local, setor || fabrica].filter(Boolean).join(' / ') || 'Não informado';
+}
+var _eqMaster = null;
+function _initEqMaster() {
+  if (_eqMaster) return;
+  var sel = document.getElementById('sel-equipamento');
+  if (!sel) return;
+  _eqMaster = Array.from(sel.options).filter(function(o) { return o.value !== ''; }).map(function(o) {
+    return { value:o.value, text:o.text, local:o.dataset.local || '', setor:o.dataset.setor || '', fabrica:o.dataset.fabrica || '' };
+  });
+}
+function filtrarEquipamento(q) {
+  _initEqMaster();
+  var sel = document.getElementById('sel-equipamento');
+  if (!sel || !_eqMaster) return;
+  var query = q.toLowerCase().trim();
+  var currentVal = sel.value;
+  sel.innerHTML = '<option value="">— Selecione o equipamento —</option>';
+  _eqMaster.forEach(function(o) {
+    if (!query || o.text.toLowerCase().includes(query)) {
+      var opt = document.createElement('option');
+      opt.value=o.value; opt.textContent=o.text; opt.dataset.local=o.local; opt.dataset.setor=o.setor; opt.dataset.fabrica=o.fabrica;
+      sel.appendChild(opt);
+    }
+  });
+  if (currentVal) sel.value = currentVal;
+  atualizarLocalSetor();
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var eqSel = document.getElementById('sel-equipamento');
+  if (eqSel) { eqSel.addEventListener('change', atualizarLocalSetor); atualizarLocalSetor(); }
+});
+</script>
+{% endblock %}

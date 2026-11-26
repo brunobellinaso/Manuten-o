@@ -1,0 +1,520 @@
+{% extends 'base.html' %}
+{% block title %}Relatório do Setor — {{ setor_nomes|join(', ') or 'Geral' }}{% endblock %}
+
+{% block head %}
+<style>
+/* ── Estrutura de seção ─────────────────────────────────────────────────── */
+.secao        { margin-bottom: 1.5rem; }
+.secao-header {
+  padding: .5rem .85rem;
+  font-weight: 700;
+  font-size: .88rem;
+  border-radius: 5px 5px 0 0;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.secao-cnt {
+  margin-left: auto;
+  font-size: .73rem;
+  font-weight: 700;
+  padding: .1rem .5rem;
+  border-radius: 999px;
+}
+.secao-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .83rem;
+  background: #fff;
+}
+.secao-table th {
+  color: #fff;
+  padding: .4rem .7rem;
+  text-align: left;
+  font-weight: 600;
+  font-size: .76rem;
+  white-space: nowrap;
+}
+.secao-table td {
+  padding: .45rem .7rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+.secao-table tr:nth-child(even) td { background: #f8fafc; }
+.secao-table tr:last-child td      { border-bottom: none; }
+.secao-table tr:hover td           { background: #eff6ff; }
+.secao-empty {
+  padding: .65rem .85rem;
+  font-size: .82rem;
+  color: #94a3b8;
+  font-style: italic;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-top: none;
+  border-radius: 0 0 5px 5px;
+}
+
+/* Todos os planos — azul escuro */
+.s-geral .secao-header { background: #1e3a8a; color: #fff; border: 1px solid #1e3a8a; }
+.s-geral .secao-cnt    { background: rgba(255,255,255,.2); color: #fff; }
+.s-geral .secao-table  { border: 1px solid #bfdbfe; border-top: none; border-radius: 0 0 5px 5px; }
+.s-geral .secao-table th { background: #1e40af; }
+
+/* Badges de prazo na visão geral */
+.pg-vencido { color:#991b1b; font-weight:700; }
+.pg-mes     { color:#92400e; font-weight:700; }
+.pg-prox    { color:#1e40af; }
+.pg-futuro  { color:#374151; }
+.pg-semdata { color:#94a3b8; font-style:italic; }
+
+/* Atrasadas — vermelho */
+.s-at .secao-header { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.s-at .secao-cnt    { background: #fee2e2; color: #991b1b; }
+.s-at .secao-table  { border: 1px solid #fecaca; border-top: none; border-radius: 0 0 5px 5px; }
+.s-at .secao-table th { background: #991b1b; }
+
+/* Verificação — azul-acinzentado */
+.s-vl .secao-header { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.s-vl .secao-cnt    { background: #e2e8f0; color: #334155; }
+.s-vl .secao-table  { border: 1px solid #cbd5e1; border-top: none; border-radius: 0 0 5px 5px; }
+.s-vl .secao-table th { background: #334155; }
+
+/* Este mês — âmbar */
+.s-ms .secao-header { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+.s-ms .secao-cnt    { background: #fef3c7; color: #92400e; }
+.s-ms .secao-table  { border: 1px solid #fde68a; border-top: none; border-radius: 0 0 5px 5px; }
+.s-ms .secao-table th { background: #b45309; }
+
+/* Externas — azul escuro */
+.s-ex .secao-header { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+.s-ex .secao-cnt    { background: #dbeafe; color: #1e40af; }
+.s-ex .secao-table  { border: 1px solid #bfdbfe; border-top: none; border-radius: 0 0 5px 5px; }
+.s-ex .secao-table th { background: #1e3a8a; }
+
+/* Badges */
+.badge-prev { display:inline-block; font-size:.67rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#dbeafe; color:#1e40af; white-space:nowrap; }
+.badge-os   { display:inline-block; font-size:.67rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#f3e8ff; color:#6b21a8; white-space:nowrap; }
+
+.dias-badge  { display:inline-block; padding:.1rem .5rem; border-radius:4px; font-size:.73rem; font-weight:700; white-space:nowrap; }
+.d-vencido   { background:#fee2e2; color:#991b1b; }
+.d-urgente   { background:#ffedd5; color:#9a3412; }
+.d-atencao   { background:#fef9c3; color:#854d0e; }
+.d-ok        { background:#dcfce7; color:#166534; }
+
+/* Chips de resumo (somente tela) */
+.resumo { display:flex; gap:.6rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+.chip   { border-radius:6px; padding:.4rem .9rem; font-size:.8rem; font-weight:700; border:1px solid; }
+.c-red   { background:#fef2f2; color:#991b1b;  border-color:#fecaca; }
+.c-gray  { background:#f1f5f9; color:#334155;  border-color:#cbd5e1; }
+.c-amber { background:#fffbeb; color:#92400e;  border-color:#fde68a; }
+.c-blue  { background:#eff6ff; color:#1e40af;  border-color:#bfdbfe; }
+.c-green { background:#f0fdf4; color:#166534;  border-color:#bbf7d0; }
+
+/* Cabeçalho de impressão */
+.print-header        { display: none; }
+.print-logo          { height: 44px; width: auto; margin-right: .9rem; object-fit: contain; }
+.print-logo-fallback { font-size: 1.1rem; font-weight: 900; color: #1e3a8a; margin-right: .9rem; letter-spacing: .05em; }
+.print-title         { font-size: .95rem; font-weight: 700; color: #1e3a8a; }
+.print-sub           { font-size: .74rem; color: #475569; margin-top: .15rem; }
+
+/* Rodapé de impressão */
+.print-footer { display: none; }
+
+/* ── @media print ─────────────────────────────────────────────────────── */
+@media print {
+  @page { size: A4 landscape; margin: .7cm 1cm; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; background: #fff !important; color: #1a1a1a; }
+
+  .no-print, .sidebar, .topbar, .flash-container { display: none !important; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .page-header  { display: none !important; }
+  .resumo       { display: none !important; }
+
+  .print-header {
+    display: flex !important;
+    align-items: center;
+    border-bottom: 2px solid #1e3a8a;
+    padding-bottom: 5px;
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+
+  .secao { margin-bottom: 10pt; page-break-inside: avoid; }
+  .secao-header {
+    padding: 3pt 7pt;
+    font-size: 8pt;
+    border-radius: 3px 3px 0 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .secao-cnt { font-size: 7pt; }
+
+  .secao-table           { font-size: 7.5pt; }
+  .secao-table th        { padding: 2.5pt 5pt; font-size: 7pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .secao-table td        { padding: 2.5pt 5pt; }
+  .secao-table tr:nth-child(even) td { background: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .secao-table tr:hover td { background: inherit; }
+  .secao-empty { font-size: 7.5pt; padding: 3pt 5pt; }
+
+  .badge-prev, .badge-os, .dias-badge,
+  .s-geral .secao-header {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-footer {
+    display: flex !important;
+    margin-top: 8pt;
+    padding-top: 4pt;
+    border-top: 1px solid #e2e8f0;
+    font-size: 6.5pt;
+    color: #94a3b8;
+    justify-content: space-between;
+  }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Cabeçalho de tela -->
+<div class="page-header no-print">
+  <div>
+    <h2>📋 Relatório do Setor</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.1rem">
+      {% if setor_nomes %}{{ setor_nomes|join(' · ') }}{% else %}Todos os setores{% endif %}
+      &nbsp;·&nbsp; {{ hoje_fmt }}
+    </div>
+  </div>
+  <div style="display:flex;gap:.5rem;align-items:center">
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF (A4 Paisagem)</button>
+    <a href="{{ url_for('lider.matinal') }}" class="btn btn-secondary">← Matinal</a>
+  </div>
+</div>
+
+<!-- Cabeçalho de impressão (visível apenas no print) -->
+<div class="print-header">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}" class="print-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="print-logo-fallback" style="display:none">SCREW</span>
+  <div style="flex:1">
+    <div class="print-title">Relatório de Manutenção — Setor</div>
+    <div class="print-sub">
+      {% if setor_nomes %}Setor: <strong>{{ setor_nomes|join(' · ') }}</strong>{% else %}Todos os setores{% endif %}
+      &nbsp;|&nbsp; {{ hoje_fmt }}
+      &nbsp;|&nbsp; Emissão: <script>document.write(new Date().toLocaleDateString('pt-BR'))</script>
+    </div>
+  </div>
+  <div style="text-align:right;font-size:7pt;color:#64748b;white-space:nowrap">
+    <strong style="color:#1e3a8a;font-size:8pt">{{ user.nome }}</strong><br>
+    SGM — Screw
+  </div>
+</div>
+
+<!-- Chips de resumo (somente tela) -->
+{% set n_at = (prev_atrasadas|length) + (os_atrasadas|length) %}
+{% set n_vl = (prev_validar|length) + (os_validar|length) %}
+{% set n_ms = (prev_mes|length) + (os_mes|length) %}
+{% set n_ex = externas|length %}
+<div class="resumo no-print">
+  {% if n_at > 0 %}<div class="chip c-red">🔴 {{ n_at }} em atraso</div>{% endif %}
+  {% if n_vl > 0 %}<div class="chip c-gray">⚪ {{ n_vl }} aguardando verificação</div>{% endif %}
+  {% if n_ms > 0 %}<div class="chip c-amber">🟡 {{ n_ms }} neste mês</div>{% endif %}
+  {% if n_ex > 0 %}<div class="chip c-blue">🔵 {{ n_ex }} externa(s)</div>{% endif %}
+  {% if not n_at and not n_vl and not n_ms and not n_ex %}
+  <div class="chip c-green">✅ Setor em dia — sem pendências</div>
+  {% endif %}
+</div>
+
+{% set mostrar_setor = (setor_nomes|length != 1) %}
+
+<!-- ══════════════════════ 0. PROGRAMAÇÃO DO SETOR — TODOS OS PLANOS ══ -->
+<div class="secao s-geral">
+  <div class="secao-header">
+    📋 Programação do Setor — Todos os Planos Ativos
+    <span class="secao-cnt">{{ todos_planos|length }}</span>
+  </div>
+  {% if todos_planos %}
+  <table class="secao-table">
+    <thead>
+      <tr>
+        <th>Equip.</th>
+        <th>Equipamento</th>
+        <th>Plano de Manutenção</th>
+        <th>Periodicidade</th>
+        <th>Próxima Execução</th>
+        <th>Status</th>
+        <th>Executor</th>
+        {% if mostrar_setor %}<th>Setor</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in todos_planos %}
+      {% set ped = p.proxima_execucao_data %}
+      {% if not ped %}
+        {% set pg_cls = 'pg-semdata' %}
+        {% set pg_status = '—' %}
+      {% elif ped[:7] < hoje.strftime('%Y-%m') %}
+        {% set pg_cls = 'pg-vencido' %}
+        {% set pg_status = 'ATRASADO' %}
+      {% elif ped[:7] == hoje.strftime('%Y-%m') %}
+        {% set pg_cls = 'pg-mes' %}
+        {% set pg_status = 'Este mês' %}
+      {% elif ped[:7] <= (hoje.strftime('%Y-%m') if hoje.month < 12 else hoje.strftime('%Y') + '-12') %}
+        {% set pg_cls = 'pg-prox' %}
+        {% set pg_status = 'Próximo' %}
+      {% else %}
+        {% set pg_cls = 'pg-futuro' %}
+        {% set pg_status = 'Futuro' %}
+      {% endif %}
+      {# Label de periodicidade #}
+      {% if p.tipo_gatilho == 'horimetro' %}
+        {% set periodo = 'A cada ' ~ (p.intervalo_horas|int) ~ 'h' %}
+      {% elif p.tipo_gatilho == 'quando_necessario' %}
+        {% set periodo = 'Quando necessário' %}
+      {% elif p.intervalo_dias %}
+        {% if p.intervalo_dias == 1 %}{% set periodo = 'Diário' %}
+        {% elif p.intervalo_dias == 7 %}{% set periodo = 'Semanal' %}
+        {% elif p.intervalo_dias == 15 %}{% set periodo = 'Quinzenal' %}
+        {% elif p.intervalo_dias == 30 %}{% set periodo = 'Mensal' %}
+        {% elif p.intervalo_dias == 60 %}{% set periodo = 'Bimestral' %}
+        {% elif p.intervalo_dias == 90 %}{% set periodo = 'Trimestral' %}
+        {% elif p.intervalo_dias == 180 %}{% set periodo = 'Semestral' %}
+        {% elif p.intervalo_dias == 365 %}{% set periodo = 'Anual' %}
+        {% else %}{% set periodo = p.intervalo_dias ~ ' dias' %}
+        {% endif %}
+      {% else %}
+        {% set periodo = '—' %}
+      {% endif %}
+      <tr>
+        <td><code style="font-size:.82em">{{ p.codigo|cod_curto }}</code></td>
+        <td>{{ p.eq_nome }}</td>
+        <td>
+          {{ p.nome }}
+          {% if p.manutencao_externa %}<span class="badge-prev" style="margin-left:.3rem;background:#fef3c7;color:#92400e">EXT</span>{% endif %}
+        </td>
+        <td style="white-space:nowrap;font-size:.8em;color:#475569">{{ periodo }}</td>
+        <td style="white-space:nowrap">
+          {% if ped %}{{ ped[:7]|replace('-','/') }}{% else %}—{% endif %}
+        </td>
+        <td class="{{ pg_cls }}" style="white-space:nowrap;font-size:.8em">{{ pg_status }}</td>
+        <td style="font-size:.8em">{{ p.executor_nome or '—' }}</td>
+        {% if mostrar_setor %}<td style="font-size:.8em">{{ p.setor_nome or '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="secao-empty">Nenhum plano de manutenção ativo cadastrado para este setor.</div>
+  {% endif %}
+</div>
+
+<!-- ════════════════════════════════ 1. MANUTENÇÕES EM ATRASO ══ -->
+<div class="secao s-at">
+  <div class="secao-header">
+    🔴 Manutenções em Atraso
+    <span class="secao-cnt">{{ n_at }}</span>
+  </div>
+  {% if prev_atrasadas or os_atrasadas %}
+  <table class="secao-table">
+    <thead>
+      <tr>
+        <th>Equip.</th>
+        <th>Equipamento</th>
+        <th>Plano / OS</th>
+        <th>Tipo</th>
+        <th>Mês Ref.</th>
+        {% if mostrar_setor %}<th>Setor</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in prev_atrasadas %}
+      <tr>
+        <td><code style="font-size:.82em">{{ p.codigo|cod_curto }}</code></td>
+        <td>{{ p.eq_nome }}</td>
+        <td>{{ p.nome }}</td>
+        <td><span class="badge-prev">Preventiva</span></td>
+        <td>{{ p.proxima_execucao_data[:7]|replace('-','/') if p.proxima_execucao_data else '—' }}</td>
+        {% if mostrar_setor %}<td>{{ p.setor_nome or '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      {% for os in os_atrasadas %}
+      <tr>
+        <td><code style="font-size:.82em">{{ os.eq_codigo|cod_curto }}</code></td>
+        <td>{{ os.eq_nome }}</td>
+        <td>OS {{ os.numero }}</td>
+        <td><span class="badge-os">Chamado</span></td>
+        <td>{{ os.prazo[:7]|replace('-','/') if os.prazo else '—' }}</td>
+        {% if mostrar_setor %}<td>{{ os.setor_nome or '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="secao-empty">✅ Nenhuma manutenção em atraso.</div>
+  {% endif %}
+</div>
+
+<!-- ══════════════════════════ 2. PENDENTES DE VERIFICAÇÃO ══ -->
+<div class="secao s-vl">
+  <div class="secao-header">
+    ⚪ Pendentes de Verificação
+    <span class="secao-cnt">{{ n_vl }}</span>
+  </div>
+  {% if prev_validar or os_validar %}
+  <table class="secao-table">
+    <thead>
+      <tr>
+        <th>Equip.</th>
+        <th>Equipamento</th>
+        <th>Plano / OS</th>
+        <th>Tipo</th>
+        <th>Executor</th>
+        <th>Executado em</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ep in prev_validar %}
+      <tr>
+        <td><code style="font-size:.82em">{{ ep.codigo|cod_curto }}</code></td>
+        <td>{{ ep.eq_nome }}</td>
+        <td>{{ ep.plano_nome }}</td>
+        <td><span class="badge-prev">Preventiva</span></td>
+        <td>{{ ep.executor_nome or '—' }}</td>
+        <td style="white-space:nowrap">{{ ep.data_execucao|br_date if ep.data_execucao else '—' }}</td>
+      </tr>
+      {% endfor %}
+      {% for os in os_validar %}
+      <tr>
+        <td><code style="font-size:.82em">{{ os.eq_codigo|cod_curto }}</code></td>
+        <td>{{ os.eq_nome }}</td>
+        <td>OS {{ os.numero }}</td>
+        <td><span class="badge-os">Chamado</span></td>
+        <td>{{ os.executor_nome or '—' }}</td>
+        <td style="white-space:nowrap">{{ os.data_execucao|br_date if os.data_execucao else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="secao-empty">✅ Nenhuma execução aguardando verificação.</div>
+  {% endif %}
+</div>
+
+<!-- ════════════════════════════════ 3. MANUTENÇÕES DESTE MÊS ══ -->
+<div class="secao s-ms">
+  <div class="secao-header">
+    🟡 Manutenções Deste Mês
+    <span class="secao-cnt">{{ n_ms }}</span>
+  </div>
+  {% if prev_mes or os_mes %}
+  <table class="secao-table">
+    <thead>
+      <tr>
+        <th>Equip.</th>
+        <th>Equipamento</th>
+        <th>Plano / OS</th>
+        <th>Tipo</th>
+        <th>Previsto para</th>
+        {% if mostrar_setor %}<th>Setor</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in prev_mes %}
+      <tr>
+        <td><code style="font-size:.82em">{{ p.codigo|cod_curto }}</code></td>
+        <td>{{ p.eq_nome }}</td>
+        <td>{{ p.nome }}</td>
+        <td><span class="badge-prev">Preventiva</span></td>
+        <td>{{ p.proxima_execucao_data[:7]|replace('-','/') if p.proxima_execucao_data else '—' }}</td>
+        {% if mostrar_setor %}<td>{{ p.setor_nome or '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      {% for os in os_mes %}
+      <tr>
+        <td><code style="font-size:.82em">{{ os.eq_codigo|cod_curto }}</code></td>
+        <td>{{ os.eq_nome }}</td>
+        <td>OS {{ os.numero }}</td>
+        <td><span class="badge-os">Chamado</span></td>
+        <td>{{ os.prazo[:7]|replace('-','/') if os.prazo else '—' }}</td>
+        {% if mostrar_setor %}<td>{{ os.setor_nome or '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="secao-empty">Nenhuma manutenção programada para este mês.</div>
+  {% endif %}
+</div>
+
+<!-- ════════════════════ 4. PRÓXIMAS MANUTENÇÕES EXTERNAS ══ -->
+<div class="secao s-ex">
+  <div class="secao-header">
+    🔵 Próximas Manutenções Externas
+    <span class="secao-cnt">{{ n_ex }}</span>
+  </div>
+  {% if externas %}
+  <table class="secao-table">
+    <thead>
+      <tr>
+        <th>Equip.</th>
+        <th>Equipamento</th>
+        <th>Plano</th>
+        <th>Fornecedor</th>
+        <th>Data Prevista</th>
+        <th>Prazo</th>
+        {% if mostrar_setor %}<th>Setor</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in externas %}
+      {% set dias = a.dias_restantes %}
+      {% if dias is none %}      {% set dcls = 'd-ok' %}
+      {% elif dias < 0 %}        {% set dcls = 'd-vencido' %}
+      {% elif dias < 30 %}       {% set dcls = 'd-urgente' %}
+      {% elif dias < 60 %}       {% set dcls = 'd-atencao' %}
+      {% else %}                 {% set dcls = 'd-ok' %}
+      {% endif %}
+      <tr>
+        <td><code style="font-size:.82em">{{ a.codigo|cod_curto }}</code></td>
+        <td>{{ a.eq_nome }}</td>
+        <td>{{ a.nome }}</td>
+        <td>{% if a.fornecedor %}<span style="color:#1e40af;font-weight:600">{{ a.fornecedor }}</span>{% else %}—{% endif %}</td>
+        <td style="white-space:nowrap">{{ a.data_prevista.strftime('%d/%m/%Y') if a.data_prevista else '—' }}</td>
+        <td>
+          {% if dias is none %}
+            <span class="dias-badge d-ok">Sem data</span>
+          {% elif dias < 0 %}
+            <span class="dias-badge d-vencido">Vencido {{ (-dias) }}d</span>
+          {% elif dias == 0 %}
+            <span class="dias-badge d-urgente">Hoje</span>
+          {% else %}
+            <span class="dias-badge {{ dcls }}">{{ dias }} dias</span>
+          {% endif %}
+        </td>
+        {% if mostrar_setor %}<td>{{ a.setor_nome or '—' }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="secao-empty">Nenhuma manutenção externa cadastrada para este setor.</div>
+  {% endif %}
+</div>
+
+<!-- Rodapé de impressão -->
+<div class="print-footer">
+  <span>Confidencial — Uso interno Screw</span>
+  <span id="js-footer-date"></span>
+</div>
+
+<script>
+  var d = new Date();
+  var fmt = d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+  document.getElementById('js-footer-date').textContent =
+    'SGM — Sistema de Gestão de Manutenção · Emitido em ' + fmt + ' por {{ user.nome }}';
+</script>
+
+{% endblock %}

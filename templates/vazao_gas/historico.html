@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Histórico Vazão — {{ eq.codigo|cod_curto }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔵 Histórico de Vazão — {{ eq.codigo|cod_curto }} {{ eq.nome }}</h2>
+  <div style="display:flex;gap:.5rem">
+    <a href="{{ url_for('vazao_gas.registrar', eid=eq.id) }}" class="btn btn-primary">+ Nova Leitura</a>
+    <a href="{{ url_for('vazao_gas.historico_pdf', eid=eq.id) }}" target="_blank" class="btn btn-outline">🖨 PDF</a>
+    <a href="{{ url_for('vazao_gas.painel') }}" class="btn btn-secondary">← Painel</a>
+  </div>
+</div>
+
+{% if eq.setor_nome %}
+<p style="color:#64748b;margin-bottom:1rem">{{ eq.setor_nome }} &nbsp;|&nbsp; Referência: {{ ref_min }}–{{ ref_max }} L/min &nbsp;|&nbsp; Instrumento: Fluxômetro</p>
+{% endif %}
+
+<div style="overflow-x:auto">
+<table class="table">
+  <thead>
+    <tr>
+      <th>Data</th>
+      <th>M — Manômetro</th>
+      <th>T — Tocha</th>
+      <th>Status</th>
+      <th>Ação realizada</th>
+      <th>Observações</th>
+      <th>Registrado por</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for l in leituras %}
+    {% set m_ok = l.valor_manometro is not none and ref_min <= l.valor_manometro <= ref_max %}
+    {% set t_ok = l.valor_tocha is not none and ref_min <= l.valor_tocha <= ref_max %}
+    {% set fora = (l.valor_manometro is not none and (l.valor_manometro < ref_min or l.valor_manometro > ref_max)) or
+                  (l.valor_tocha is not none and (l.valor_tocha < ref_min or l.valor_tocha > ref_max)) %}
+    <tr {% if fora %}style="background:#fff5f5"{% endif %}>
+      <td style="white-space:nowrap">{{ l.data|br_date }}</td>
+      <td>
+        {% if l.valor_manometro is not none %}
+          <span style="font-weight:700;color:{% if m_ok %}#16a34a{% else %}#dc2626{% endif %}">
+            {{ '%.1f'|format(l.valor_manometro) }} L/min
+          </span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if l.valor_tocha is not none %}
+          <span style="font-weight:700;color:{% if t_ok %}#16a34a{% else %}#dc2626{% endif %}">
+            {{ '%.1f'|format(l.valor_tocha) }} L/min
+          </span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if fora %}
+          <span class="badge badge-danger">Fora da faixa</span>
+        {% elif l.valor_manometro is not none or l.valor_tocha is not none %}
+          <span class="badge badge-success">OK</span>
+        {% else %}
+          <span class="badge" style="background:#94a3b8;color:#fff">Sem valor</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if l.acao %}
+          {% if l.acao == 8 %}8 — {{ l.acao_obs or 'Outro' }}
+          {% else %}{{ l.acao }} — {{ acoes[l.acao] }}{% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td>{{ l.observacoes or '—' }}</td>
+      <td>{{ l.usuario_nome or '—' }}</td>
+      <td>
+        <form method="POST" action="{{ url_for('vazao_gas.excluir_leitura', lid=l.id) }}"
+              onsubmit="return confirm('Excluir esta leitura?')">
+          <button type="submit" class="btn btn-xs btn-danger">Excluir</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="text-center text-muted">Nenhuma leitura registrada.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

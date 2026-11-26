@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Importar Planos Preventivos{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>↑ Importar Planos Preventivos em Lote</h2>
+  <div>
+    <a href="{{ url_for('preventiva.modelo_excel') }}" class="btn btn-outline">↓ Baixar Planilha Modelo</a>
+    <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">← Voltar</a>
+  </div>
+</div>
+
+<div class="card" style="max-width:680px">
+  <div class="card-body">
+    <div class="info-box mb-3">
+      <strong>Instruções:</strong>
+      <ol style="margin:.5rem 0 0 1.2rem;line-height:1.8">
+        <li>Baixe a <a href="{{ url_for('preventiva.modelo_excel') }}">planilha modelo</a></li>
+        <li>Preencha a partir da <strong>linha 3</strong> (a linha 2 é de instruções, não apague)</li>
+        <li>Cada linha = um plano preventivo para um equipamento</li>
+        <li>Múltiplas linhas com o mesmo <strong>código + nome do plano</strong> serão agrupadas com os itens do checklist somados</li>
+        <li>O campo <strong>executor_nome</strong> deve ser exatamente o nome cadastrado em Colaboradores</li>
+        <li>Para <strong>tipo_gatilho</strong>: use <code>tempo</code> (dias) ou <code>horimetro</code> (horas)</li>
+      </ol>
+    </div>
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label>Arquivo Excel (.xlsx)</label>
+        <input type="file" name="arquivo" class="form-control" accept=".xlsx" required>
+      </div>
+      <button type="submit" class="btn btn-primary">↑ Importar</button>
+    </form>
+
+    {% if resultado %}
+    <div class="result-box mt-3">
+      <h4>Resultado da Importação</h4>
+      <div class="kpi-row">
+        <div class="kpi-card kpi-success"><div class="kpi-val">{{ resultado.inseridos }}</div><div class="kpi-label">Inseridos</div></div>
+        <div class="kpi-card kpi-info"><div class="kpi-val">{{ resultado.atualizados }}</div><div class="kpi-label">Atualizados</div></div>
+        <div class="kpi-card"><div class="kpi-val">{{ resultado.ignorados }}</div><div class="kpi-label">Ignorados</div></div>
+      </div>
+      {% if resultado.erros %}
+      <div style="margin-top:.75rem">
+        <strong>Avisos:</strong>
+        <ul style="margin:.3rem 0 0 1.2rem;color:#92400e">
+          {% for e in resultado.erros %}
+          <li>{{ e }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

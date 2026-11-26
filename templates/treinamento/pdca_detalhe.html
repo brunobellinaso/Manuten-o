@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}PDCA {{ pdca.numero }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📝 PDCA de Treinamento <span style="font-family:monospace;color:#1e3a8a">{{ pdca.numero }}</span></h2>
+  <div style="display:flex;gap:.5rem">
+    <a href="{{ url_for('treinamento.imprimir', pdca_id=pdca.id) }}" target="_blank" class="btn btn-outline">🖨 Imprimir A4</a>
+    <a href="{{ url_for('treinamento.lista') }}" class="btn btn-outline">← Voltar</a>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:900px;margin-bottom:1rem">
+
+  <div class="card">
+    <div class="card-header">Informações do Treinamento</div>
+    <div style="padding:1rem">
+      <table class="table table-sm" style="margin-bottom:0">
+        <tr><th style="width:140px">Número</th><td><strong style="font-family:monospace;color:#1e3a8a">{{ pdca.numero }}</strong></td></tr>
+        <tr><th>Data</th><td>{{ pdca.data_treinamento|br_date }}</td></tr>
+        <tr><th>Instrutor</th><td>{{ pdca.instrutor_nome }}{% if pdca.instrutor_cargo %} <span style="color:#94a3b8;font-size:.8rem">— {{ pdca.instrutor_cargo }}</span>{% endif %}</td></tr>
+        <tr>
+          <th style="vertical-align:top">Observações</th>
+          <td style="font-size:.88rem">{{ pdca.observacoes or '<span style="color:#94a3b8">—</span>'|safe }}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Equipamentos Abordados ({{ equipamentos_pdca|length }})</div>
+    <div style="padding:.75rem 1rem">
+      {% if equipamentos_pdca %}
+      <ul style="margin:0;padding:0 0 0 1rem;font-size:.88rem">
+        {% for eq in equipamentos_pdca %}
+        <li style="margin-bottom:.2rem">
+          <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" style="color:#1e3a8a">
+            <code>{{ eq.codigo|cod_curto }}</code>
+          </a>
+          — {{ eq.nome }}
+          {% if eq.setor_nome %}<span style="color:#94a3b8;font-size:.78rem"> · {{ eq.setor_nome }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-muted">Nenhum equipamento vinculado.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Assinatura digital própria -->
+{% if minha_assinatura is not none %}
+<div class="card" style="max-width:900px;margin-bottom:1rem;border-color:{% if minha_assinatura.assinou %}#86efac{% else %}#fcd34d{% endif %}">
+  <div style="padding:.75rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem">
+    {% if minha_assinatura.assinou %}
+    <div style="color:#166534;font-weight:600">
+      ✅ Você assinou este PDCA digitalmente em {{ minha_assinatura.assinado_em|br_datetime }}
+    </div>
+    {% else %}
+    <div>
+      <strong style="color:#92400e">⚠ Você ainda não assinou este PDCA</strong>
+      <div style="font-size:.82rem;color:#6b7280">Ao assinar, você confirma que participou deste treinamento.</div>
+    </div>
+    <form method="POST" action="{{ url_for('treinamento.assinar', pdca_id=pdca.id) }}"
+          onsubmit="return confirm('Confirmar assinatura digital deste PDCA?')">
+      <button type="submit" class="btn btn-primary" style="white-space:nowrap">✍ Assinar Digitalmente</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Lista de participantes -->
+<div class="card" style="max-width:900px">
+  <div class="card-header">Participantes ({{ treinados|length }})</div>
+  <table class="table table-sm">
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>Função</th>
+        <th>Assinatura</th>
+        <th>Data da Assinatura</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in treinados %}
+      <tr>
+        <td><strong>{{ t.nome }}</strong></td>
+        <td style="color:#64748b">{{ t.cargo or '—' }}</td>
+        <td>
+          {% if t.assinou %}
+          <span style="color:#166534;font-weight:600">✅ Digital</span>
+          {% else %}
+          <span style="color:#94a3b8">— Pendente / Manual</span>
+          {% endif %}
+        </td>
+        <td style="font-size:.85rem;color:#64748b">
+          {{ t.assinado_em|br_datetime if t.assinado_em else '—' }}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="text-center text-muted">Nenhum participante registrado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

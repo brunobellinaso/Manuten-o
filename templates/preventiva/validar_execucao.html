@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Validar Execução Preventiva{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔍 Validar Execução de Manutenção Preventiva</h2>
+  <a href="{{ url_for('lider.painel') }}" class="btn btn-secondary">← Painel do Líder</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">Detalhes da Execução</div>
+  <div class="card-body">
+    <div class="form-row">
+      <div class="form-group col-4">
+        <label>Equipamento</label>
+        <div><code>{{ execucao.codigo|cod_curto }}</code> {{ execucao.eq_nome }}</div>
+      </div>
+      <div class="form-group col-4">
+        <label>Plano</label>
+        <div><strong>{{ execucao.plano_nome }}</strong></div>
+      </div>
+      <div class="form-group col-4">
+        <label>Data de Execução</label>
+        <div>{{ execucao.data_execucao|br_date }}</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Executor</label>
+      <div>{{ execucao.executor_nome or '—' }}</div>
+    </div>
+    {% if execucao.descricao %}
+    <div class="form-group">
+      <label>O que foi realizado</label>
+      <div class="card" style="padding:.75rem;background:#f8fafc">{{ execucao.descricao }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Decisão do Líder</div>
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-group">
+        <label>Observação / Motivo (obrigatório em caso de reprovação)</label>
+        <textarea name="observacao" class="form-control" rows="3"
+          placeholder="Observações sobre a execução verificada..."></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" name="decisao" value="aprovar" class="btn btn-success">✓ Aprovar Execução</button>
+        <button type="submit" name="decisao" value="reprovar" class="btn btn-danger"
+          onclick="return confirm('Reprovar esta execução? O executor deverá refazer.')">✕ Reprovar</button>
+        <a href="{{ url_for('lider.painel') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}Relatório Vazão — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+@media print {
+  .no-print, .sidebar, .topbar, .flash-container { display: none !important; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .print-header { display: flex !important; }
+  body { font-size: 9pt; }
+  .vg-table { font-size: 8.5pt; }
+  .vg-table th, .vg-table td { padding: 3px 6px; }
+  @page { size: A4 landscape; margin: .7cm 1cm; }
+  .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .row-fora td { background: #fff5f5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.print-header { display: none; align-items: center; border-bottom: 2px solid #1e3a8a; padding-bottom: .4rem; margin-bottom: .6rem; }
+.print-logo   { height: 44px; width: auto; margin-right: 1rem; object-fit: contain; }
+.print-logo-fallback { font-size: 1.2rem; font-weight: 800; color: #1e3a8a; margin-right: 1rem; }
+.print-title  { font-size: 1rem; font-weight: 700; color: #1e3a8a; }
+.print-sub    { font-size: .75rem; color: #475569; }
+
+.vg-table { width: 100%; border-collapse: collapse; }
+.vg-table th { background: #1e3a8a; color: #fff; padding: 5px 7px; font-size: .78rem; text-align: left; white-space: nowrap; }
+.vg-table td { border-bottom: 1px solid #e2e8f0; padding: 4px 7px; }
+.vg-table tr:nth-child(even) td { background: #f8fafc; }
+.vg-table tr.row-fora td { background: #fff5f5; }
+.ok    { color: #16a34a; font-weight: 700; }
+.fora  { color: #dc2626; font-weight: 700; }
+.badge-ok   { background:#dcfce7; color:#166534; padding:1px 7px; border-radius:9px; font-size:.72rem; font-weight:600; }
+.badge-fora { background:#fee2e2; color:#991b1b; padding:1px 7px; border-radius:9px; font-size:.72rem; font-weight:600; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="print-header">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}" class="print-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="print-logo-fallback" style="display:none">SCREW</span>
+  <div style="flex:1">
+    <div class="print-title">Histórico de Vazão de Gás — {{ eq.codigo|cod_curto }} {{ eq.nome }}</div>
+    <div class="print-sub">
+      Setor: <strong>{{ eq.setor_nome or '—' }}</strong> &nbsp;|&nbsp;
+      Referência: <strong>{{ ref_min }}–{{ ref_max }} L/min</strong> &nbsp;|&nbsp;
+      Total de leituras: <strong>{{ leituras|length }}</strong> &nbsp;|&nbsp;
+      Emissão: <strong>{{ hoje }}</strong>
+    </div>
+  </div>
+</div>
+
+<div class="page-header no-print">
+  <h2>🔵 Histórico Vazão PDF — {{ eq.codigo|cod_curto }} {{ eq.nome }}</h2>
+  <div style="display:flex;gap:.5rem">
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF (A4 Paisagem)</button>
+    <a href="{{ url_for('vazao_gas.historico', eid=eq.id) }}" class="btn btn-outline">← Voltar</a>
+  </div>
+</div>
+
+<table class="vg-table">
+  <thead>
+    <tr>
+      <th>Data</th>
+      <th>M — Manômetro (L/min)</th>
+      <th>T — Tocha (L/min)</th>
+      <th>Status</th>
+      <th>Ação realizada</th>
+      <th>Observações</th>
+      <th>Registrado por</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for l in leituras %}
+    {% set m_ok = l.valor_manometro is not none and ref_min <= l.valor_manometro <= ref_max %}
+    {% set t_ok = l.valor_tocha is not none and ref_min <= l.valor_tocha <= ref_max %}
+    {% set fora = (l.valor_manometro is not none and (l.valor_manometro < ref_min or l.valor_manometro > ref_max)) or
+                  (l.valor_tocha is not none and (l.valor_tocha < ref_min or l.valor_tocha > ref_max)) %}
+    <tr {% if fora %}class="row-fora"{% endif %}>
+      <td style="white-space:nowrap">{{ l.data|br_date }}</td>
+      <td>
+        {% if l.valor_manometro is not none %}
+          <span class="{{ 'ok' if m_ok else 'fora' }}">{{ '%.1f'|format(l.valor_manometro) }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if l.valor_tocha is not none %}
+          <span class="{{ 'ok' if t_ok else 'fora' }}">{{ '%.1f'|format(l.valor_tocha) }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if fora %}<span class="badge-fora">Fora da faixa</span>
+        {% elif l.valor_manometro is not none or l.valor_tocha is not none %}<span class="badge-ok">OK</span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if l.acao %}
+          {% if l.acao == 8 %}{{ l.acao_obs or 'Outro' }}
+          {% else %}{{ acoes[l.acao] }}{% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td>{{ l.observacoes or '—' }}</td>
+      <td>{{ l.usuario_nome or '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:1.5rem">Nenhuma leitura registrada.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<script>
+window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 400); });
+</script>
+{% endblock %}

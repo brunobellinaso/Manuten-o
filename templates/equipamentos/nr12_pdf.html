@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+{% block title %}NR12 — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+/* ════════════════════════════════════════════════════
+   NR12 — Ficha das Máquinas
+   Estilo alinhado com planos_pdf.html do sistema
+   ════════════════════════════════════════════════════ */
+
+/* Cabeçalho de impressão (oculto em tela) */
+.print-header        { display: none; }
+.print-logo          { height: 48px; width: auto; margin-right: 1rem; object-fit: contain; }
+.print-logo-fallback { font-size: 1.3rem; font-weight: 800; color: #1e3a8a; margin-right: 1rem; letter-spacing: .05em; }
+.print-title         { font-size: 1rem; font-weight: 700; color: #1e3a8a; }
+.print-sub           { font-size: .75rem; color: #475569; margin-top: .15rem; }
+
+/* Tabela de campos */
+.nr12-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1.1rem;
+}
+.nr12-info-table td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 9px;
+  font-size: .82rem;
+  vertical-align: middle;
+}
+.nr12-info-table td.lbl {
+  background: #f1f5f9;
+  font-size: .68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #475569;
+  white-space: nowrap;
+  width: 130px;
+}
+.nr12-info-table td.val {
+  color: #0f172a;
+  font-weight: 600;
+  min-width: 140px;
+}
+
+/* Grade de fotos */
+.nr12-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+  margin-bottom: 1.1rem;
+}
+.nr12-photo-card { border: 1px solid #cbd5e1; }
+.nr12-photo-cap {
+  background: #1e3a8a;
+  color: #fff;
+  font-size: .68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  padding: 4px 9px;
+}
+.nr12-photo-body {
+  min-height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+}
+.nr12-photo-body img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  display: block;
+}
+.nr12-photo-empty {
+  color: #94a3b8;
+  font-size: .78rem;
+  font-weight: 600;
+  font-style: italic;
+}
+
+/* Barra NR12 */
+.nr12-bar {
+  display: flex;
+  align-items: stretch;
+  border: 1.5px solid #16a34a;
+  margin-bottom: 1.1rem;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.nr12-bar.nok { border-color: #dc2626; }
+.nr12-bar-tag {
+  background: #16a34a;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 900;
+  padding: .55rem 1.4rem;
+  display: flex;
+  align-items: center;
+  letter-spacing: .12em;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.nr12-bar.nok .nr12-bar-tag { background: #dc2626; }
+.nr12-bar-body {
+  flex: 1;
+  background: #f0fdf4;
+  padding: .55rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.nr12-bar.nok .nr12-bar-body { background: #fef2f2; }
+.nr12-bar-status {
+  font-size: .88rem;
+  font-weight: 900;
+  color: #14532d;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.nr12-bar.nok .nr12-bar-status { color: #991b1b; }
+.nr12-bar-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.nr12-bar.nok .nr12-bar-dot { background: #dc2626; }
+.nr12-bar-date { font-size: .72rem; color: #475569; font-weight: 600; }
+
+/* Caixa de observações */
+.nr12-obs {
+  border: 1px solid #cbd5e1;
+  margin-bottom: 1rem;
+}
+.nr12-obs-head {
+  background: #0f172a;
+  color: #fff;
+  font-size: .68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  padding: 4px 9px;
+}
+.nr12-obs-body {
+  min-height: 90px;
+  padding: .6rem .8rem;
+  font-size: .82rem;
+  color: #0f172a;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.nr12-obs-lines { display: flex; flex-direction: column; gap: 0; }
+.nr12-obs-line  { border-bottom: 1px dashed #e2e8f0; min-height: 26px; }
+
+/* Rodapé do documento */
+.nr12-doc-footer {
+  border-top: 1px solid #cbd5e1;
+  padding-top: .4rem;
+  font-size: .68rem;
+  color: #94a3b8;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ════ Impressão ════ */
+@media print {
+  .no-print, .sidebar, .topbar, .flash-container, .page-header { display: none !important; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .card         { box-shadow: none; border: none; }
+  body          { font-size: 9pt; background: #fff !important; }
+
+  .print-header { display: flex !important; }
+  .print-title  { font-size: 1rem; font-weight: 700; color: #1e3a8a; }
+  .print-sub    { font-size: .75rem; color: #475569; }
+
+  .nr12-bar, .nr12-bar-tag, .nr12-bar-body, .nr12-bar-dot,
+  .nr12-photo-cap, .nr12-obs-head, .nr12-info-table td.lbl {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  @page { size: A4 portrait; margin: .7cm 1.2cm; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ══ Cabeçalho de impressão (só visível ao imprimir) ══ -->
+<div class="print-header"
+     style="align-items:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:.5rem;margin-bottom:.9rem">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}" class="print-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="print-logo-fallback" style="display:none">SCREW</span>
+  <div style="flex:1">
+    <div class="print-title">Ficha das Máquinas — NR12</div>
+    <div class="print-sub">
+      Equipamento: <strong>{{ eq.codigo|cod_curto }}</strong> — {{ eq.nome }}
+      &nbsp;|&nbsp; Fábrica: {{ eq.fabrica }}
+      &nbsp;|&nbsp; Setor: {{ eq.setor_nome or '—' }}
+      &nbsp;|&nbsp; Rev.: {{ ficha.revisao if ficha and ficha.revisao else '00' }}
+      &nbsp;|&nbsp; Emissão: <script>document.write(new Date().toLocaleDateString('pt-BR'))</script>
+    </div>
+  </div>
+  <div style="text-align:right;flex-shrink:0">
+    <div style="font-size:.62rem;font-weight:800;color:#64748b;text-transform:uppercase">Revisão</div>
+    <div style="font-size:1.1rem;font-weight:900;color:#1e3a8a">{{ ficha.revisao if ficha and ficha.revisao else '00' }}</div>
+  </div>
+</div>
+
+<!-- ══ Barra de ações (somente tela) ══ -->
+<div class="page-header no-print">
+  <h2>🛡 Ficha das Máquinas — NR12 &nbsp;·&nbsp; <code>{{ eq.codigo|cod_curto }}</code> {{ eq.nome }}</h2>
+  <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF (A4)</button>
+    <a href="{{ url_for('equipamentos.nr12_ficha', eid=eq.id) }}" class="btn btn-secondary">✏ Editar ficha</a>
+    <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-secondary">← Equipamento</a>
+  </div>
+</div>
+
+<!-- ══ Identificação ══ -->
+<div class="card">
+  <div class="card-header"
+       style="background:#1e3a8a;color:#fff;font-weight:700;font-size:.85rem;letter-spacing:.03em">
+    Identificação
+  </div>
+  <div class="card-body" style="padding:.75rem">
+    <table class="nr12-info-table">
+      <tr>
+        <td class="lbl">Nome da empresa</td>
+        <td class="val">{{ ficha.nome_empresa if ficha and ficha.nome_empresa else 'SCREW' }}</td>
+        <td class="lbl">Fábrica</td>
+        <td class="val">{{ eq.fabrica }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Equipamento</td>
+        <td class="val">{{ eq.codigo|cod_curto }} — {{ eq.nome }}</td>
+        <td class="lbl">Setor / Local</td>
+        <td class="val">{{ eq.setor_nome or '—' }}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Posto de trabalho</td>
+        <td class="val">{{ ficha.posto_trabalho if ficha and ficha.posto_trabalho else (eq.setor_nome or '—') }}</td>
+        <td class="lbl">Data</td>
+        <td class="val">
+          {% if ficha and ficha.data_ficha %}{{ ficha.data_ficha | br_date }}{% else %}—{% endif %}
+        </td>
+      </tr>
+      <tr>
+        <td class="lbl">Revisão</td>
+        <td class="val" colspan="3">{{ ficha.revisao if ficha and ficha.revisao else '00' }}</td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<!-- ══ Fotos ══ -->
+<div class="card" style="margin-top:.75rem">
+  <div class="card-header"
+       style="background:#1e3a8a;color:#fff;font-weight:700;font-size:.85rem;letter-spacing:.03em">
+    Fotos / Imagens
+  </div>
+  <div class="card-body" style="padding:.75rem">
+    <div class="nr12-photos">
+      <div class="nr12-photo-card">
+        <div class="nr12-photo-cap">Foto 1</div>
+        <div class="nr12-photo-body">
+          {% if ficha and ficha.foto1 %}
+          <img src="{{ url_for('static', filename='uploads/nr12/' + ficha.foto1) }}" alt="Foto 1">
+          {% else %}
+          <span class="nr12-photo-empty">Sem imagem cadastrada</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="nr12-photo-card">
+        <div class="nr12-photo-cap">Foto 2</div>
+        <div class="nr12-photo-body">
+          {% if ficha and ficha.foto2 %}
+          <img src="{{ url_for('static', filename='uploads/nr12/' + ficha.foto2) }}" alt="Foto 2">
+          {% else %}
+          <span class="nr12-photo-empty">Sem imagem cadastrada</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Status NR12 ══ -->
+{% set nr12_status = ficha.nr12_status if ficha and ficha.nr12_status else 'OK' %}
+<div style="margin-top:.75rem">
+  <div class="nr12-bar {% if nr12_status == 'NOK' %}nok{% endif %}">
+    <div class="nr12-bar-tag">NR12</div>
+    <div class="nr12-bar-body">
+      <div class="nr12-bar-status">
+        <span class="nr12-bar-dot"></span>
+        {% if nr12_status == 'OK' %}Conforme — OK{% else %}Não conforme — NOK{% endif %}
+      </div>
+      {% if ficha and ficha.data_ficha %}
+      <div class="nr12-bar-date">Data de verificação: {{ ficha.data_ficha | br_date }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ══ Observações ══ -->
+<div class="nr12-obs" style="margin-top:.15rem">
+  <div class="nr12-obs-head">Observações</div>
+  <div class="nr12-obs-body">
+    {% if ficha and ficha.observacoes %}
+      {{ ficha.observacoes }}
+    {% else %}
+      <div class="nr12-obs-lines">
+        {% for i in range(5) %}<div class="nr12-obs-line">&nbsp;</div>{% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ══ Rodapé do documento ══ -->
+<div class="nr12-doc-footer">
+  <span>NR12 — Segurança no Trabalho em Máquinas e Equipamentos</span>
+  <span>{{ eq.codigo|cod_curto }} — {{ eq.nome }}</span>
+  <span>
+    {% if ficha and ficha.atualizado_em %}
+      Atualizado em {{ ficha.atualizado_em[:10] | br_date }}
+    {% elif ficha and ficha.criado_em %}
+      Criado em {{ ficha.criado_em[:10] | br_date }}
+    {% endif %}
+  </span>
+</div>
+
+{% endblock %}

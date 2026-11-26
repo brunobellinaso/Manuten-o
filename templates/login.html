@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — SGM Manutenção</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="login-body">
+  <div class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <div style="font-size:3rem;margin-bottom:.5rem">⚙</div>
+        <h1>SGM</h1>
+        <p>Sistema de Gestão de Manutenção Industrial</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }}" style="margin-bottom:1rem">{{ msg }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.login') }}">
+        <div class="form-group">
+          <label for="username">Usuário</label>
+          <input type="text" id="username" name="username" class="form-control"
+                 placeholder="Informe seu usuário" required autofocus autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="senha">Senha</label>
+          <input type="password" id="senha" name="senha" class="form-control"
+                 placeholder="Informe sua senha" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+      </form>
+      <div style="text-align:center;margin-top:1rem;color:#6c757d;font-size:.85rem">
+        Usuário inicial: <strong>admin</strong> / Senha: <strong>admin123</strong>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

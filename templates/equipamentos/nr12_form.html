@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}Ficha NR12 — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+.nr12-wrap { max-width: 780px; }
+.nr12-section-title {
+  font-size: .7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: .06em;
+  margin: 1.4rem 0 .5rem;
+}
+.nr12-field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+.nr12-field-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.nr12-photo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: .5rem;
+}
+.nr12-photo-slot {
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5rem;
+}
+.nr12-photo-slot img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+.nr12-photo-slot label {
+  font-size: .78rem;
+  font-weight: 700;
+  color: #334155;
+  align-self: flex-start;
+}
+.nr12-photo-empty {
+  width: 100%;
+  height: 160px;
+  background: repeating-linear-gradient(45deg,#f1f5f9,#f1f5f9 6px,#e2e8f0 6px,#e2e8f0 12px);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.nr12-status-bar {
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #16a34a;
+  margin-top: .75rem;
+}
+.nr12-status-label {
+  background: #16a34a;
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 900;
+  padding: .6rem 1.2rem;
+  display: flex;
+  align-items: center;
+  letter-spacing: .08em;
+}
+.nr12-status-options {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: .6rem 1.2rem;
+  background: #f0fdf4;
+  flex: 1;
+}
+.nr12-status-options label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-weight: 800;
+  font-size: .95rem;
+  cursor: pointer;
+  color: #14532d;
+}
+.nr12-status-options input[type=radio] { accent-color: #16a34a; }
+.nr12-actions {
+  display: flex;
+  gap: .75rem;
+  margin-top: 1.5rem;
+  flex-wrap: wrap;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>🛡 Ficha das Máquinas — NR12 &nbsp;<code>{{ eq.codigo|cod_curto }}</code></h2>
+  <div>
+    {% if ficha %}
+    <a href="{{ url_for('equipamentos.nr12_pdf', eid=eq.id) }}"
+       class="btn btn-outline" target="_blank">🖨 Ver / Imprimir PDF</a>
+    {% endif %}
+    <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-secondary">← Voltar</a>
+  </div>
+</div>
+
+<div class="card nr12-wrap">
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data">
+
+      <div class="nr12-section-title">Identificação</div>
+      <div class="nr12-field-grid">
+        <div class="form-group">
+          <label>Nome da empresa</label>
+          <input type="text" name="nome_empresa" class="form-control"
+                 value="{{ ficha.nome_empresa if ficha else 'SCREW' }}">
+        </div>
+        <div class="form-group">
+          <label>Fábrica</label>
+          <input type="text" name="fabrica_display" class="form-control"
+                 value="{{ eq.fabrica }}" disabled>
+          {# fábrica vem direto do equipamento, não precisa salvar #}
+        </div>
+        <div class="form-group">
+          <label>Equipamento</label>
+          <input type="text" name="equipamento_display" class="form-control"
+                 value="{{ eq.codigo|cod_curto }} — {{ eq.nome }}" disabled>
+        </div>
+        <div class="form-group">
+          <label>Posto de trabalho</label>
+          <input type="text" name="posto_trabalho" class="form-control"
+                 value="{{ ficha.posto_trabalho if ficha else (eq.setor_nome or '') }}">
+        </div>
+        <div class="form-group">
+          <label>Revisão</label>
+          <input type="text" name="revisao" class="form-control" placeholder="Ex: 00, A, 01…"
+                 value="{{ ficha.revisao if ficha else '00' }}">
+        </div>
+        <div class="form-group">
+          <label>Data</label>
+          <input type="date" name="data_ficha" class="form-control"
+                 value="{{ ficha.data_ficha if ficha else '' }}">
+        </div>
+      </div>
+
+      <div class="nr12-section-title">Fotos / Imagens</div>
+      <div class="nr12-photo-grid">
+        <div class="nr12-photo-slot">
+          <label>Foto 1</label>
+          {% if ficha and ficha.foto1 %}
+          <img src="{{ url_for('static', filename='uploads/nr12/' + ficha.foto1) }}" alt="Foto 1">
+          {% else %}
+          <div class="nr12-photo-empty">Sem foto</div>
+          {% endif %}
+          <input type="file" name="foto1" class="form-control" accept="image/*"
+                 style="font-size:.8rem;margin-top:.25rem">
+        </div>
+        <div class="nr12-photo-slot">
+          <label>Foto 2</label>
+          {% if ficha and ficha.foto2 %}
+          <img src="{{ url_for('static', filename='uploads/nr12/' + ficha.foto2) }}" alt="Foto 2">
+          {% else %}
+          <div class="nr12-photo-empty">Sem foto</div>
+          {% endif %}
+          <input type="file" name="foto2" class="form-control" accept="image/*"
+                 style="font-size:.8rem;margin-top:.25rem">
+        </div>
+      </div>
+
+      <div class="nr12-section-title">Status NR12</div>
+      <div class="nr12-status-bar">
+        <div class="nr12-status-label">NR12</div>
+        <div class="nr12-status-options">
+          <label>
+            <input type="radio" name="nr12_status" value="OK"
+              {% if not ficha or ficha.nr12_status == 'OK' %}checked{% endif %}>
+            Conforme (OK)
+          </label>
+          <label>
+            <input type="radio" name="nr12_status" value="NOK"
+              {% if ficha and ficha.nr12_status == 'NOK' %}checked{% endif %}>
+            Não conforme (NOK)
+          </label>
+        </div>
+      </div>
+
+      <div class="nr12-section-title">Observações</div>
+      <div class="form-group">
+        <textarea name="observacoes" class="form-control" rows="4"
+                  placeholder="Observações, pendências, ações corretivas…">{{ ficha.observacoes if ficha else '' }}</textarea>
+      </div>
+
+      <div class="nr12-actions">
+        <button type="submit" class="btn btn-primary">💾 Salvar Ficha</button>
+        {% if ficha %}
+        <a href="{{ url_for('equipamentos.nr12_pdf', eid=eq.id) }}" target="_blank"
+           class="btn btn-outline">🖨 Ver PDF</a>
+        {% endif %}
+        <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

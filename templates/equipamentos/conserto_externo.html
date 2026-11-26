@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block title %}Envio para conserto externo{% endblock %}
+
+{% block head %}
+<style>
+.ce-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.ce-head .btn-primary{font-weight:800}
+.ce-tools{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem}
+.ce-tools input,.ce-tools select{max-width:320px}
+.ce-count{color:#475569;font-size:.9rem}
+.ce-table{width:100%;font-size:.86rem}
+.ce-table th{background:#173f88!important;color:#fff!important;white-space:nowrap}
+.ce-table td{vertical-align:middle}
+.ce-mf{font-weight:800;color:#1e3a8a;white-space:nowrap}
+.ce-desc{min-width:260px;white-space:pre-wrap}
+.ce-status{min-width:170px;height:34px;border-radius:999px;border:1px solid #cbd5e1;padding:2px 12px;font-weight:800;font-size:.8rem;cursor:pointer}
+.ce-status.st-aguardando_envio{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.ce-status.st-enviado{background:#dbeafe;border-color:#93c5fd;color:#1e40af}
+.ce-status.st-em_conserto{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6}
+.ce-status.st-aguardando_retorno{background:#ffedd5;border-color:#fdba74;color:#9a3412}
+.ce-status.st-retornado{background:#dcfce7;border-color:#86efac;color:#166534}
+.ce-status.st-cancelado{background:#f1f5f9;border-color:#cbd5e1;color:#475569}
+.ce-empty{text-align:center;color:#94a3b8;padding:2rem!important}
+.ce-modal[hidden]{display:none}
+.ce-modal{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.ce-dialog{width:min(560px,100%);background:#fff;border-radius:14px;box-shadow:0 24px 60px rgba(15,23,42,.35);overflow:hidden}
+.ce-dialog header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#173f88;color:#fff}
+.ce-dialog header strong{font-size:1.05rem}
+.ce-dialog header button{border:0;background:transparent;color:#fff;font-size:1.5rem;line-height:1;cursor:pointer}
+.ce-dialog form{padding:18px;display:grid;gap:12px}
+.ce-dialog label{display:grid;gap:5px;font-weight:700;color:#334155;font-size:.88rem}
+.ce-dialog .ce-actions{display:flex;justify-content:flex-end;gap:.5rem;margin-top:4px}
+@media(max-width:700px){.ce-head .btn-primary{width:100%}.ce-table{min-width:760px}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header ce-head">
+  <div>
+    <h2>🚚 Envio para conserto externo</h2>
+    <p class="text-muted" style="margin:.2rem 0 0">Itens e equipamentos enviados para conserto fora da empresa.</p>
+  </div>
+  <button type="button" class="btn btn-primary" id="ceOpen">+ Criar envio</button>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="ce-tools">
+      <input type="search" id="ceSearch" class="form-control" placeholder="Pesquisar MF, destinatário ou descrição">
+      <select id="ceStatusFilter" class="form-control">
+        <option value="">Todos os status</option>
+        {% for valor, rotulo in status_opcoes %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
+      </select>
+      <span class="ce-count" id="ceCount"></span>
+    </div>
+    <div style="overflow:auto">
+      <table class="table ce-table" id="ceTable">
+        <thead><tr><th>Nº</th><th>Data</th><th>MF</th><th>Equipamento</th><th>Destinatário</th><th>Descrição do item</th><th>Status</th><th>Data de retorno</th><th>Criado por</th><th></th></tr></thead>
+        <tbody>
+        {% for envio in envios %}
+          <tr data-status="{{ envio.status }}" data-search="{{ envio.id }} {{ envio.mf }} {{ envio.equipamento or '' }} {{ envio.destinatario }} {{ envio.descricao }} {{ envio.criado_por_nome or '' }}">
+            <td><b>{{ envio.id }}</b></td>
+            <td style="white-space:nowrap">{{ envio.criado_em|br_datetime }}</td>
+            <td class="ce-mf">{{ envio.mf }}</td>
+            <td>{{ envio.equipamento or '-' }}</td>
+            <td>{{ envio.destinatario }}</td>
+            <td class="ce-desc">{{ envio.descricao }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('conserto_externo.alterar_status', envio_id=envio.id) }}">
+                <select name="status" class="ce-status st-{{ envio.status }}" onchange="this.form.submit()" title="Alterar status">
+                  {% for valor, rotulo in status_opcoes %}<option value="{{ valor }}" {% if envio.status == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                </select>
+              </form>
+            </td>
+            <td style="white-space:nowrap">{{ envio.data_retorno|br_datetime if envio.data_retorno else '-' }}</td>
+            <td>{{ envio.criado_por_nome or '-' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('conserto_externo.excluir', envio_id=envio.id) }}" onsubmit="return confirm('Excluir o envio {{ envio.id }}?')">
+                <button type="submit" class="btn btn-sm btn-danger" title="Excluir envio">🗑</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="10" class="ce-empty">Nenhum envio cadastrado. Clique em "Criar envio".</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="ce-modal" id="ceModal" hidden>
+  <div class="ce-dialog" role="dialog" aria-modal="true" aria-labelledby="ceModalTitle">
+    <header><strong id="ceModalTitle">Criar envio para conserto externo</strong><button type="button" id="ceClose" aria-label="Fechar">×</button></header>
+    <form method="POST" action="{{ url_for('conserto_externo.novo') }}">
+      <label>MF
+        <input name="mf" class="form-control" list="ceMfs" required autocomplete="off" placeholder="Ex.: MF348">
+        <datalist id="ceMfs">{% for item in mfs %}<option value="{{ item.codigo }}">{{ item.nome }}</option>{% endfor %}</datalist>
+      </label>
+      <label>Destinatário
+        <input name="destinatario" class="form-control" required placeholder="Empresa ou pessoa que vai receber o item">
+      </label>
+      <label>Descrição do item
+        <textarea name="descricao" class="form-control" rows="4" required placeholder="O que está sendo enviado e qual o problema"></textarea>
+      </label>
+      <label>Status
+        <select name="status" class="form-control">
+          {% for valor, rotulo in status_opcoes %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="ce-actions">
+        <button type="button" class="btn btn-secondary" id="ceCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar envio</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  var modal = document.getElementById('ceModal');
+  function abrir(){ modal.hidden = false; var mf = modal.querySelector('[name="mf"]'); if(mf) mf.focus(); }
+  function fechar(){ modal.hidden = true; }
+  document.getElementById('ceOpen').addEventListener('click', abrir);
+  document.getElementById('ceClose').addEventListener('click', fechar);
+  document.getElementById('ceCancel').addEventListener('click', fechar);
+  modal.addEventListener('click', function(event){ if(event.target === modal) fechar(); });
+  document.addEventListener('keydown', function(event){ if(event.key === 'Escape' && !modal.hidden) fechar(); });
+
+  var busca = document.getElementById('ceSearch'), filtroStatus = document.getElementById('ceStatusFilter'), contador = document.getElementById('ceCount');
+  var linhas = Array.from(document.querySelectorAll('#ceTable tbody tr[data-status]'));
+  function texto(valor){ return String(valor || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function filtrar(){
+    var termo = texto(busca.value), status = filtroStatus.value, visiveis = 0;
+    linhas.forEach(function(tr){
+      var mostra = (!termo || texto(tr.dataset.search).includes(termo)) && (!status || tr.dataset.status === status);
+      tr.hidden = !mostra; if(mostra) visiveis++;
+    });
+    contador.textContent = linhas.length ? visiveis + ' de ' + linhas.length + ' envio(s)' : '';
+  }
+  busca.addEventListener('input', filtrar);
+  filtroStatus.addEventListener('change', filtrar);
+  filtrar();
+})();
+</script>
+{% endblock %}

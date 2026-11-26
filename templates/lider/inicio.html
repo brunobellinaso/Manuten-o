@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="300">
+  <title>SGM — {{ saudacao }}, {{ primeiro_nome }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red:    #dc2626; --red-bg:    #fef2f2; --red-bd:    #fca5a5;
+      --amber:  #d97706; --amber-bg:  #fffbeb; --amber-bd:  #fcd34d;
+      --blue:   #1d4ed8; --blue-bg:   #eff6ff; --blue-bd:   #93c5fd;
+      --green:  #16a34a; --green-bg:  #f0fdf4; --green-bd:  #86efac;
+      --purple: #7c3aed; --purple-bg: #f5f3ff; --purple-bd: #c4b5fd;
+      --navy:   #1e3a8a;
+      --text:   #0f172a;
+      --sub:    #64748b;
+      --border: #e2e8f0;
+      --card:   #fff;
+      --bg:     #f1f5f9;
+      --radius: 12px;
+      --touch:  52px;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      background: var(--navy);
+      color: #fff;
+      padding: .55rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      min-height: 52px;
+      flex-shrink: 0;
+    }
+    .topbar-logo { height: 30px; width: auto; object-fit: contain; }
+    .topbar-logo-text { font-size: 1rem; font-weight: 900; color: #fff; letter-spacing: .04em; }
+    .topbar-divider { width: 1px; height: 20px; background: rgba(255,255,255,.25); }
+    .topbar-title { font-size: .9rem; font-weight: 700; flex: 1; }
+    .topbar-nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .topbar-link {
+      color: rgba(255,255,255,.78);
+      text-decoration: none;
+      font-size: .78rem;
+      padding: .3rem .65rem;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,.2);
+      transition: background .15s;
+      white-space: nowrap;
+    }
+    .topbar-link:hover, .topbar-link:active { background: rgba(255,255,255,.15); color: #fff; }
+    .topbar-link.danger { border-color: rgba(239,68,68,.5); color: rgba(239,68,68,.85); }
+    .topbar-user { font-size: .8rem; color: rgba(255,255,255,.7); white-space: nowrap; }
+    .topbar-user strong { color: #fff; }
+    @media (max-width: 720px) {
+      .topbar { flex-wrap: wrap; }
+      .topbar-nav { flex-basis: 100%; }
+    }
+
+    /* ═══════════════════════════════════════
+       PLANTA HERO — ocupa o viewport inteiro
+    ═══════════════════════════════════════ */
+    .planta-hero {
+      height: calc(100vh - 52px);
+      display: flex;
+      flex-direction: column;
+      background: #0f172a;
+      overflow: hidden;
+    }
+
+    /* Tabs de fábrica */
+    .planta-tabs {
+      display: flex;
+      gap: .4rem;
+      padding: .4rem .7rem .3rem;
+      background: #020617;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .planta-tab {
+      background: rgba(255,255,255,.08);
+      color: rgba(255,255,255,.6);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 6px;
+      padding: .28rem .7rem;
+      font-size: .75rem;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .planta-tab.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #fff;
+    }
+
+    /* Painel de cada planta */
+    .planta-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .planta-pane.active { display: flex; }
+
+    /* Área da imagem — ocupa o espaço restante */
+    .planta-img-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Imagem preenche o container mantendo proporção */
+    .planta-img-hero {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Mensagem de ausência de imagem */
+    .planta-sem-img {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255,255,255,.35);
+      font-size: .9rem;
+    }
+
+    /* Marcadores */
+    .planta-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+      z-index: 10;
+      text-decoration: none;
+    }
+    .marker-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,.55);
+      transition: transform .12s;
+    }
+    .planta-marker:hover .marker-dot,
+    .planta-marker.tapped .marker-dot { transform: scale(1.35); }
+
+    .marker-ok    .marker-dot { background: #10b981; }
+    .marker-alerta .marker-dot { background: #f59e0b; }
+    .marker-atraso .marker-dot { background: #ef4444; }
+
+    .marker-tooltip {
+      display: none;
+      position: absolute;
+      bottom: 145%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      font-size: .72rem;
+      line-height: 1.4;
+      padding: .4rem .65rem;
+      border-radius: 7px;
+      white-space: nowrap;
+      box-shadow: 0 3px 12px rgba(0,0,0,.55);
+      z-index: 30;
+      min-width: 110px;
+      text-align: center;
+      pointer-events: none;
+    }
+    .marker-tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%; left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: #0f172a;
+    }
+    .planta-marker:hover .marker-tooltip,
+    .planta-marker.tapped .marker-tooltip { display: block; }
+
+    /* Barra de legenda */
+    .planta-legend {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: .35rem .85rem;
+      background: rgba(0,0,0,.4);
+      font-size: .71rem;
+      color: rgba(255,255,255,.65);
+      flex-wrap: wrap;
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.45);
+      margin-right: .25rem;
+      vertical-align: middle;
+    }
+
+    /* ── Wrapper para o restante ── */
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 1rem; }
+
+    /* ── Saudação ── */
+    .greeting {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: .9rem 1.1rem;
+      margin-bottom: .9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .greeting-nome { font-size: 1.1rem; font-weight: 800; color: var(--navy); }
+    .greeting-sub  { font-size: .82rem; color: var(--sub); margin-top: .15rem; }
+    .greeting-hora { font-size: 1.4rem; font-weight: 700; color: var(--sub); font-variant-numeric: tabular-nums; }
+
+    /* ── Indicadores ── */
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: .6rem;
+      margin-bottom: .9rem;
+    }
+    @media (min-width: 720px) {
+      .tiles, .actions { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+    }
+
+    .tile {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: .85rem 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+      border-left: 4px solid transparent;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      text-decoration: none;
+      color: inherit;
+      min-height: var(--touch);
+      transition: transform .1s;
+    }
+    .tile:active { transform: scale(.97); }
+    .tile-num { font-size: 1.7rem; font-weight: 900; line-height: 1; }
+    .tile-label { font-size: .75rem; color: var(--sub); line-height: 1.3; font-weight: 600; }
+    .tile.red    { border-color: var(--red);    } .tile.red    .tile-num { color: var(--red);    }
+    .tile.amber  { border-color: var(--amber);  } .tile.amber  .tile-num { color: var(--amber);  }
+    .tile.blue   { border-color: var(--blue);   } .tile.blue   .tile-num { color: var(--blue);   }
+    .tile.purple { border-color: var(--purple); } .tile.purple .tile-num { color: var(--purple); }
+    .tile.green  { border-color: var(--green);  } .tile.green  .tile-num { color: var(--green);  }
+
+    /* ── Ações rápidas ── */
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+      gap: .6rem;
+      margin-bottom: .9rem;
+    }
+
+    .action-btn {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: .9rem .75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: .35rem;
+      text-decoration: none;
+      color: var(--navy);
+      font-size: .82rem;
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+      min-height: var(--touch);
+      border: 1px solid var(--border);
+      transition: background .12s;
+      text-align: center;
+    }
+    .action-btn:active { background: var(--bg); }
+    .action-btn .ico { font-size: 1.5rem; line-height: 1; }
+    .action-btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .action-btn.primary:active { background: #1e40af; }
+
+    /* ── Botão de ação inline em cada item ── */
+    .reg-btn {
+      flex-shrink: 0;
+      background: var(--navy); color: #fff;
+      border-radius: 8px;
+      padding: .35rem .7rem; font-size: .75rem; font-weight: 700;
+      text-decoration: none;
+      display: inline-flex; align-items: center; gap: .25rem;
+      min-height: 36px; white-space: nowrap;
+    }
+    .reg-btn:active { background: #1e40af; }
+    .reg-btn.amber { background: var(--amber); }
+    .reg-btn.blue  { background: #1d4ed8; }
+    .reg-btn.warn  { background: #b45309; }
+
+    /* ── Seções de pendências ── */
+    .secao {
+      background: var(--card);
+      border-radius: var(--radius);
+      margin-bottom: .9rem;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+      scroll-margin-top: 9rem;
+    }
+    .secao-link { display: inline-block; margin: .7rem 1rem; color: var(--navy); font-weight: 700; font-size: .82rem; }
+    .secao-header {
+      padding: .75rem 1rem;
+      font-weight: 700;
+      font-size: .88rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .secao-badge {
+      margin-left: auto;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: .15rem .55rem;
+      border-radius: 999px;
+    }
+    .secao-toggle { font-size: .8rem; color: var(--sub); transition: transform .2s; }
+    .secao-toggle.open { transform: rotate(180deg); }
+    .secao-body { border-top: 1px solid var(--border); }
+    .secao-body.collapsed { display: none; }
+
+    .item {
+      display: flex;
+      align-items: center;
+      padding: .7rem 1rem;
+      border-bottom: 1px solid #f8fafc;
+      text-decoration: none;
+      color: var(--text);
+      gap: .75rem;
+      min-height: var(--touch);
+    }
+    .item:last-child { border-bottom: none; }
+    .item:active { background: #f8fafc; }
+    .item-ico { font-size: .95rem; flex-shrink: 0; opacity: .55; }
+    .item-body { flex: 1; min-width: 0; }
+    .item-titulo {
+      font-weight: 600; font-size: .85rem;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .item-sub {
+      font-size: .73rem; color: var(--sub); margin-top: .1rem;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .item-arrow { color: #cbd5e1; flex-shrink: 0; }
+
+    .secao.red    .secao-header { background: var(--red-bg);    color: #991b1b; }
+    .secao.red    .secao-badge  { background: var(--red-bd);    color: #991b1b; }
+    .secao.amber  .secao-header { background: var(--amber-bg);  color: #92400e; }
+    .secao.amber  .secao-badge  { background: var(--amber-bd);  color: #92400e; }
+    .secao.blue   .secao-header { background: var(--blue-bg);   color: #1e40af; }
+    .secao.blue   .secao-badge  { background: var(--blue-bd);   color: #1e40af; }
+    .secao.purple .secao-header { background: var(--purple-bg); color: #5b21b6; }
+    .secao.purple .secao-badge  { background: var(--purple-bd); color: #5b21b6; }
+
+    /* ── Postergações ── */
+    .pg-card {
+      padding: .85rem 1rem;
+      border-bottom: 1px solid #f8fafc;
+      display: flex;
+      align-items: flex-start;
+      gap: .85rem;
+    }
+    .pg-card:last-child { border-bottom: none; }
+    .pg-risco {
+      font-size: .68rem; font-weight: 800;
+      padding: .2rem .5rem; border-radius: 4px;
+      white-space: nowrap; flex-shrink: 0;
+      text-transform: uppercase; letter-spacing: .04em; margin-top: .1rem;
+    }
+    .pg-risco.critico { background: #ede9fe; color: #6d28d9; }
+    .pg-risco.alto    { background: #fee2e2; color: #991b1b; }
+    .pg-risco.medio   { background: #fef3c7; color: #92400e; }
+    .pg-risco.baixo   { background: #d1fae5; color: #065f46; }
+    .pg-risco.nd      { background: #f1f5f9; color: #64748b; }
+    .pg-body { flex: 1; min-width: 0; }
+    .pg-titulo { font-weight: 700; font-size: .88rem; }
+    .pg-sub    { font-size: .76rem; color: var(--sub); margin-top: .15rem; }
+    .pg-btn {
+      flex-shrink: 0;
+      background: var(--navy); color: #fff;
+      border: none; border-radius: 8px;
+      padding: .5rem .9rem; font-size: .78rem; font-weight: 700;
+      cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; min-height: 40px;
+    }
+
+    /* ── Tudo OK ── */
+    .tudo-ok {
+      background: var(--card); border-radius: var(--radius);
+      padding: 2rem 1.5rem; text-align: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06); margin-bottom: .9rem;
+    }
+    .tudo-ok-ico   { font-size: 2.8rem; margin-bottom: .5rem; }
+    .tudo-ok-title { font-size: 1.1rem; font-weight: 800; color: var(--green); }
+    .tudo-ok-sub   { font-size: .82rem; color: var(--sub); margin-top: .3rem; }
+
+    .footer { text-align: center; font-size: .7rem; color: #94a3b8; padding: 1rem 0 2rem; }
+    .prio { font-size: .65rem; font-weight: 700; padding: .1rem .35rem; border-radius: 3px; }
+    .prio.urgente { background: #fee2e2; color: #991b1b; }
+    .prio.alta    { background: #fef3c7; color: #92400e; }
+  </style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}"
+       class="topbar-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="topbar-logo-text" style="display:none">SCREW</span>
+  <div class="topbar-divider"></div>
+  <div class="topbar-title">SGM</div>
+  <div class="topbar-nav">
+    <a href="{{ url_for('os.nova') }}"                    class="topbar-link">+ Chamado</a>
+    <a href="{{ url_for('lider.extrato_manutencao') }}" class="topbar-link">Extrato</a>
+    <a href="{{ url_for('preventiva.lista') }}"                    class="topbar-link">Preventivas</a>
+    {% if session.get('user_papel') in ('admin', 'sgq') %}
+    <a href="{{ url_for('preventiva.configurar_executores') }}" class="topbar-link">Executores</a>
+    {% endif %}
+    <a href="{{ url_for('dashboard.index') }}"                   class="topbar-link">Dashboard</a>
+    <span class="topbar-user">
+      <strong>{{ user.nome.split()[0] }}</strong>
+      <span style="opacity:.6;font-size:.7rem"> · {{ user.papel|upper }}</span>
+    </span>
+    <a href="{{ url_for('auth.logout') }}" class="topbar-link danger">Sair</a>
+  </div>
+</div>
+
+{# ═══════════════════════════════════════════════════════════
+   PLANTA BAIXA — hero que preenche o viewport restante
+═══════════════════════════════════════════════════════════ #}
+{% if plantas_data and papel != 'gerente' %}
+<div class="planta-hero">
+
+  {# Seletor de fábrica favorita #}
+  {% set fab_pref = user.fabrica_visualizacao or '' %}
+  <div style="display:flex;align-items:center;gap:.5rem;padding:.4rem .75rem;background:rgba(0,0,0,.35);flex-wrap:wrap">
+    <span style="font-size:.75rem;color:#cbd5e1;white-space:nowrap">📌 Exibir:</span>
+    {% for fab in ['Fab 1', 'Fab 2'] %}
+    <form method="POST" action="{{ url_for('lider.preferencia_fabrica') }}" style="display:contents">
+      <input type="hidden" name="fabrica" value="{{ '' if fab_pref == fab else fab }}">
+      <button type="submit"
+              style="padding:.25rem .75rem;border-radius:9999px;border:1.5px solid {{ '#38bdf8' if fab_pref == fab else 'rgba(255,255,255,.25)' }};background:{{ 'rgba(56,189,248,.25)' if fab_pref == fab else 'transparent' }};color:{{ '#e0f2fe' if fab_pref == fab else '#94a3b8' }};font-size:.75rem;cursor:pointer;white-space:nowrap"
+              title="{{ 'Clique para ver todas as fábricas' if fab_pref == fab else 'Clique para fixar ' + fab }}">
+        {% if fab_pref == fab %}📌{% else %}🏭{% endif %} {{ fab }}
+      </button>
+    </form>
+    {% endfor %}
+    {% if fab_pref %}
+    <form method="POST" action="{{ url_for('lider.preferencia_fabrica') }}" style="display:contents">
+      <input type="hidden" name="fabrica" value="">
+      <button type="submit"
+              style="padding:.25rem .75rem;border-radius:9999px;border:1.5px solid rgba(255,255,255,.15);background:transparent;color:#64748b;font-size:.72rem;cursor:pointer"
+              title="Mostrar todas as fábricas">
+        ✕ Ver todas
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
+  {# Tabs de fábrica (só se houver mais de uma) #}
+  {% if plantas_data|length > 1 %}
+  <div class="planta-tabs">
+    {% for pd in plantas_data %}
+    <button class="planta-tab {% if loop.first %}active{% endif %}"
+            onclick="trocarPlanta({{ loop.index0 }})">
+      🏭 {{ pd.planta.fabrica }}
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {# Painel de cada fábrica #}
+  {% for pd in plantas_data %}
+  <div class="planta-pane {% if loop.first %}active{% endif %}" id="pane-{{ loop.index0 }}">
+    <div class="planta-img-wrap" id="wrap-{{ loop.index0 }}">
+      {% if pd.planta.arquivo %}
+      <img src="{{ url_for('planta.img', filename=pd.planta.arquivo) }}"
+           class="planta-img-hero"
+           id="img-{{ loop.index0 }}"
+           alt="{{ pd.planta.fabrica }}"
+           onload="posicionarMarcadores({{ loop.index0 }})"
+           onerror="this.parentElement.innerHTML='<div class=planta-sem-img>🏭 Imagem não encontrada</div>'">
+      {% else %}
+      <div class="planta-sem-img">🏭 Nenhuma imagem cadastrada</div>
+      {% endif %}
+
+      {# Marcadores — posicionados via JS após load da imagem #}
+      {% for eq in pd.equipamentos %}
+      {% if eq.planta_x and eq.planta_y %}
+      <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}"
+         class="planta-marker {% if eq.tem_atraso %}marker-atraso{% elif eq.os_abertas > 0 %}marker-alerta{% else %}marker-ok{% endif %}"
+         data-pane="{{ loop.index0 }}"
+         data-x="{{ eq.planta_x }}"
+         data-y="{{ eq.planta_y }}">
+        <div class="marker-dot"></div>
+        <div class="marker-tooltip">
+          <strong>{{ eq.codigo|cod_curto }}</strong><br>
+          {{ eq.nome[:30] }}{% if eq.nome|length > 30 %}…{% endif %}
+          {% if eq.os_abertas > 0 %}
+          <br><span style="color:#fbbf24">{{ eq.os_abertas }} OS{% if eq.tem_atraso %} ⚠{% endif %}</span>
+          {% endif %}
+        </div>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </div>
+
+    {# Legenda + info #}
+    <div class="planta-legend">
+      <span><span class="leg-dot" style="background:#10b981"></span>OK</span>
+      <span><span class="leg-dot" style="background:#f59e0b"></span>OS aberta</span>
+      <span><span class="leg-dot" style="background:#ef4444"></span>OS atrasada</span>
+      {% set n_eq = pd.equipamentos|selectattr('planta_x')|list|length %}
+      {% if setor_nomes %}
+      <span style="margin-left:auto;opacity:.65">{{ setor_nomes|join(' · ') }}</span>
+      {% else %}
+      <span style="margin-left:auto;opacity:.65">{{ n_eq }} equipamento{{ 's' if n_eq != 1 }} · {{ pd.planta.fabrica }}</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+</div><!-- planta-hero -->
+{% endif %}
+
+<div class="wrap">
+
+  <!-- Saudação -->
+  <div class="greeting">
+    <div>
+      <div class="greeting-nome">{{ saudacao }}, {{ primeiro_nome }}</div>
+      <div class="greeting-sub">
+        {%- if setor_nomes -%}{{ setor_nomes|join(' · ') }} &nbsp;·&nbsp;{%- endif -%}
+        {{ hoje_fmt }}
+      </div>
+    </div>
+    <div class="greeting-hora" id="js-hora">—</div>
+  </div>
+
+  {# Postergações pendentes #}
+  {% if papel == 'gerente' %}
+  <div class="secao purple" style="margin-bottom:1rem">
+    <div class="secao-header" style="cursor:default;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+      <span>📋 Postergações de Manutenção</span>
+      <span style="display:flex;align-items:center;gap:.6rem">
+        {% if postergacoes_pendentes %}
+        <span class="secao-badge">{{ postergacoes_pendentes|length }} aguardando decisão</span>
+        {% endif %}
+        <a href="{{ url_for('postergacao.lista') }}"
+           style="background:#7c3aed;color:#fff;text-decoration:none;font-size:.78rem;font-weight:700;padding:.3rem .75rem;border-radius:6px;border:1px solid rgba(255,255,255,.3)">
+          Abrir painel →
+        </a>
+      </span>
+    </div>
+    <div class="secao-body" style="padding:.75rem 1rem">
+      {% if postergacoes_pendentes %}
+      {% for pg in postergacoes_pendentes %}
+      <div class="pg-card">
+        {% set rn = pg.risco_nivel or 'nd' %}
+        {% set ri = {'critico':'⛔','alto':'🔴','medio':'🟡','baixo':'🟢'} %}
+        <span class="pg-risco {{ rn }}">{{ ri.get(rn,'—') }} {{ rn|title }}</span>
+        <div class="pg-body">
+          <div class="pg-titulo">{{ pg.eq_codigo|cod_curto }} — {{ pg.eq_nome }}</div>
+          <div class="pg-sub">
+            {{ pg.plano_nome }} · Solicitado por {{ pg.solicitante_nome }}
+            {% if pg.setor_nome %} · {{ pg.setor_nome }}{% endif %}
+          </div>
+          {% if pg.motivo %}
+          <div class="pg-sub" style="margin-top:.2rem;font-style:italic">
+            "{{ pg.motivo[:80] }}{% if pg.motivo|length > 80 %}…{% endif %}"
+          </div>
+          {% endif %}
+        </div>
+        <a href="{{ url_for('postergacao.lista') }}" class="pg-btn">Avaliar →</a>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div style="text-align:center;padding:.75rem;color:#6d28d9;font-size:.9rem">
+        ✅ Nenhuma solicitação pendente no momento.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% elif postergacoes_pendentes %}
+  <div class="secao purple">
+    <div class="secao-header" onclick="toggle(this)">
+      ⚠ Postergações Aguardando Aprovação
+      <span class="secao-badge">{{ postergacoes_pendentes|length }}</span>
+      <span class="secao-toggle open">▼</span>
+    </div>
+    <div class="secao-body">
+      {% for pg in postergacoes_pendentes %}
+      <div class="pg-card">
+        {% set rn = pg.risco_nivel or 'nd' %}
+        {% set ri = {'critico':'⛔','alto':'🔴','medio':'🟡','baixo':'🟢'} %}
+        <span class="pg-risco {{ rn }}">{{ ri.get(rn,'—') }} {{ rn|title }}</span>
+        <div class="pg-body">
+          <div class="pg-titulo">{{ pg.eq_codigo|cod_curto }} — {{ pg.eq_nome }}</div>
+          <div class="pg-sub">
+            {{ pg.plano_nome }} · Solicitado por {{ pg.solicitante_nome }}
+            {% if pg.setor_nome %} · {{ pg.setor_nome }}{% endif %}
+          </div>
+          {% if pg.motivo %}
+          <div class="pg-sub" style="margin-top:.2rem;font-style:italic">
+            "{{ pg.motivo[:80] }}{% if pg.motivo|length > 80 %}…{% endif %}"
+          </div>
+          {% endif %}
+        </div>
+        <a href="{{ url_for('postergacao.lista') }}" class="pg-btn">Avaliar →</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# Indicadores #}
+  {% set n_atrasadas = ordens_preventivas_atrasadas|length + prev_atrasadas|length + os_atrasadas|length + horimetro_vencidos|length %}
+  {% set n_mes      = ordens_preventivas_mes|length + prev_mes|length %}
+  {% set n_chamados = os_abertas[0].total if os_abertas else 0 %}
+  {% set n_validar  = (prev_validar[0].total if prev_validar else 0) + (os_validar[0].total if os_validar else 0) %}
+  {% set n_pg        = postergacoes_pendentes|length %}
+
+  <div class="tiles">
+    <a href="{{ '#atrasadas' if n_atrasadas else url_for('preventiva.ordens_planilha', status='pendentes', fim=ontem) }}" class="tile red">
+      <div><div class="tile-num">{{ n_atrasadas }}</div><div class="tile-label">Atrasadas</div></div>
+    </a>
+    <a href="{{ '#vencem-este-mes' if n_mes else url_for('preventiva.ordens_planilha', status='pendentes', inicio=hoje, fim=fim_mes) }}" class="tile amber">
+      <div><div class="tile-num">{{ n_mes }}</div><div class="tile-label">Vencem este mês</div></div>
+    </a>
+    <a href="{{ '#chamados-pendentes' if n_chamados else url_for('os.lista') }}" class="tile blue">
+      <div><div class="tile-num">{{ n_chamados }}</div><div class="tile-label">Chamados pendentes</div></div>
+    </a>
+    <a href="{{ '#aguardando-validacao' if n_validar else url_for('preventiva.execucoes', status='executada') }}" class="tile green">
+      <div><div class="tile-num">{{ n_validar }}</div><div class="tile-label">Aguardam validação</div></div>
+    </a>
+    {% if papel in ('gerente','admin') %}
+    <a href="{{ url_for('postergacao.lista') }}" class="tile purple">
+      <div><div class="tile-num">{{ n_pg }}</div><div class="tile-label">Postergações pendentes</div></div>
+    </a>
+    {% else %}
+    <a href="{{ url_for('equipamentos.lista') }}" class="tile green">
+      <div><div class="tile-num">{{ eq_total }}</div><div class="tile-label">Equipamentos ativos</div></div>
+    </a>
+    {% endif %}
+  </div>
+
+  {# Ações rápidas #}
+  <div class="actions">
+    <a href="{{ url_for('equipamentos.lista') }}" class="action-btn">
+      <span class="ico">⚙</span>
+      Máquinas
+      <span style="font-weight:400;font-size:.72rem;color:var(--sub)">{{ eq_total }} ativas</span>
+    </a>
+    <a href="{{ url_for('os.lista') }}" class="action-btn">
+      <span class="ico">📋</span> Chamados
+    </a>
+    <a href="{{ url_for('preventiva.ordens_planilha') }}" class="action-btn">
+      <span class="ico">🔧</span> Preventivas
+    </a>
+    <a href="{{ url_for('os.nova') }}" class="action-btn primary">
+      <span class="ico">＋</span> Abrir Chamado
+    </a>
+    {% if session.get('user_papel') == 'admin' %}
+    <a href="{{ url_for('lubrificacao.lista') }}" class="action-btn">
+      <span class="ico">🛢</span> Lubrificação Prensas
+    </a>
+    {% endif %}
+  </div>
+
+  {# Atrasadas #}
+  {% macro ordens_calendario(ordens, inicio='', fim='') %}
+    {% for ordem in ordens[:10] %}
+      <div class="item">
+        <span class="item-ico">🔧</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ ordem.mf|cod_curto }} — {{ ordem.descricao_maquina or ordem.plano }}</div>
+          <div class="item-sub">{{ ordem.plano }} · {{ ordem.vencimento|br_date }} · {{ ordem.status }}{% if ordem.os %} · OS {{ ordem.os }}{% endif %}</div>
+        </div>
+      </div>
+    {% endfor %}
+    <a href="{{ url_for('preventiva.ordens_planilha', status='pendentes', inicio=inicio, fim=fim) }}" class="secao-link">
+      Ver {{ ordens|length }} preventivas no calendário
+    </a>
+  {% endmacro %}
+  {% if n_atrasadas %}
+  <div class="secao red" id="atrasadas">
+    <div class="secao-header" onclick="toggle(this)">
+      🔴 Atrasadas
+      <span class="secao-badge">{{ n_atrasadas }}</span>
+      <span class="secao-toggle open">▼</span>
+    </div>
+    <div class="secao-body">
+      {% if ordens_preventivas_atrasadas %}
+        {{ ordens_calendario(ordens_preventivas_atrasadas, fim=ontem) }}
+      {% endif %}
+      {% for p in prev_atrasadas %}
+      {% set pg = postergacoes_por_plano.get(p.id) %}
+      <div class="item">
+        <span class="item-ico">🔧</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ p.codigo|cod_curto }} {{ p.eq_nome }} — {{ p.nome }}</div>
+          <div class="item-sub">Preventiva atrasada · {{ p.proxima_execucao_data[:7]|replace('-','/') }}</div>
+        </div>
+        {% if pg and pg.status == 'pendente' %}
+        <span style="font-size:.74rem;color:#92400e;flex-shrink:0;text-align:center;line-height:1.3">⏳ Aguardando<br>aprovação</span>
+        {% else %}
+        <a href="{{ url_for('postergacao.solicitar', plano_id=p.id) }}" class="reg-btn warn">📩 Postergar</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% for os in os_atrasadas %}
+      <div class="item">
+        <span class="item-ico">📋</span>
+        <div class="item-body">
+          <div class="item-titulo">
+            {{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}
+            {% if os.prioridade in ('urgente','alta') %}
+            <span class="prio {{ os.prioridade }}">{{ os.prioridade|upper }}</span>
+            {% endif %}
+          </div>
+          <div class="item-sub">Chamado {{ os.numero }} · prazo {{ os.prazo|br_date }}</div>
+        </div>
+        <a href="{{ url_for('os.detalhe', oid=os.id) }}" class="reg-btn">📋 Ver OS</a>
+      </div>
+      {% endfor %}
+      {% for p in horimetro_vencidos %}
+      {% set pg = postergacoes_por_plano.get(p.id) %}
+      <div class="item">
+        <span class="item-ico">⏱</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ p.codigo|cod_curto }} {{ p.eq_nome }} — {{ p.nome }}</div>
+          <div class="item-sub">
+            Horímetro vencido · ~{{ p.h_info.horas_estimadas|int }}h / {{ p.proxima_execucao_horas|int }}h
+            {% if p.h_info.taxa_mensal %} · {{ p.h_info.taxa_mensal }}h/mês{% endif %}
+          </div>
+        </div>
+        {% if pg and pg.status == 'pendente' %}
+        <span style="font-size:.74rem;color:#92400e;flex-shrink:0;text-align:center;line-height:1.3">⏳ Aguardando<br>aprovação</span>
+        {% else %}
+        <div style="display:flex;flex-direction:column;gap:.35rem;flex-shrink:0">
+          <a href="{{ url_for('preventiva.registrar_execucao', pid=p.id) }}" class="reg-btn">✅ Registrar</a>
+          <a href="{{ url_for('postergacao.solicitar', plano_id=p.id) }}" class="reg-btn warn" style="font-size:.78rem;padding:.25rem .6rem">📩 Postergar</a>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if n_mes %}
+  <div class="secao amber" id="vencem-este-mes">
+    <div class="secao-header" onclick="toggle(this)">
+      🟡 Preventivas que vencem este mês
+      <span class="secao-badge">{{ n_mes }}</span>
+      <span class="secao-toggle open">▼</span>
+    </div>
+    <div class="secao-body">
+      {% if ordens_preventivas_mes %}
+        {{ ordens_calendario(ordens_preventivas_mes, inicio=hoje, fim=fim_mes) }}
+      {% endif %}
+      {% for p in prev_mes %}
+      <div class="item">
+        <span class="item-ico">🔧</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ p.codigo|cod_curto }} {{ p.eq_nome }} — {{ p.nome }}</div>
+          <div class="item-sub">Preventiva · {{ p.proxima_execucao_data|br_date }}</div>
+        </div>
+        <a href="{{ url_for('preventiva.registrar_execucao', pid=p.id) }}" class="reg-btn amber">✅ Registrar</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if horimetro_proximos %}
+  <div class="secao amber">
+    <div class="secao-header" onclick="toggle(this)">
+      ⏱ Próximas por horímetro
+      <span class="secao-badge">{{ horimetro_proximos|length }}</span>
+      <span class="secao-toggle open">▼</span>
+    </div>
+    <div class="secao-body">
+      {% for p in horimetro_proximos %}
+      <div class="item">
+        <span class="item-ico">⏱</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ p.codigo|cod_curto }} {{ p.eq_nome }} — {{ p.nome }}</div>
+          <div class="item-sub">
+            Horímetro próximo · ~{{ p.h_info.horas_estimadas|int }}h / {{ p.proxima_execucao_horas|int }}h
+            · faltam {{ p.h_info.faltam_horas|int }}h
+            {% if p.h_info.dias_previstos is not none %} (~{{ p.h_info.dias_previstos }}d){% endif %}
+            {% if p.h_info.taxa_mensal %} · {{ p.h_info.taxa_mensal }}h/mês{% endif %}
+          </div>
+        </div>
+        <a href="{{ url_for('preventiva.registrar_execucao', pid=p.id) }}" class="reg-btn amber">✅ Registrar</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if n_chamados %}
+  <div class="secao blue" id="chamados-pendentes">
+    <div class="secao-header" onclick="toggle(this)">
+      📋 Chamados pendentes
+      <span class="secao-badge">{{ n_chamados }}</span>
+      <span class="secao-toggle open">▼</span>
+    </div>
+    <div class="secao-body">
+      {% for os in os_abertas %}
+      <div class="item">
+        <span class="item-ico">📋</span>
+        <div class="item-body">
+          <div class="item-titulo">
+            {{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}
+            {% if os.prioridade in ('urgente','alta') %}
+            <span class="prio {{ os.prioridade }}">{{ os.prioridade|upper }}</span>
+            {% endif %}
+          </div>
+          <div class="item-sub">Chamado {{ os.numero }} · {{ os.tipo|title }} · {{ os.status|replace('_material', ' de material')|replace('_', ' ')|capitalize }}{% if os.prazo %} · Prazo {{ os.prazo|br_date }}{% endif %}</div>
+        </div>
+        <a href="{{ url_for('os.detalhe', oid=os.id) }}" class="reg-btn blue">📋 Ver OS</a>
+      </div>
+      {% endfor %}
+      <a href="{{ url_for('os.lista') }}" class="secao-link">Abrir lista de chamados</a>
+    </div>
+  </div>
+  {% endif %}
+
+  {# Aguardando validação #}
+  {% if n_validar %}
+  <div class="secao blue" id="aguardando-validacao">
+    <div class="secao-header" onclick="toggle(this)">
+      ⚪ Aguardando Validação
+      <span class="secao-badge">{{ n_validar }}</span>
+      <span class="secao-toggle open">▼</span>
+    </div>
+    <div class="secao-body">
+      {% for ep in prev_validar %}
+      <div class="item">
+        <span class="item-ico">✅</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ ep.codigo|cod_curto }} {{ ep.eq_nome }} — {{ ep.plano_nome }}</div>
+          <div class="item-sub">Preventiva · {{ ep.executor_nome or '—' }} · {{ ep.data_execucao|br_date }}</div>
+        </div>
+        <a href="{{ url_for('preventiva.validar_execucao', exec_id=ep.id) }}" class="reg-btn blue">✅ Validar</a>
+      </div>
+      {% endfor %}
+      {% for os in os_validar %}
+      <div class="item">
+        <span class="item-ico">✅</span>
+        <div class="item-body">
+          <div class="item-titulo">{{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}</div>
+          <div class="item-sub">Chamado {{ os.numero }} · {{ os.executor_nome or '—' }}</div>
+        </div>
+        <a href="{{ url_for('os.validar', oid=os.id) }}" class="reg-btn blue">✅ Validar</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {# Tudo OK #}
+  {% if not (n_atrasadas or n_mes or n_chamados or n_validar or n_pg or horimetro_proximos) %}
+  <div class="tudo-ok">
+    <div class="tudo-ok-ico">✅</div>
+    <div class="tudo-ok-title">Tudo em dia — nenhuma pendência</div>
+    <div class="tudo-ok-sub">{{ eq_total }} equipamento{{ 's' if eq_total != 1 }} monitorado{{ 's' if eq_total != 1 }}</div>
+  </div>
+  {% endif %}
+
+  <div class="footer">
+    Atualizado às <span id="js-hora-ft"></span> · atualiza a cada 5 min
+  </div>
+
+</div><!-- wrap -->
+
+<script>
+/* ── Relógio ── */
+function tick() {
+  var t = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  var h = document.getElementById('js-hora');
+  var f = document.getElementById('js-hora-ft');
+  if (h) h.textContent = t;
+  if (f) f.textContent = t;
+}
+tick();
+setInterval(tick, 30000);
+
+/* ── Colapsar / expandir seções ── */
+function toggle(header) {
+  var body  = header.nextElementSibling;
+  var arrow = header.querySelector('.secao-toggle');
+  var open  = !body.classList.contains('collapsed');
+  body.classList.toggle('collapsed', open);
+  if (arrow) arrow.classList.toggle('open', !open);
+}
+
+/* ── Tabs de planta ── */
+function trocarPlanta(idx) {
+  document.querySelectorAll('.planta-pane').forEach(function(p, i) {
+    p.classList.toggle('active', i === idx);
+  });
+  document.querySelectorAll('.planta-tab').forEach(function(t, i) {
+    t.classList.toggle('active', i === idx);
+  });
+  /* Pane agora visível — reposiciona marcadores (offsetWidth forçado) */
+  posicionarMarcadores(idx);
+}
+
+/* ── Posicionamento de marcadores ──────────────────────────────────────────
+   Calcula onde a imagem (object-fit: contain) está realmente renderizada
+   e posiciona cada marcador em coordenadas de pixel absolutas.
+──────────────────────────────────────────────────────────────────────────── */
+var _resizeHandlers = {};
+
+function posicionarMarcadores(idx) {
+  var img  = document.getElementById('img-' + idx);
+  var wrap = document.getElementById('wrap-' + idx);
+  if (!img || !wrap) return;
+
+  function atualizar() {
+    var cw = wrap.offsetWidth;
+    var ch = wrap.offsetHeight;
+    var nw = img.naturalWidth;
+    var nh = img.naturalHeight;
+    if (!nw || !nh || !cw || !ch) return;
+
+    /* Dimensões reais da imagem dentro do object-fit: contain */
+    var escala = Math.min(cw / nw, ch / nh);
+    var rw = nw * escala;
+    var rh = nh * escala;
+    var ox = (cw - rw) / 2;   /* offset horizontal (letterbox) */
+    var oy = (ch - rh) / 2;   /* offset vertical   (letterbox) */
+
+    wrap.querySelectorAll('.planta-marker').forEach(function(m) {
+      var x = parseFloat(m.dataset.x);
+      var y = parseFloat(m.dataset.y);
+      m.style.left = (ox + rw * x / 100) + 'px';
+      m.style.top  = (oy + rh * y / 100) + 'px';
+    });
+  }
+
+  atualizar();
+  /* Registra listener de resize uma única vez por pane */
+  if (!_resizeHandlers[idx]) {
+    _resizeHandlers[idx] = atualizar;
+    window.addEventListener('resize', atualizar);
+  }
+}
+
+/* ── Fallback: re-posiciona após page load completo (garante layout flex) ── */
+window.addEventListener('load', function() {
+  document.querySelectorAll('.planta-img-hero').forEach(function(img) {
+    var m = img.id.match(/img-(\d+)/);
+    if (m) posicionarMarcadores(parseInt(m[1]));
+  });
+});
+
+/* ── Fallback imediato (para imagens já em cache no DOMContentLoaded) ── */
+document.querySelectorAll('.planta-img-hero').forEach(function(img) {
+  var m = img.id.match(/img-(\d+)/);
+  if (m) posicionarMarcadores(parseInt(m[1]));
+});
+
+/* ── Toque nos marcadores: 1º toque mostra tooltip, 2º navega ── */
+document.querySelectorAll('.planta-marker').forEach(function(m) {
+  m.addEventListener('click', function(e) {
+    var jaTocado = m.classList.contains('tapped');
+    document.querySelectorAll('.planta-marker.tapped').forEach(function(x) {
+      x.classList.remove('tapped');
+    });
+    if (!jaTocado) {
+      m.classList.add('tapped');
+      e.preventDefault();
+    }
+  });
+});
+</script>
+
+</body>
+</html>

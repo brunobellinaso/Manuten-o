@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Formulário de Baixa Sucateamento — {{ eq.codigo|cod_curto }}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 12mm 14mm 12mm; }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9pt;
+    color: #111;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* ══ Cabeçalho ══ */
+  .header {
+    display: grid;
+    grid-template-columns: 105px 1fr 95px;
+    border: 2.5px solid #1e3a8a;
+    margin-bottom: 0;
+  }
+  .hdr-logo {
+    background: #f0f4ff;
+    border-right: 2px solid #1e3a8a;
+    display: flex; align-items: center; justify-content: center;
+    padding: 6px 8px;
+  }
+  .hdr-logo img { max-width: 82px; max-height: 50px; object-fit: contain; }
+  .hdr-logo-text { font-weight: 900; color: #1e3a8a; font-size: 9pt; text-align: center; line-height: 1.3; }
+  .hdr-main {
+    background: #1e3a8a; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 8px 14px; text-align: center;
+  }
+  .hdr-main h1 { font-size: 12.5pt; font-weight: 900; letter-spacing: .05em; line-height: 1.2; }
+  .hdr-main p  { font-size: 6.5pt; opacity: .78; margin-top: 3px; letter-spacing: .03em; }
+  .hdr-rev {
+    background: #f0f4ff;
+    border-left: 2px solid #1e3a8a;
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+    padding: 6px 10px; gap: 4px;
+  }
+  .hdr-rev strong { font-size: 8pt; color: #1e3a8a; }
+  .hdr-rev span   { font-size: 6.5pt; color: #64748b; }
+
+  /* ══ Seção header ══ */
+  .section-hdr {
+    background: #1e293b; color: #e2e8f0;
+    padding: 4px 10px;
+    font-size: 7.5pt; font-weight: 700; letter-spacing: .07em;
+    border: 1.5px solid #0f172a;
+    border-top: none;
+    margin-bottom: 0;
+  }
+
+  /* ══ Tabela de ativos ══ */
+  table.assets {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  table.assets th {
+    background: #f1f5f9;
+    border: 1px solid #94a3b8;
+    padding: 4px 7px;
+    font-size: 7.5pt; font-weight: 700;
+    text-align: left;
+  }
+  table.assets td {
+    border: 1px solid #94a3b8;
+    padding: 5px 7px;
+    font-size: 8.5pt;
+    vertical-align: top;
+  }
+  .col-data { width: 82px; white-space: nowrap; }
+  .col-eq   { width: 148px; }
+  .col-num  { width: 85px; font-family: 'Courier New', monospace; }
+  .col-just { }
+
+  td.filled { background: #fffbeb; }
+  tr.blank td { height: 21px; }
+
+  /* ══ Assinaturas ══ */
+  .auth-section {
+    margin-top: 14mm;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 7mm;
+  }
+  .auth-label {
+    font-size: 7.5pt; font-weight: 700; color: #374151;
+    margin-bottom: 9mm;
+  }
+  .sigs {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 22px;
+  }
+  .sig-box { text-align: center; }
+  .sig-line {
+    border-bottom: 1px solid #374151;
+    height: 16mm;
+    margin-bottom: 3px;
+  }
+  .sig-label { font-size: 7pt; font-weight: 700; color: #374151; letter-spacing: .04em; }
+
+  /* ══ Rodapé ══ */
+  .footer {
+    position: fixed;
+    bottom: 6mm;
+    left: 12mm; right: 12mm;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 3px;
+    display: flex; justify-content: space-between;
+    font-size: 5.5pt; color: #94a3b8;
+  }
+
+  @media print {
+    body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Botão de impressão (só na tela) -->
+<div class="no-print" style="position:fixed;top:1rem;right:1rem;z-index:9999">
+  <button onclick="window.print()"
+    style="background:#1e3a8a;color:#fff;border:none;padding:.5rem 1.2rem;border-radius:.35rem;font-size:.88rem;cursor:pointer;font-family:Arial">
+    🖨️ Imprimir / Salvar PDF
+  </button>
+</div>
+
+<!-- ══ CABEÇALHO ══ -->
+<div class="header">
+  <div class="hdr-logo">
+    <img src="{{ url_for('static', filename='img/logo_screw.png') }}"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+    <div class="hdr-logo-text" style="display:none">SCREW<br>PERTENCES</div>
+  </div>
+  <div class="hdr-main">
+    <h1>FORMULÁRIO DE BAIXA SUCATEAMENTO</h1>
+    <p>Screw LTDA — Gestão de Ativos</p>
+  </div>
+  <div class="hdr-rev">
+    <strong>REV: 00</strong>
+    <span>N°: {{ eq.numero_sucateamento or '—' }}</span>
+  </div>
+</div>
+
+<!-- ══ RELAÇÃO DE ATIVOS ══ -->
+<div class="section-hdr">RELAÇÃO DE ATIVOS</div>
+
+<!-- ══ TABELA ══ -->
+<table class="assets">
+  <thead>
+    <tr>
+      <th class="col-data">Data</th>
+      <th class="col-eq">Equipamento</th>
+      <th class="col-num">Número (TAG)</th>
+      <th class="col-just">Justificativa</th>
+    </tr>
+  </thead>
+  <tbody>
+    <!-- Linha preenchida automaticamente -->
+    <tr>
+      <td class="col-data filled">{{ data_hoje }}</td>
+      <td class="col-eq filled">{{ eq.nome }}</td>
+      <td class="col-num filled">{{ eq.codigo|cod_curto }}</td>
+      <td class="col-just filled">{{ eq.justificativa_sucateamento or '' }}</td>
+    </tr>
+    <!-- Linhas em branco para outros ativos -->
+    {% for i in range(9) %}
+    <tr class="blank">
+      <td class="col-data"></td>
+      <td class="col-eq"></td>
+      <td class="col-num"></td>
+      <td class="col-just"></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- ══ AUTORIZADO POR ══ -->
+<div class="auth-section">
+  <p class="auth-label">Autorizado por:</p>
+  <div class="sigs">
+    {% for cargo in ['DIRETOR DE PRODUÇÃO', 'SGQ', 'CONTABILIDADE'] %}
+    <div class="sig-box">
+      <div class="sig-line"></div>
+      <div class="sig-label">{{ cargo }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ══ RODAPÉ ══ -->
+<div class="footer">
+  <span>Confidencial — Uso interno Screw · SGM Sistema de Gestão de Manutenção</span>
+  <span id="js-date"></span>
+</div>
+
+<script>
+document.getElementById('js-date').textContent =
+  'Emitido em ' + new Date().toLocaleDateString('pt-BR') +
+  ' às ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+window.onload = function() { window.print(); };
+</script>
+</body>
+</html>

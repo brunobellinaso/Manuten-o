@@ -1,0 +1,33 @@
+﻿{% extends 'base.html' %}
+{% block title %}Planos alterados{% endblock %}
+{% block content %}
+<style>
+.pa-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap;margin-bottom:1rem}.pa-head h2{margin:0;color:#17345f}.pa-head p{margin:.25rem 0 0;color:#64748b}.pa-filter{display:grid;grid-template-columns:minmax(240px,2fr) minmax(150px,1fr) minmax(180px,1fr) auto auto;gap:.55rem;align-items:end;margin-bottom:1rem}.pa-card{background:#fff;border:1px solid #d7e0ec;border-radius:10px;overflow:hidden}.pa-table{width:100%;border-collapse:collapse;font-size:.86rem}.pa-table th{background:#123773;color:#fff;text-align:left;padding:.7rem .75rem;white-space:nowrap}.pa-table td{padding:.65rem .75rem;border-bottom:1px solid #e5ebf3;vertical-align:top}.pa-table tr:hover td{background:#f8fbff}.pa-mf{font-family:Consolas,monospace;font-weight:900;color:#17345f}.pa-chip{display:inline-flex;border-radius:999px;padding:.22rem .55rem;background:#eef4ff;color:#1d4ed8;font-weight:800;font-size:.75rem}.pa-old,.pa-new{max-width:360px;white-space:pre-wrap;word-break:break-word}.pa-old{color:#991b1b}.pa-new{color:#166534}.pa-motivo{max-width:320px;white-space:pre-wrap;color:#334155}.pa-empty{text-align:center;padding:2rem;color:#64748b}@media(max-width:900px){.pa-filter{grid-template-columns:1fr}.pa-table{font-size:.8rem}.pa-table th:nth-child(2),.pa-table td:nth-child(2),.pa-table th:nth-child(6),.pa-table td:nth-child(6){display:none}}
+</style>
+<div class="pa-head">
+  <div><h2>Planos alterados</h2><p>Histórico de alterações em plano, tipo, tolerância, serviços e NRs.</p></div>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn btn-secondary" href="{{ url_for('preventiva.gut') }}">GUT</a><a class="btn btn-outline" href="{{ url_for('preventiva.planos_catalogo') }}">Catálogo de planos</a></div>
+</div>
+<form method="get" class="card pa-filter">
+  <label>Pesquisar<input class="form-control" name="busca" value="{{ busca }}" placeholder="MF, motivo, usuário, antes/depois"></label>
+  <label>Origem<select class="form-control" name="origem"><option value="">Todas</option>{% for o in origens %}<option value="{{ o.valor }}" {% if origem==o.valor %}selected{% endif %}>{{ o.valor }}</option>{% endfor %}</select></label>
+  <label>Campo<select class="form-control" name="campo"><option value="">Todos</option>{% for c in campos %}<option value="{{ c.valor }}" {% if campo==c.valor %}selected{% endif %}>{{ c.valor }}</option>{% endfor %}</select></label>
+  <button class="btn btn-primary">Filtrar</button><a class="btn btn-outline" href="{{ url_for('preventiva.planos_alterados') }}">Limpar</a>
+</form>
+<div class="pa-card">
+{% if alteracoes %}
+<table class="pa-table"><thead><tr><th>Data</th><th>Origem</th><th>MF / Plano</th><th>Campo</th><th>Antes</th><th>Depois</th><th>Motivo</th><th>Usuário</th></tr></thead><tbody>
+{% for a in alteracoes %}<tr>
+  <td>{{ a.criado_em[:10]|br_date if a.criado_em else '-' }}<br><small>{{ a.criado_em[11:16] if a.criado_em and a.criado_em|length > 15 else '' }}</small></td>
+  <td><span class="pa-chip">{{ a.origem }}</span></td>
+  <td><span class="pa-mf">{{ a.mf or '-' }}</span><br><small>{{ a.descricao or '-' }}</small></td>
+  <td><strong>{{ a.campo }}</strong></td>
+  <td class="pa-old">{{ a.valor_anterior or '-' }}</td>
+  <td class="pa-new">{{ a.valor_novo or '-' }}</td>
+  <td class="pa-motivo">{{ a.motivo }}</td>
+  <td>{{ a.usuario_nome or '-' }}</td>
+</tr>{% endfor %}
+</tbody></table>
+{% else %}<div class="pa-empty">Nenhuma alteração registrada.</div>{% endif %}
+</div>
+{% endblock %}

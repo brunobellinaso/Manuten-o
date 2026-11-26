@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if colaborador else 'Novo' }} Colaborador{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>👥 {{ 'Editar' if colaborador else 'Novo' }} Colaborador</h2>
+  <a href="{{ url_for('colaboradores.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+<div class="card" style="max-width:600px">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group col-8">
+          <label>Nome Completo *</label>
+          <input type="text" name="nome" class="form-control" value="{{ colaborador.nome if colaborador else '' }}" required>
+        </div>
+        <div class="form-group col-4">
+          <label>Código CIGAM</label>
+          <input type="text" name="codigo_cigam" class="form-control" value="{{ colaborador.codigo_cigam if colaborador else '' }}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>CPF</label>
+          <input type="text" name="cpf" class="form-control" value="{{ colaborador.cpf if colaborador else '' }}">
+        </div>
+        <div class="form-group col-6">
+          <label>Cargo / Função</label>
+          <input type="text" name="cargo" class="form-control" value="{{ colaborador.cargo if colaborador else '' }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Setor</label>
+        <select name="setor_id" class="form-control">
+          <option value="">— Sem setor —</option>
+          {% for s in setores %}
+          <option value="{{ s.id }}" {% if colaborador and colaborador.setor_id==s.id %}selected{% endif %}>{{ s.fabrica }} — {{ s.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>E-mail</label>
+          <input type="email" name="email" class="form-control" value="{{ colaborador.email if colaborador else '' }}">
+        </div>
+        <div class="form-group col-6">
+          <label>Telefone</label>
+          <input type="text" name="telefone" class="form-control" value="{{ colaborador.telefone if colaborador else '' }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Login do sistema <span style="font-weight:400;color:#64748b">(vincula o colaborador à conta de acesso)</span></label>
+        <select name="usuario_id" class="form-control">
+          <option value="">— Sem vínculo —</option>
+          {% for u in usuarios %}
+          <option value="{{ u.id }}"
+            {% if colaborador and colaborador.usuario_id == u.id %}selected{% endif %}>
+            {{ u.username }} — {{ u.nome }}
+          </option>
+          {% endfor %}
+        </select>
+        <small class="text-muted">
+          Necessário para que o painel mostre corretamente os equipamentos e planos do colaborador ao fazer login.
+        </small>
+      </div>
+      {% if colaborador %}
+      <div class="form-group">
+        <label class="form-check-label">
+          <input type="checkbox" name="ativo" {% if colaborador.ativo %}checked{% endif %}> Colaborador ativo
+        </label>
+      </div>
+      {% endif %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Salvar</button>
+        <a href="{{ url_for('colaboradores.lista') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

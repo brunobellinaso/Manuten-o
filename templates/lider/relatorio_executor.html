@@ -1,0 +1,311 @@
+{% extends 'base.html' %}
+{% block title %}Relatório do Executor — {{ periodo_str }}{% endblock %}
+
+{% block head %}
+<style>
+/* ── Layout geral ─────────────────────────────────────────────────────── */
+.rex-wrap { max-width: 1400px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+
+/* ── Filtro bar ────────────────────────────────────────────────────────── */
+.filtro-bar {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: .75rem 1rem; display: flex; flex-wrap: wrap; gap: .75rem;
+  align-items: flex-end; margin-bottom: 1.25rem;
+}
+.filtro-bar label { font-size: .75rem; font-weight: 700; color: #475569; display: block; margin-bottom: .2rem; }
+.filtro-bar select, .filtro-bar input[type=number] {
+  font-size: .82rem; border: 1px solid #cbd5e1; border-radius: 6px;
+  padding: .3rem .55rem; background: #fff; color: #1e293b; height: 34px;
+}
+.btn-filtro {
+  background: #1e3a8a; color: #fff; border: none; border-radius: 6px;
+  padding: .35rem .9rem; font-size: .82rem; font-weight: 700; cursor: pointer; height: 34px;
+}
+.btn-print {
+  background: #0f172a; color: #fff; border: none; border-radius: 6px;
+  padding: .35rem .9rem; font-size: .82rem; font-weight: 700; cursor: pointer; height: 34px;
+  margin-left: auto;
+}
+.btn-print:hover { background: #1e293b; }
+
+/* ── Título de tela ────────────────────────────────────────────────────── */
+.rex-title { margin-bottom: 1rem; }
+.rex-title h1 { font-size: 1.15rem; font-weight: 800; color: #1e3a8a; }
+.rex-title p  { font-size: .8rem; color: #64748b; margin-top: .15rem; }
+
+/* ── KPIs ──────────────────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: .75rem; margin-bottom: 1.4rem;
+}
+.kpi-box {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: .85rem 1rem; display: flex; flex-direction: column; gap: .2rem;
+}
+.kpi-box .kv { font-size: 1.55rem; font-weight: 800; color: #1e3a8a; line-height: 1; }
+.kpi-box .kl { font-size: .7rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-top: .1rem; }
+
+/* ── Seção de grupo (setor OU tipo recorrente) ──────────────────────────── */
+.grp-section { margin-bottom: 1.8rem; }
+.grp-header {
+  background: #64748b; color: #fff;
+  font-size: .88rem; font-weight: 700;
+  padding: .5rem .85rem; border-radius: 6px 6px 0 0;
+  display: flex; align-items: center; gap: .6rem;
+}
+.grp-badge {
+  margin-left: auto; background: rgba(255,255,255,.22); color: #fff;
+  font-size: .72rem; font-weight: 700; padding: .1rem .55rem; border-radius: 999px;
+}
+.grp-body { border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 6px 6px; overflow: hidden; }
+
+/* ── Subseção de setor (dentro de um grupo por tipo) ────────────────────── */
+.subsetor-header {
+  background: #eef2f6; color: #334155; font-weight: 700; font-size: .78rem;
+  padding: .35rem .85rem; border-top: 1px solid #e2e8f0;
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.grp-body > .subsetor-header:first-child { border-top: none; }
+
+/* ── Seção de equipamento ──────────────────────────────────────────────── */
+.eq-section { margin-bottom: 0; }
+.eq-header {
+  background: #f1f5f9; border: none; border-top: 1px solid #e2e8f0;
+  padding: .45rem .85rem; display: flex; align-items: center; gap: .65rem;
+  font-size: .84rem;
+}
+.grp-body > .eq-section:first-child .eq-header,
+.subsetor-header + .eq-section .eq-header { border-top: none; }
+.eq-code {
+  background: #1e3a8a; color: #fff; font-size: .7rem; font-weight: 800;
+  padding: .15rem .55rem; border-radius: 4px; white-space: nowrap; font-family: monospace;
+}
+.eq-name { font-weight: 700; color: #0f172a; flex: 1; }
+.eq-cnt {
+  font-size: .7rem; font-weight: 700; color: #1e3a8a;
+  background: #dbeafe; padding: .1rem .5rem; border-radius: 999px; white-space: nowrap;
+}
+
+/* ── Tabela de planos ──────────────────────────────────────────────────── */
+.plan-table {
+  width: 100%; border-collapse: collapse; font-size: .8rem;
+  border: none; border-top: none;
+}
+.plan-table th {
+  background: #334155; color: #fff; padding: .35rem .7rem;
+  text-align: left; font-size: .72rem; font-weight: 600;
+}
+.plan-table td {
+  padding: .4rem .7rem; border-bottom: 1px solid #f1f5f9; vertical-align: top;
+  color: #1e293b;
+}
+.plan-table tr:last-child td { border-bottom: none; }
+.plan-table tr:nth-child(even) td { background: #f8fafc; }
+.plan-table td.td-nome { font-weight: 600; }
+.plan-table .item-desc { color: #475569; margin-top: .15rem; }
+.plan-table .checklist { list-style: none; margin: .25rem 0 0; padding: 0; }
+.plan-table .checklist li {
+  font-size: .72rem; color: #64748b; padding-left: .9rem; position: relative; line-height: 1.35;
+}
+.plan-table .checklist li::before { content: '–'; position: absolute; left: 0; }
+
+/* ── Vazio ─────────────────────────────────────────────────────────────── */
+.rex-empty {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: 2rem 1.5rem; text-align: center;
+  color: #94a3b8; font-size: .9rem; margin-top: .5rem;
+}
+
+/* ── Cabeçalho de impressão ────────────────────────────────────────────── */
+.print-header { display: none; }
+
+/* ── Impressão — A4 retrato ───────────────────────────────────────────── */
+@media print {
+  @page { size: A4 portrait; margin: 1.2cm 1cm; }
+
+  .filtro-bar, .rex-title,
+  .topbar, .sidebar, .sidebar-overlay, .filter-band,
+  .flash-container, .alert { display: none !important; }
+
+  .print-header {
+    display: flex !important;
+    align-items: center; gap: 1rem;
+    padding-bottom: .75rem; margin-bottom: 1rem;
+    border-bottom: 2px solid #1e3a8a;
+  }
+  .print-logo { height: 40px; width: auto; object-fit: contain; }
+  .print-logo-fb { font-size: 1.2rem; font-weight: 900; color: #1e3a8a; }
+  .print-info .print-title { font-size: 1rem; font-weight: 800; color: #1e3a8a; }
+  .print-info .print-sub   { font-size: .75rem; color: #475569; margin-top: .1rem; }
+
+  .rex-wrap { padding: 0; max-width: 100%; width: 100%; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-box  { border: 1px solid #cbd5e1; }
+  .plan-table { font-size: .72rem; }
+  .plan-table td, .plan-table th { padding: .28rem .5rem; }
+  .plan-table .checklist li { font-size: .66rem; }
+  .eq-header { font-size: .78rem; padding: .3rem .6rem; }
+
+  .eq-section  { page-break-inside: avoid; }
+  tr { page-break-inside: avoid; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="rex-wrap">
+
+  <!-- Cabeçalho de impressão -->
+  <div class="print-header">
+    <img src="{{ url_for('static', filename='img/logo_screw.png') }}"
+         class="print-logo"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+    <span class="print-logo-fb" style="display:none">SCREW</span>
+    <div class="print-info">
+      <div class="print-title">Relatório de Manutenções do Mês — {{ executor_nome or '—' }}</div>
+      <div class="print-sub">{{ periodo_str }} &nbsp;·&nbsp; Emitido em {{ hoje_fmt }}</div>
+    </div>
+  </div>
+
+  <!-- Filtro bar -->
+  <div class="filtro-bar">
+    <form method="GET" action="{{ url_for('lider.relatorio_executor') }}" style="display:contents">
+      {% if executores %}
+      <div>
+        <label>Executor</label>
+        <select name="executor_id" onchange="this.form.submit()"
+                style="height:34px;border-radius:6px;border:1px solid #cbd5e1;padding:.3rem .55rem;font-size:.82rem;background:#fff">
+          {% for ex in executores %}
+          <option value="{{ ex.id }}" {% if ex.id==executor_id %}selected{% endif %}>{{ ex.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div>
+        <label>Mês</label>
+        <select name="mes" style="height:34px;border-radius:6px;border:1px solid #cbd5e1;padding:.3rem .55rem;font-size:.82rem;background:#fff">
+          {% for i in range(1,13) %}
+          <option value="{{ i }}" {% if i==mes %}selected{% endif %}>{{ MESES_PT[i-1] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Ano</label>
+        <input type="number" name="ano" value="{{ ano }}" min="2020" max="2099" style="width:88px">
+      </div>
+      <button type="submit" class="btn-filtro">Filtrar</button>
+    </form>
+    <button class="btn-print" onclick="window.print()">🖨 Imprimir / PDF</button>
+  </div>
+
+  <!-- Título (tela) -->
+  <div class="rex-title">
+    <h1>Relatório de Manutenções do Mês — Executor</h1>
+    <p>{{ executor_nome or '—' }} · {{ periodo_str }}</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-box">
+      <div class="kv">{{ total_planos }}</div>
+      <div class="kl">Planos no Período</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kv">{{ setores_agrupados|length + tipos_agrupados|length }}</div>
+      <div class="kl">Grupos</div>
+    </div>
+  </div>
+
+  {% macro plan_table(planos) %}
+  <table class="plan-table">
+    <thead>
+      <tr>
+        <th style="width:32%">Plano</th>
+        <th>Descrição / Itens de Verificação</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in planos %}
+      <tr>
+        <td class="td-nome">{{ p.nome }}</td>
+        <td>
+          {% if p.descricao %}<div class="item-desc">{{ p.descricao }}</div>{% endif %}
+          {% if p.checklist %}
+          <ul class="checklist">
+            {% for item in p.checklist %}
+            <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if not p.descricao and not p.checklist %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endmacro %}
+
+  {% if setores_agrupados or tipos_agrupados %}
+
+    {# ── Equipamentos únicos, agrupados por setor ──────────────────────── #}
+    {% for st in setores_agrupados %}
+    <div class="grp-section">
+      <div class="grp-header">
+        🏭 {{ st.setor_nome }}
+        <span class="grp-badge">
+          {{ st.equipamentos|length }} equipamento{% if st.equipamentos|length != 1 %}s{% endif %}
+        </span>
+      </div>
+      <div class="grp-body">
+        {% for eq in st.equipamentos %}
+        <div class="eq-section">
+          <div class="eq-header">
+            <span class="eq-code">{{ eq.codigo|cod_curto }}</span>
+            <span class="eq-name">{{ eq.eq_nome }}</span>
+            <span class="eq-cnt">{{ eq.planos|length }} plano{% if eq.planos|length != 1 %}s{% endif %}</span>
+          </div>
+          {{ plan_table(eq.planos) }}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+    {# ── Equipamentos recorrentes (talha, solda, exaustor...): tipo → setor ─ #}
+    {% for tp in tipos_agrupados %}
+    <div class="grp-section">
+      <div class="grp-header">
+        🔁 {{ tp.tipo_nome|title }}
+        <span class="grp-badge">
+          {% set n_eq = namespace(v=0) %}
+          {% for st in tp.setores %}{% set n_eq.v = n_eq.v + st.equipamentos|length %}{% endfor %}
+          {{ n_eq.v }} equipamento{% if n_eq.v != 1 %}s{% endif %}
+        </span>
+      </div>
+      <div class="grp-body">
+        {% for st in tp.setores %}
+        <div class="subsetor-header">{{ st.setor_nome }}</div>
+        {% for eq in st.equipamentos %}
+        <div class="eq-section">
+          <div class="eq-header">
+            <span class="eq-code">{{ eq.codigo|cod_curto }}</span>
+            <span class="eq-name">{{ eq.eq_nome }}</span>
+            <span class="eq-cnt">{{ eq.planos|length }} plano{% if eq.planos|length != 1 %}s{% endif %}</span>
+          </div>
+          {{ plan_table(eq.planos) }}
+        </div>
+        {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+  {% else %}
+    <div class="rex-empty">
+      Nenhum plano preventivo (mensal ou de periodicidade maior) encontrado para
+      <strong>{{ executor_nome or 'este executor' }}</strong> em <strong>{{ periodo_str }}</strong>.
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}

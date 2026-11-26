@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Chamados por Equipe{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>👥 Chamados por Equipe</h2>
+  <div><button onclick="window.print()" class="btn btn-secondary no-print">🖨 Imprimir</button> <a href="{{ session.get('os_lista_retorno') or url_for('os.lista') }}" class="btn btn-secondary no-print">← Voltar</a></div>
+</div>
+<div class="card team-report-filter no-print"><form method="GET">
+  <label>Início<input type="date" name="data_inicio" class="form-control" value="{{ data_inicio }}"></label>
+  <label>Fim<input type="date" name="data_fim" class="form-control" value="{{ data_fim }}"></label>
+  <label>Equipe<select name="tipo_equipe" class="form-control"><option value="">Todas as equipes</option><option value="mecanica" {% if tipo_equipe=='mecanica' %}selected{% endif %}>Mecânica</option><option value="eletrica" {% if tipo_equipe=='eletrica' %}selected{% endif %}>Elétrica</option><option value="combinada" {% if tipo_equipe=='combinada' %}selected{% endif %}>Mecânica / Elétrica</option></select></label>
+  <label>Profissional<select name="profissional" class="form-control"><option value="">Todos</option>{% for nome in profissionais %}<option value="{{ nome }}" {% if profissional==nome %}selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
+  <label>Situação<select name="status" class="form-control"><option value="">Todas</option>{% for key,label in status_labels.items() %}<option value="{{ key }}" {% if status==key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <button class="btn btn-primary" type="submit">Filtrar</button><a href="{{ url_for('os.equipe_relatorio') }}" class="btn btn-secondary">Limpar</a>
+</form></div>
+
+{% if cards_equipes %}<div class="team-kanban-cards no-print">
+{% for card in cards_equipes %}<a class="team-kanban-card{% if tipo_equipe==card.chave %} active{% endif %}" href="{{ url_for('os.equipe_relatorio', data_inicio=data_inicio, data_fim=data_fim, profissional=profissional, status=status, tipo_equipe=card.chave) }}">
+  <div class="team-kanban-title"><span>👥</span><strong>{{ card.nome }}</strong></div>
+  <div class="team-kanban-total">{{ card.total }} <small>O.S.</small></div>
+</a>{% endfor %}
+</div>{% endif %}
+
+{% for nome, ordens in grupos.items() %}<section class="card team-report-group" id="equipe-{{ loop.index }}">
+  <div class="card-header">👥 {{ nome }} <span>{{ ordens|length }} O.S.</span></div>
+  <table class="table"><thead><tr><th>Nº O.S.</th><th>Data</th><th>Local</th><th>MF</th><th>Máquina</th><th>Solicitado por</th><th>Solicitado</th><th>Situação</th></tr></thead><tbody>
+  {% for ordem in ordens %}<tr><td><a href="{{ url_for('os.detalhe', oid=ordem.id) }}">{{ ordem.numero.rsplit('-',1)|last }}</a></td><td>{{ ordem.data_abertura|br_date }}</td><td>{{ ordem.setor_nome or ordem.fabrica or '—' }}</td><td>{{ ordem.eq_codigo|cod_curto }}</td><td>{{ ordem.eq_nome or '—' }}</td><td>{{ ordem.solicitante_nome or '—' }}</td><td>{{ ordem.descricao }}</td><td><span class="badge badge-os-{{ ordem.status }}">{{ status_labels.get(ordem.status,ordem.status) }}</span></td></tr>{% endfor %}
+  </tbody></table>
+</section>{% else %}<div class="card"><div class="card-body text-muted">Nenhum chamado encontrado com os filtros selecionados.</div></div>{% endfor %}
+
+<style>
+.team-report-filter form{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr)) auto auto;gap:10px;align-items:end}.team-report-filter label{display:grid;gap:4px;font-size:.75rem;font-weight:700;color:#475569}
+.team-kanban-cards{display:grid;grid-template-columns:repeat(3,minmax(210px,1fr));gap:12px;margin:14px 0}.team-kanban-card{display:grid;gap:10px;padding:18px;border:1px solid #cbd5e1;border-top:5px solid #244494;border-radius:14px;background:#fff;color:#172554;text-decoration:none;box-shadow:0 5px 16px rgba(30,64,175,.1);transition:.18s ease}.team-kanban-card:hover,.team-kanban-card.active{transform:translateY(-2px);border-color:#244494;box-shadow:0 9px 22px rgba(30,64,175,.2)}.team-kanban-title{display:flex;align-items:center;gap:8px;min-width:0}.team-kanban-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team-kanban-total{font-size:2rem;font-weight:900;color:#244494}.team-kanban-total small{font-size:.75rem;color:#64748b}
+.team-report-group{scroll-margin-top:80px}.team-report-group .card-header{display:flex;justify-content:space-between}.team-report-group .card-header span{padding:2px 8px;border-radius:99px;background:#64748b;color:#fff;font-size:.75rem}
+@media(max-width:1000px){.team-report-filter form{grid-template-columns:repeat(2,1fr)}}@media print{.no-print,.sidebar,.topbar{display:none!important}.main-content{margin:0!important}.team-report-group .table{font-size:8.5pt}.team-report-group .table th,.team-report-group .table td{padding:5px 4px;vertical-align:top}.team-report-group .table th:nth-child(5),.team-report-group .table td:nth-child(5){min-width:110px}.team-report-group .table th:nth-child(6),.team-report-group .table td:nth-child(6){min-width:95px}}
+</style>
+{% endblock %}

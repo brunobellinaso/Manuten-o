@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Setores{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🏢 Setores / Departamentos</h2>
+  <a href="{{ url_for('colaboradores.setor_novo') }}" class="btn btn-primary">+ Novo Setor</a>
+</div>
+<div class="card">
+  <table class="table">
+    <thead>
+      <tr><th>Setor</th><th>Fábrica</th><th>Responsáveis</th><th>Colaboradores</th><th>Equipamentos</th><th>Ações</th></tr>
+    </thead>
+    <tbody>
+      {% for s in setores %}
+      <tr>
+        <td><strong>{{ s.nome }}</strong></td>
+        <td><span class="badge badge-info">{{ s.fabrica }}</span></td>
+        <td>
+          {% if s.responsaveis_str %}
+            {% for r in s.responsaveis_str.split(', ') %}
+              {% set parts = r.rsplit(' [', 1) %}
+              {% set papel = parts[1].rstrip(']') if parts|length > 1 else '' %}
+              <span class="badge {% if papel == 'gerente' %}badge-danger{% elif papel == 'supervisor' %}badge-warning{% else %}badge-success{% endif %}"
+                    style="margin-bottom:2px">
+                {{ parts[0] }}
+                <small>({{ papel }})</small>
+              </span>
+            {% endfor %}
+          {% else %}
+            <span class="text-muted">—</span>
+          {% endif %}
+        </td>
+        <td>{{ s.qtd_colaboradores }}</td>
+        <td>{{ s.qtd_equipamentos }}</td>
+        <td>
+          <a href="{{ url_for('colaboradores.setor_editar', sid=s.id) }}" class="btn btn-sm btn-outline">Editar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

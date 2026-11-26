@@ -1,0 +1,1419 @@
+{% extends 'base.html' %}
+{% block title %}{{ eq.codigo|cod_curto }} — {{ eq.nome }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🏭 <code>{{ eq.codigo|cod_curto }}</code> — {{ eq.nome }}</h2>
+  <div>
+    <a href="{{ url_for('os.nova') }}?eq={{ eq.id }}" class="btn btn-warning">+ Abrir Chamado</a>
+    <a href="{{ url_for('equipamentos.planos_preventivos_pdf', eid=eq.id) }}" class="btn btn-outline">📅 Planos PDF</a>
+    {% if eq.status == 'sucateado' %}
+    <a href="{{ url_for('equipamentos.formulario_sucateamento', eid=eq.id) }}" class="btn btn-outline" style="background:#fff7ed;border-color:#fb923c;color:#9a3412">📋 Form. Baixa</a>
+    {% endif %}
+    <a href="{{ url_for('qr.etiquetas') }}?ids={{ eq.id }}" class="btn btn-outline">📷 QR</a>
+    <a href="{{ url_for('documentos.upload', eid=eq.id) }}" class="btn btn-outline">↑ Documento</a>
+    <a href="{{ url_for('pecas.lista', eq_id=eq.id) }}" class="btn btn-outline">🔩 Peças</a>
+    {% if tem_horimetro %}
+    <a href="{{ url_for('horimetro.registrar', eid=eq.id) }}" class="btn btn-outline">⏱ Horímetro</a>
+    {% endif %}
+    <a href="{{ url_for('equipamentos.nr12_ficha', eid=eq.id) }}" class="btn btn-outline">🛡 NR12</a>
+    <a href="{{ url_for('equipamentos.editar', eid=eq.id) }}" class="btn btn-secondary">Editar</a>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <!-- Dados do equipamento -->
+  <div class="card">
+    <div class="card-header">Dados da Máquina</div>
+    <div class="card-body">
+      <div class="detail-row"><span>TAG Original</span><strong><code>{{ eq.codigo }}</code></strong></div>
+      {% if eq.tag_alternativa %}
+      <div class="detail-row"><span>TAG Alternativa</span><strong><code style="background:#dcfce7;color:#166534">{{ eq.tag_alternativa }}</code></strong></div>
+      {% endif %}
+      <div class="detail-row"><span>Nome</span><strong>{{ eq.nome }}</strong></div>
+      <div class="detail-row"><span>Fabricante</span><span>{{ eq.fabricante or '—' }}</span></div>
+      <div class="detail-row"><span>Modelo</span><span>{{ eq.modelo or '—' }}</span></div>
+      <div class="detail-row"><span>Nº Série</span><span>{{ eq.numero_serie or '—' }}</span></div>
+      <div class="detail-row"><span>Capacidade</span><span>{{ eq.capacidade or '—' }}</span></div>
+      <div class="detail-row"><span>Fábrica</span><span class="badge badge-info">{{ eq.fabrica }}</span></div>
+      <div class="detail-row">
+        <span>Setor / Local</span>
+        <span>
+          {{ eq.setor_nome or '—' }}{% if eq.local_setor %} / {{ eq.local_setor }}{% endif %}
+          <a href="{{ url_for('equipamentos.historico_localizacao', eid=eq.id) }}"
+             style="font-size:.75rem;color:#3b82f6;margin-left:.4rem" title="Histórico de localização">
+            📍 histórico
+          </a>
+        </span>
+      </div>
+      <div class="detail-row"><span>Instalação</span><span>{{ eq.data_instalacao|br_date }}</span></div>
+      <div class="detail-row"><span>Tipo Manutenção</span><span>{{ (eq.tipo_manutencao or '—')|replace('_',' ')|title }}</span></div>
+      <div class="detail-row"><span>Horímetro</span><span>{% if eq.controla_horimetro %}✅ Sim{% else %}Não{% endif %}</span></div>
+      <div class="detail-row">
+        <span>NR13</span>
+        <span style="display:flex;gap:.3rem;align-items:center">
+          {% if session.get('user_papel') in ('admin','manutencao','sgq') %}
+          <form method="POST" action="{{ url_for('equipamentos.nr13_toggle', eid=eq.id) }}" style="display:inline">
+            <input type="hidden" name="valor" value="1">
+            <button type="submit" class="btn btn-xs {% if eq.controla_nr13 %}btn-primary{% else %}btn-outline{% endif %}">SIM</button>
+          </form>
+          <form method="POST" action="{{ url_for('equipamentos.nr13_toggle', eid=eq.id) }}" style="display:inline">
+            <input type="hidden" name="valor" value="0">
+            <button type="submit" class="btn btn-xs {% if not eq.controla_nr13 %}btn-secondary{% else %}btn-outline{% endif %}">NÃO</button>
+          </form>
+          {% else %}
+          <span class="badge {% if eq.controla_nr13 %}badge-success{% else %}badge-secondary{% endif %}">{% if eq.controla_nr13 %}SIM{% else %}NÃO{% endif %}</span>
+          {% endif %}
+        </span>
+      </div>
+      <div class="detail-row"><span>Status</span>
+        {% if eq.status=='ativo' %}<span class="badge badge-success">Ativo</span>
+        {% elif eq.status=='inativo' %}<span class="badge" style="background:#f59e0b;color:#fff">Inativo</span>
+        {% elif eq.status=='fora_de_uso' %}<span class="badge" style="background:#dc2626;color:#fff">Fora de Uso</span>
+        {% elif eq.status=='sucateado' %}<span class="badge" style="background:#78716c;color:#fff">Sucateado</span>
+        {% else %}<span class="badge badge-danger">{{ eq.status }}</span>{% endif %}
+      </div>
+      <div class="detail-row"><span>Controle de Identificação</span>
+        <span style="display:flex;align-items:center;gap:.4rem">
+        {% if session.get('user_papel') == 'admin' %}
+          <form method="POST" action="{{ url_for('equipamentos.identificacao_toggle', eid=eq.id) }}" style="display:inline">
+            <input type="hidden" name="valor" value="1">
+            <button type="submit" class="btn btn-xs {% if eq.controla_identificacao %}btn-primary{% else %}btn-secondary{% endif %}">SIM</button>
+          </form>
+          <form method="POST" action="{{ url_for('equipamentos.identificacao_toggle', eid=eq.id) }}" style="display:inline">
+            <input type="hidden" name="valor" value="0">
+            <button type="submit" class="btn btn-xs {% if not eq.controla_identificacao %}btn-secondary{% else %}btn-outline{% endif %}">NÃO</button>
+          </form>
+        {% else %}
+          <span class="badge {% if eq.controla_identificacao %}badge-success{% else %}badge-secondary{% endif %}">{% if eq.controla_identificacao %}SIM{% else %}NÃO{% endif %}</span>
+        {% endif %}
+        </span>
+      </div>
+      {% if eq.status=='fora_de_uso' %}
+      <div class="detail-row"><span>Fora de uso desde</span>
+        <strong>{{ eq.data_fora_de_uso | br_date if eq.data_fora_de_uso else '—' }}</strong>
+      </div>
+      {% if eq.observacao_fora_de_uso %}
+      <div class="detail-row" style="flex-direction:column;align-items:flex-start">
+        <span>Obs. fora de uso</span>
+        <p style="margin-top:.3rem">{{ eq.observacao_fora_de_uso }}</p>
+      </div>
+      {% endif %}
+      {% endif %}
+      {% if eq.status=='sucateado' %}
+      <div class="detail-row"><span>Sucateado em</span>
+        <strong>{{ eq.data_sucateamento | br_date if eq.data_sucateamento else '—' }}</strong>
+      </div>
+      {% if eq.justificativa_sucateamento %}
+      <div class="detail-row" style="flex-direction:column;align-items:flex-start">
+        <span>Justificativa</span>
+        <p style="margin-top:.3rem">{{ eq.justificativa_sucateamento }}</p>
+      </div>
+      {% endif %}
+      {% endif %}
+      {% if eq.observacoes %}
+      <div class="detail-row" style="flex-direction:column;align-items:flex-start">
+        <span>Observações</span><p style="margin-top:.3rem">{{ eq.observacoes }}</p>
+      </div>
+      {% endif %}
+      {% if 'ompressor' in (eq.nome or '')|lower %}
+      <div class="detail-row" style="align-items:center;flex-wrap:wrap;gap:.4rem">
+        <span>Senha de Acesso</span>
+        <div id="senha-view" style="display:flex;align-items:center;gap:.5rem">
+          {% if eq.senha_acesso %}
+          <code style="background:#fef3c7;border:1px solid #d97706;padding:.15rem .6rem;border-radius:4px;font-size:1rem;font-weight:700;letter-spacing:.05em">{{ eq.senha_acesso }}</code>
+          {% else %}
+          <span style="color:#94a3b8;font-style:italic;font-size:.85rem">Não definida</span>
+          {% endif %}
+          {% if session.get('user_papel') in ('admin','manutencao','sgq') %}
+          <button type="button" onclick="toggleSenhaEdit(true)"
+                  class="btn btn-xs {% if eq.senha_acesso %}btn-outline{% else %}btn-warning{% endif %}"
+                  style="font-size:.75rem">
+            {% if eq.senha_acesso %}✏ Editar{% else %}+ Definir{% endif %}
+          </button>
+          {% endif %}
+        </div>
+        {% if session.get('user_papel') in ('admin','manutencao','sgq') %}
+        <div id="senha-form-wrap" style="display:none;width:100%;margin-top:.3rem">
+          <form method="POST" action="{{ url_for('equipamentos.salvar_senha', eid=eq.id) }}"
+                style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
+            <input type="text" name="senha_acesso" class="form-control"
+                   id="senha-input"
+                   style="max-width:200px;font-family:monospace;font-size:.95rem"
+                   value="{{ eq.senha_acesso or '' }}"
+                   placeholder="Digite a senha...">
+            <button type="submit" class="btn btn-sm btn-primary">Salvar</button>
+            <button type="button" class="btn btn-sm btn-secondary"
+                    onclick="toggleSenhaEdit(false)">Cancelar</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- QR Code -->
+  <div class="card" style="text-align:center">
+    <div class="card-header">QR Code</div>
+    <div class="card-body">
+      <img src="{{ url_for('qr.qr_png', eid=eq.id) }}" alt="QR Code {{ eq.codigo }}"
+           style="width:180px;height:180px;border:1px solid #dee2e6;border-radius:8px;padding:8px">
+      <div style="margin-top:.5rem;font-size:.8rem;color:#6c757d">
+        Escaneie para abrir este equipamento
+      </div>
+      <a href="{{ url_for('qr.etiquetas') }}?ids={{ eq.id }}" class="btn btn-sm btn-outline" style="margin-top:.5rem">
+        🖨 Imprimir Etiqueta
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Abas: Histórico OS / Documentos / Horímetro / Planos -->
+<div class="tabs-container">
+  <div class="tabs-nav">
+    <button class="tab-btn active" data-tab="historico">Histórico de Chamados ({{ historico_os|length }})</button>
+    <button class="tab-btn" data-tab="docs">Manuais/Fotos ({{ documentos|length }})</button>
+    {% if tem_horimetro %}
+    <button class="tab-btn" data-tab="horimetro">Horímetro ({{ leituras|length }})</button>
+    {% endif %}
+    <button class="tab-btn" data-tab="planos">Planos Preventivos ({{ planos|length }})</button>
+    <button class="tab-btn" data-tab="nr12"
+      {% if nr12_status %}style="color:#1d4ed8;font-weight:700"{% endif %}>
+      🛡 NR12
+    </button>
+    {% if eq.controla_nr13 %}
+    <button class="tab-btn" data-tab="nr13"
+      {% if nr13_status %}style="color:#7c3aed;font-weight:700"{% endif %}>
+      ⚗ NR13
+    </button>
+    {% endif %}
+    {% if eq.controla_vazao_gas %}
+    <button class="tab-btn" data-tab="vazao-gas"
+      {% if vazao_gas_leituras %}style="color:#0369a1;font-weight:700"{% endif %}>
+      💨 Vazão de Gás ({{ vazao_gas_leituras|length }})
+    </button>
+    {% endif %}
+    <button class="tab-btn" data-tab="nr12conf"
+      {% if historico_nr12_conf %}style="color:#0f766e;font-weight:700"{% endif %}>
+      📋 Conf. NR12 ({{ historico_nr12_conf|length }})
+    </button>
+    <button class="tab-btn" data-tab="habilitados"
+      {% if habilitados %}style="color:#166534;font-weight:700"{% endif %}>
+      Habilitados ({{ habilitados|length }})
+    </button>
+    {% if historico_localizacao %}
+    <button class="tab-btn" data-tab="localizacao">Histórico de Localização ({{ historico_localizacao|length }})</button>
+    {% endif %}
+  </div>
+
+  <div class="tab-content active" id="tab-historico">
+    <table class="table table-sm">
+      <thead><tr><th>Número</th><th>Tipo</th><th>Status</th><th>Abertura</th><th>Executor</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for os in historico_os %}
+        <tr>
+          <td><a href="{{ url_for('os.detalhe', oid=os.id) }}">{{ os.numero }}</a></td>
+          <td>{{ os.tipo|title }}</td>
+          <td><span class="badge badge-os-{{ os.status }}">{{ os.status|replace('_',' ')|title }}</span></td>
+          <td>{{ os.data_abertura|br_date }}</td>
+          <td>{{ os.executor_nome or '—' }}</td>
+          <td><a href="{{ url_for('os.detalhe', oid=os.id) }}" class="btn btn-xs btn-outline">Ver</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted">Sem histórico de chamados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tab-content" id="tab-docs">
+    <div style="margin-bottom:.5rem">
+      <a href="{{ url_for('documentos.upload', eid=eq.id) }}" class="btn btn-sm btn-primary">↑ Enviar Documento</a>
+    </div>
+    <div class="docs-grid">
+      {% for d in documentos %}
+      <div class="doc-card">
+        {% if d.tipo == 'manual' %}
+        <div class="doc-icon">📄</div>
+        <div class="doc-info">
+          <strong>{{ d.titulo }}</strong><br>
+          {% if d.revisao %}<small>Rev. {{ d.revisao }} — {{ d.data_revisao|br_date }}</small><br>{% endif %}
+          <a href="{{ url_for('documentos.ver_arquivo', subfolder='equipamentos', filename=d.arquivo) }}" target="_blank" class="btn btn-xs btn-outline">📄 Abrir PDF</a>
+        </div>
+        {% else %}
+        <div class="doc-icon">🖼</div>
+        <div class="doc-info">
+          <strong>{{ d.titulo }}</strong><br>
+          <a href="{{ url_for('documentos.servir_arquivo', subfolder='equipamentos', filename=d.arquivo) }}" target="_blank">
+            <img src="{{ url_for('documentos.servir_arquivo', subfolder='equipamentos', filename=d.arquivo) }}"
+                 style="max-height:80px;border-radius:4px;cursor:pointer">
+          </a>
+        </div>
+        {% endif %}
+        {% if session.get('user_papel') == 'admin' %}
+        <form method="POST" action="{{ url_for('documentos.excluir', did=d.id) }}"
+              onsubmit="return confirm('Excluir o documento \'{{ d.titulo }}\'? Esta ação não pode ser desfeita.')">
+          <button type="submit" class="btn btn-xs btn-danger" style="margin-top:.4rem">🗑 Excluir</button>
+        </form>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="text-muted">Nenhum documento cadastrado.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if tem_horimetro %}
+  <div class="tab-content" id="tab-horimetro">
+    <div style="margin-bottom:.5rem">
+      <a href="{{ url_for('horimetro.registrar', eid=eq.id) }}" class="btn btn-sm btn-primary">+ Registrar Leitura</a>
+      <a href="{{ url_for('horimetro.historico', eid=eq.id) }}" class="btn btn-sm btn-outline">Ver Histórico Completo</a>
+    </div>
+    <table class="table table-sm">
+      <thead><tr><th>Data</th><th>Horas</th><th>Origem</th><th>Responsável</th><th>Observação / Plano</th></tr></thead>
+      <tbody>
+        {% for l in leituras %}
+        <tr style="{% if l.origem == 'manutencao' %}background:#f0fdf4{% endif %}">
+          <td>{{ l.data_leitura|br_date }}</td>
+          <td><strong>{{ l.horas }}h</strong></td>
+          <td>
+            {% if l.origem == 'manutencao' %}
+            <span class="badge badge-success" style="background:#d1fae5;color:#065f46">🔧 Manutenção</span>
+            {% elif l.origem == 'plano' %}
+            <span class="badge" style="background:#fef3c7;color:#92400e">📌 Ref. Plano</span>
+            {% else %}
+            <span class="badge" style="background:#dbeafe;color:#1e40af">📋 Manual</span>
+            {% endif %}
+          </td>
+          <td>{{ l.registrado_nome or '—' }}</td>
+          <td style="font-size:.85rem;color:#475569">{{ l.plano_nome if l.origem == 'manutencao' else (l.observacao or '—') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted">Sem leituras registradas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="tab-content" id="tab-planos">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem;flex-wrap:wrap;gap:.4rem">
+      <div style="display:flex;gap:.4rem;align-items:center">
+        <a href="{{ url_for('preventiva.novo') }}" class="btn btn-sm btn-primary">+ Novo Plano</a>
+        <a href="{{ url_for('preventiva.historico_revisoes', eid=eq.id) }}"
+           class="btn btn-sm btn-outline" title="Ver histórico de revisões e conteúdo de revisões anteriores">
+          📋 Histórico de Revisões
+        </a>
+      </div>
+      {% if eq.revisao_planos %}
+      <span style="font-size:.8rem;color:#64748b">
+        Revisão vigente:
+        <strong style="color:#1e3a8a">Rev. {{ '%02d'|format(eq.revisao_planos) }}</strong>
+      </span>
+      {% endif %}
+    </div>
+    <table class="table table-sm">
+      <thead><tr><th>Plano</th><th>Gatilho</th><th>Intervalo</th><th>Próxima</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for p in planos %}
+        <tr>
+          <td>{{ p.nome }}</td>
+          <td>{{ p.tipo_gatilho|title }}</td>
+          <td>
+            {% if p.tipo_gatilho=='tempo' %}{{ p.intervalo_dias }} dias
+            {% else %}{{ p.intervalo_horas }}h{% endif %}
+          </td>
+          <td>
+            {% if p.tipo_gatilho=='tempo' %}{{ p.proxima_execucao_data|br_date }}
+            {% elif p.proxima_execucao_horas %}{{ p.proxima_execucao_horas }}h{% else %}—{% endif %}
+          </td>
+          <td><a href="{{ url_for('preventiva.editar', pid=p.id) }}" class="btn btn-xs btn-outline">Editar</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted">Sem planos preventivos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="tab-content" id="tab-habilitados">
+    <div style="margin-bottom:.5rem;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:.85rem;color:#64748b">
+        Colaboradores habilitados para executar manutenção preventiva neste equipamento (com PDCA registrado).
+      </span>
+      <a href="{{ url_for('treinamento.novo') }}" class="btn btn-sm btn-primary">+ Novo PDCA</a>
+    </div>
+    {% if habilitados %}
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Função</th>
+          <th>PDCAs</th>
+          <th>Último treinamento</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in habilitados %}
+        <tr>
+          <td><strong>{{ h.nome }}</strong></td>
+          <td style="color:#64748b">{{ h.cargo or '—' }}</td>
+          <td>
+            <span style="background:#d1fae5;color:#065f46;padding:.1rem .4rem;border-radius:.25rem;font-size:.8rem;font-weight:700">
+              {{ h.num_pdcas }} PDCA{{ 's' if h.num_pdcas != 1 }}
+            </span>
+          </td>
+          <td style="font-size:.85rem">{{ h.ultima_data|br_date if h.ultima_data else '—' }}</td>
+          <td>
+            <a href="{{ url_for('treinamento.matriz') }}" class="btn btn-xs btn-outline">Ver matriz</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:#94a3b8">
+      <div style="font-size:1.8rem;margin-bottom:.5rem">📋</div>
+      <div>Nenhum colaborador habilitado via PDCA para este equipamento.</div>
+      <a href="{{ url_for('treinamento.novo') }}" class="btn btn-sm btn-primary" style="margin-top:.75rem">
+        + Registrar Treinamento
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ══ ABA VAZÃO DE GÁS ══ -->
+  {% if eq.controla_vazao_gas %}
+  <div class="tab-content" id="tab-vazao-gas">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;flex-wrap:wrap;gap:.5rem">
+      <div style="display:flex;gap:.5rem">
+        <a href="{{ url_for('vazao_gas.registrar', eid=eq.id) }}" class="btn btn-primary btn-sm">+ Registrar Leitura</a>
+        <a href="{{ url_for('vazao_gas.historico', eid=eq.id) }}" class="btn btn-outline btn-sm">Ver histórico completo</a>
+        <a href="{{ url_for('vazao_gas.historico_pdf', eid=eq.id) }}" class="btn btn-outline btn-sm">📄 PDF</a>
+      </div>
+      <span style="font-size:.8rem;color:#64748b">
+        Ref: <strong>{{ vazao_gas_ref_min }}–{{ vazao_gas_ref_max }} L/min</strong>
+      </span>
+    </div>
+
+    {% if vazao_gas_leituras %}
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th style="text-align:center">Manômetro</th>
+          <th style="text-align:center">Tocha</th>
+          <th>Ação</th>
+          <th>Observações</th>
+          <th>Responsável</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in vazao_gas_leituras %}
+        {% set m_ok = l.valor_manometro is not none and l.valor_manometro >= vazao_gas_ref_min and l.valor_manometro <= vazao_gas_ref_max %}
+        {% set t_ok = l.valor_tocha is not none and l.valor_tocha >= vazao_gas_ref_min and l.valor_tocha <= vazao_gas_ref_max %}
+        <tr>
+          <td style="white-space:nowrap">{{ l.data|br_date }}</td>
+          <td style="text-align:center">
+            {% if l.valor_manometro is not none %}
+            <span style="font-weight:700;color:{% if m_ok %}#16a34a{% else %}#dc2626{% endif %}">
+              {{ '%.1f'|format(l.valor_manometro) }}
+            </span>
+            {% else %}—{% endif %}
+          </td>
+          <td style="text-align:center">
+            {% if l.valor_tocha is not none %}
+            <span style="font-weight:700;color:{% if t_ok %}#16a34a{% else %}#dc2626{% endif %}">
+              {{ '%.1f'|format(l.valor_tocha) }}
+            </span>
+            {% else %}—{% endif %}
+          </td>
+          <td style="font-size:.82rem">
+            {% if l.acao %}
+            {% set acoes_map = {1:'Troca de tocha',2:'Reaperto tocha',3:'Vazamento interno',4:'Mangueira cabeçote',5:'Vazamento ext. mangueira',6:'Manutenção',7:'Fora de uso',8:'Outro'} %}
+            {{ acoes_map.get(l.acao, '—') }}
+            {% if l.acao == 8 and l.acao_obs %}<br><em style="color:#64748b">{{ l.acao_obs }}</em>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+          <td style="font-size:.82rem;color:#475569">{{ l.observacoes or '—' }}</td>
+          <td style="font-size:.82rem">{{ l.usuario_nome or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if vazao_gas_leituras|length == 10 %}
+    <div style="text-align:center;margin-top:.5rem">
+      <a href="{{ url_for('vazao_gas.historico', eid=eq.id) }}" style="font-size:.85rem;color:#3b82f6">
+        Ver todas as leituras →
+      </a>
+    </div>
+    {% endif %}
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:#94a3b8;border:1px dashed #e2e8f0;border-radius:8px">
+      <div style="font-size:1.5rem;margin-bottom:.4rem">💨</div>
+      <div>Nenhuma leitura de vazão de gás registrada.</div>
+      <a href="{{ url_for('vazao_gas.registrar', eid=eq.id) }}" class="btn btn-sm btn-primary" style="margin-top:.75rem">
+        + Registrar primeira leitura
+      </a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  <!-- ══ fim ABA VAZÃO DE GÁS ══ -->
+
+  <!-- ══ ABA NR12 ══ -->
+  <div class="tab-content" id="tab-nr12">
+    {% set s = nr12_status %}
+    {# Atalhos para os documentos vinculados #}
+    {% set doc_laudo = docs_nr12_por_tipo.get('laudo') %}
+    {% set doc_manual = docs_nr12_por_tipo.get('manual') %}
+    {% set doc_pt = docs_nr12_por_tipo.get('procedimento_trabalho') %}
+    {% set doc_ps = docs_nr12_por_tipo.get('procedimento_seguranca') %}
+    {% set doc_nr10 = docs_nr12_por_tipo.get('medicao_nr10') %}
+
+    {# Macro: badge de status #}
+    {% macro badge(val, auto=false) %}
+      {% if val in ('OK', 'SIM', 'ATUALIZADA') %}
+        <span style="background:{% if auto %}#f0fdf4{% else %}#dcfce7{% endif %};color:#166534;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700;{% if auto %}border:1px dashed #86efac{% endif %}">{{ val }}{% if auto %} <span style="font-size:.65rem;opacity:.75">(doc)</span>{% endif %}</span>
+      {% elif val in ('NOK', 'NÃO', 'NÃO ENCONTRADA', 'SUCATEADA') %}
+        <span style="background:#fee2e2;color:#991b1b;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700">{{ val }}</span>
+      {% elif val in ('EM ELABORAÇÃO', 'EM ALTERAÇÃO', 'EM ANDAMENTO', 'EM DESENVOLVIMENTO') %}
+        <span style="background:#fef3c7;color:#92400e;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700">{{ val }}</span>
+      {% elif val == 'JUNTO MÁQ.' %}
+        <span style="background:#dbeafe;color:#1e40af;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700">{{ val }}</span>
+      {% elif val in ('AGUARDAR', 'DESLIGADA') %}
+        <span style="background:#f1f5f9;color:#475569;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700">{{ val }}</span>
+      {% elif val == 'NÃO IDENTIFICADO' %}
+        <span style="background:#f1f5f9;color:#64748b;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700">{{ val }}</span>
+      {% else %}
+        <span style="color:#94a3b8;font-size:.82rem">—</span>
+      {% endif %}
+    {% endmacro %}
+
+    {# Macro: link para documento vinculado #}
+    {% macro doc_link(doc) %}
+      {% if doc %}
+        <a href="{{ url_for('documentos.ver_arquivo', subfolder='equipamentos', filename=doc.arquivo) }}"
+           target="_blank"
+           title="{{ doc.titulo }}"
+           style="display:inline-flex;align-items:center;gap:.25rem;font-size:.72rem;color:#1d4ed8;text-decoration:none;background:#dbeafe;padding:2px 8px;border-radius:4px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis">
+          📄 {{ doc.titulo|truncate(28, true, '…') }}
+        </a>
+      {% endif %}
+    {% endmacro %}
+
+    <style>
+    .nr12-tab-grid { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+    .nr12-field-card { border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; }
+    .nr12-field-head {
+      background:#f1f5f9; padding:.4rem .75rem;
+      font-size:.68rem; font-weight:800; text-transform:uppercase;
+      letter-spacing:.05em; color:#475569;
+      display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+    }
+    .nr12-field-body { padding:.5rem .75rem; display:flex; flex-direction:column; gap:.35rem; }
+    .nr12-sub-row {
+      display:flex; align-items:center; gap:.5rem;
+      padding:.25rem .5rem; background:#f8fafc; border-radius:4px;
+      font-size:.78rem; color:#64748b;
+    }
+    .nr12-sub-label { font-weight:700; font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+    .nr12-obs-box {
+      border:1px solid #e2e8f0; border-radius:8px; padding:.6rem .8rem;
+      font-size:.85rem; color:#0f172a; white-space:pre-wrap; background:#fafafa; min-height:48px;
+    }
+    /* form mode */
+    .nr12-edit-form select { font-size:.82rem; padding:3px 6px; }
+    .nr12-edit-form .nr12-field-head { background:#1e3a8a; color:#fff; }
+    .nr12-edit-form .nr12-sub-label  { color:#93c5fd; }
+    .nr12-edit-form .nr12-sub-row    { background:#eff6ff; }
+    .nr12-doc-hint { font-size:.72rem; color:#1d4ed8; margin-bottom:.15rem; }
+    @media(max-width:700px){ .nr12-tab-grid{ grid-template-columns:1fr; } }
+    </style>
+
+    <!-- ── Modo visualização ── -->
+    {% if s and not request.args.get('editar_nr12') %}
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;flex-wrap:wrap;gap:.4rem">
+      <span style="font-size:.82rem;color:#64748b">
+        {% if s.atualizado_em %}Atualizado em {{ s.atualizado_em[:10]|br_date }}{% endif %}
+      </span>
+      <a href="?editar_nr12=1#tab-nr12" class="btn btn-sm btn-primary">✏ Editar dados NR12</a>
+    </div>
+
+    <div class="nr12-tab-grid">
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Máquina produtiva (essencial)</span></div>
+        <div class="nr12-field-body">{{ badge(s.maquina_produtiva) }}</div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head">
+          <span>Laudo NR12</span>
+          {{ doc_link(doc_laudo) }}
+        </div>
+        <div class="nr12-field-body">
+          {% if s.laudo_nr12 %}
+            {{ badge(s.laudo_nr12) }}
+          {% elif doc_laudo %}
+            {{ badge('OK', auto=true) }}
+          {% else %}
+            {{ badge('') }}
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Identificação NR12</span></div>
+        <div class="nr12-field-body">{{ badge(s.identificacao_nr12) }}</div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head">
+          <span>Procedimento de segurança</span>
+          {{ doc_link(doc_ps) }}
+        </div>
+        <div class="nr12-field-body">
+          {% if s.proc_seguranca %}
+            {{ badge(s.proc_seguranca) }}
+          {% elif doc_ps %}
+            {{ badge('OK', auto=true) }}
+          {% else %}
+            {{ badge('') }}
+          {% endif %}
+          {% if s.proc_seguranca_fabrica %}
+          <div class="nr12-sub-row">
+            <span class="nr12-sub-label">└ Fábrica</span>
+            {{ badge(s.proc_seguranca_fabrica) }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head">
+          <span>Manual</span>
+          {{ doc_link(doc_manual) }}
+        </div>
+        <div class="nr12-field-body">
+          {% if s.manual %}
+            {{ badge(s.manual) }}
+          {% elif doc_manual %}
+            {{ badge('OK', auto=true) }}
+          {% else %}
+            {{ badge('') }}
+          {% endif %}
+          {% if s.manual_fabrica %}
+          <div class="nr12-sub-row">
+            <span class="nr12-sub-label">└ Fábrica</span>
+            {{ badge(s.manual_fabrica) }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="nr12-field-card" style="grid-column:1/-1">
+        <div class="nr12-field-head">
+          <span>Procedimento de trabalho <span style="font-weight:400;text-transform:none;letter-spacing:0">(caso não houver manual original do fabricante)</span></span>
+          {{ doc_link(doc_pt) }}
+        </div>
+        <div class="nr12-field-body" style="flex-direction:row;align-items:center;flex-wrap:wrap;gap:.6rem">
+          {% if s.proc_trabalho %}
+            {{ badge(s.proc_trabalho) }}
+          {% elif doc_pt %}
+            {{ badge('OK', auto=true) }}
+          {% else %}
+            {{ badge('') }}
+          {% endif %}
+          {% if s.proc_trabalho_fabrica %}
+          <div class="nr12-sub-row">
+            <span class="nr12-sub-label">└ Fábrica</span>
+            {{ badge(s.proc_trabalho_fabrica) }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head">
+          <span>Medição NR10 — Aterramento</span>
+          {{ doc_link(doc_nr10) }}
+        </div>
+        <div class="nr12-field-body">
+          {% if s.medicao_nr10 %}
+            {{ badge(s.medicao_nr10) }}
+          {% elif doc_nr10 %}
+            {{ badge('OK', auto=true) }}
+          {% else %}
+            {{ badge('') }}
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Observações</span></div>
+        <div class="nr12-field-body">
+          {% if s.observacoes %}
+          <div class="nr12-obs-box">{{ s.observacoes }}</div>
+          {% else %}
+          <span style="color:#94a3b8;font-style:italic;font-size:.82rem">Sem observações.</span>
+          {% endif %}
+        </div>
+      </div>
+
+    </div><!-- nr12-tab-grid -->
+
+    {% else %}
+    <!-- ── Modo edição ── -->
+    <form method="POST" action="{{ url_for('equipamentos.nr12_tab_salvar', eid=eq.id) }}"
+          class="nr12-edit-form">
+      <div style="margin-bottom:.75rem;font-size:.82rem;color:#475569">
+        Preencha os campos e clique em <strong>Salvar</strong>.
+        Campos com 📄 têm documento vinculado — o status foi pré-preenchido automaticamente como <strong>OK</strong>.
+      </div>
+
+      <div class="nr12-tab-grid">
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Máquina produtiva (essencial)</span></div>
+          <div class="nr12-field-body">
+            <select name="maquina_produtiva" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['SIM', 'NÃO'] %}
+              <option value="{{ op }}" {{ 'selected' if s and s.maquina_produtiva==op }}>{{ op }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head">
+            <span>Laudo NR12</span>
+            {{ doc_link(doc_laudo) }}
+          </div>
+          <div class="nr12-field-body">
+            <select name="laudo_nr12" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['DESLIGADA', 'EM ALTERAÇÃO', 'EM DESENVOLVIMENTO', 'OK', 'SUCATEADA'] %}
+              <option value="{{ op }}"
+                {{ 'selected' if (s and s.laudo_nr12==op) or (not (s and s.laudo_nr12) and doc_laudo and op=='OK') }}>
+                {{ op }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Identificação NR12</span></div>
+          <div class="nr12-field-body">
+            <select name="identificacao_nr12" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['OK', 'NOK', 'EM ELABORAÇÃO'] %}
+              <option value="{{ op }}" {{ 'selected' if s and s.identificacao_nr12==op }}>{{ op }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head">
+            <span>Procedimento de segurança</span>
+            {{ doc_link(doc_ps) }}
+          </div>
+          <div class="nr12-field-body">
+            <select name="proc_seguranca" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['OK', 'NOK'] %}
+              <option value="{{ op }}"
+                {{ 'selected' if (s and s.proc_seguranca==op) or (not (s and s.proc_seguranca) and doc_ps and op=='OK') }}>
+                {{ op }}
+              </option>
+              {% endfor %}
+            </select>
+            <div class="nr12-sub-row">
+              <span class="nr12-sub-label">└ Fábrica</span>
+              <select name="proc_seguranca_fabrica" class="form-control" style="flex:1">
+                <option value="">— selecione —</option>
+                {% for op in ['ATUALIZADA', 'NÃO ENCONTRADA'] %}
+                <option value="{{ op }}" {{ 'selected' if s and s.proc_seguranca_fabrica==op }}>{{ op }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head">
+            <span>Manual</span>
+            {{ doc_link(doc_manual) }}
+          </div>
+          <div class="nr12-field-body">
+            <select name="manual" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['OK', 'NOK', 'JUNTO MÁQ.'] %}
+              <option value="{{ op }}"
+                {{ 'selected' if (s and s.manual==op) or (not (s and s.manual) and doc_manual and op=='OK') }}>
+                {{ op }}
+              </option>
+              {% endfor %}
+            </select>
+            <div class="nr12-sub-row">
+              <span class="nr12-sub-label">└ Fábrica</span>
+              <select name="manual_fabrica" class="form-control" style="flex:1">
+                <option value="">— selecione —</option>
+                {% for op in ['OK', 'NOK'] %}
+                <option value="{{ op }}" {{ 'selected' if s and s.manual_fabrica==op }}>{{ op }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="nr12-field-card" style="grid-column:1/-1">
+          <div class="nr12-field-head">
+            <span>Procedimento de trabalho <span style="font-weight:400;text-transform:none;letter-spacing:0">(caso não houver manual original do fabricante)</span></span>
+            {{ doc_link(doc_pt) }}
+          </div>
+          <div class="nr12-field-body" style="flex-direction:row;flex-wrap:wrap;gap:.5rem;align-items:center">
+            <select name="proc_trabalho" class="form-control" style="width:auto">
+              <option value="">— selecione —</option>
+              {% for op in ['OK', 'NOK', 'EM ELABORAÇÃO'] %}
+              <option value="{{ op }}"
+                {{ 'selected' if (s and s.proc_trabalho==op) or (not (s and s.proc_trabalho) and doc_pt and op=='OK') }}>
+                {{ op }}
+              </option>
+              {% endfor %}
+            </select>
+            <div class="nr12-sub-row" style="flex:1;min-width:180px">
+              <span class="nr12-sub-label">└ Fábrica</span>
+              <select name="proc_trabalho_fabrica" class="form-control" style="flex:1">
+                <option value="">— selecione —</option>
+                {% for op in ['OK', 'NOK', 'EM ELABORAÇÃO'] %}
+                <option value="{{ op }}" {{ 'selected' if s and s.proc_trabalho_fabrica==op }}>{{ op }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head">
+            <span>Medição NR10 — Aterramento</span>
+            {{ doc_link(doc_nr10) }}
+          </div>
+          <div class="nr12-field-body">
+            <select name="medicao_nr10" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['OK', 'NOK', 'EM ANDAMENTO', 'AGUARDAR', 'NÃO IDENTIFICADO'] %}
+              <option value="{{ op }}"
+                {{ 'selected' if (s and s.medicao_nr10==op) or (not (s and s.medicao_nr10) and doc_nr10 and op=='OK') }}>
+                {{ op }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Observações</span></div>
+          <div class="nr12-field-body">
+            <textarea name="observacoes" class="form-control" rows="3"
+                      placeholder="Anotações, pendências…">{{ s.observacoes if s and s.observacoes else '' }}</textarea>
+          </div>
+        </div>
+
+      </div><!-- nr12-tab-grid -->
+
+      <div style="margin-top:1rem;display:flex;gap:.5rem">
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+        <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}#tab-nr12"
+           class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+  <!-- ══ fim ABA NR12 ══ -->
+
+  <!-- ══ ABA NR13 ══ -->
+  {% if eq.controla_nr13 %}
+  <div class="tab-content" id="tab-nr13">
+    {% set s13 = nr13_status %}
+
+    {% macro badge13(val, auto=false) %}
+      {% if val in ('SIM',) %}
+        <span style="background:{% if auto %}#f0fdf4{% else %}#dcfce7{% endif %};color:#166534;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700;{% if auto %}border:1px dashed #86efac{% endif %}">{{ val }}{% if auto %} <span style="font-size:.65rem;opacity:.75">(doc)</span>{% endif %}</span>
+      {% elif val == 'NÃO' %}
+        <span style="background:#fee2e2;color:#991b1b;padding:2px 10px;border-radius:9999px;font-size:.78rem;font-weight:700">{{ val }}</span>
+      {% else %}
+        <span style="color:#94a3b8;font-size:.82rem">—</span>
+      {% endif %}
+    {% endmacro %}
+
+    {% macro doc_link13(doc) %}
+      {% if doc %}
+        <a href="{{ url_for('documentos.ver_arquivo', subfolder='equipamentos', filename=doc.arquivo) }}"
+           target="_blank" title="{{ doc.titulo }}"
+           style="display:inline-flex;align-items:center;gap:.25rem;font-size:.72rem;color:#1d4ed8;text-decoration:none;background:#dbeafe;padding:2px 8px;border-radius:4px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis">
+          📄 {{ doc.titulo|truncate(28, true, '…') }}
+        </a>
+      {% endif %}
+    {% endmacro %}
+
+    <!-- ── Modo visualização ── -->
+    {% if s13 and not request.args.get('editar_nr13') %}
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;flex-wrap:wrap;gap:.4rem">
+      <span style="font-size:.82rem;color:#64748b">
+        {% if s13.atualizado_em %}Atualizado em {{ s13.atualizado_em[:10]|br_date }}{% endif %}
+      </span>
+      <a href="?editar_nr13=1#tab-nr13" class="btn btn-sm btn-primary">✏ Editar dados NR13</a>
+    </div>
+
+    <div class="nr12-tab-grid">
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Número de Série</span></div>
+        <div class="nr12-field-body">
+          <span style="font-weight:600;color:#0f172a">{{ eq.numero_serie or '—' }}</span>
+        </div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Ano</span></div>
+        <div class="nr12-field-body">
+          <span style="font-weight:600;color:#0f172a">{{ eq.data_instalacao[:4] if eq.data_instalacao else '—' }}</span>
+        </div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Máquina Produtiva</span></div>
+        <div class="nr12-field-body">{{ badge13(s13.maquina_produtiva) }}</div>
+      </div>
+
+      <div class="nr12-field-card">
+        <div class="nr12-field-head"><span>Fábrica</span></div>
+        <div class="nr12-field-body">
+          <span class="badge badge-info">{{ eq.fabrica }}</span>
+        </div>
+      </div>
+
+      <div class="nr12-field-card" style="grid-column:1/-1">
+        <div class="nr12-field-head">
+          <span>Laudo NR13</span>
+          {{ doc_link13(doc_nr13) }}
+        </div>
+        <div class="nr12-field-body">
+          {% if s13.laudo_nr13 %}
+            {{ badge13(s13.laudo_nr13) }}
+          {% elif doc_nr13 %}
+            {{ badge13('SIM', auto=true) }}
+          {% else %}
+            {{ badge13('') }}
+          {% endif %}
+        </div>
+      </div>
+
+    </div><!-- nr12-tab-grid -->
+
+    {% else %}
+    <!-- ── Modo edição / primeiro preenchimento ── -->
+    <form method="POST" action="{{ url_for('equipamentos.nr13_tab_salvar', eid=eq.id) }}"
+          class="nr12-edit-form">
+      <div style="margin-bottom:.75rem;font-size:.82rem;color:#475569">
+        Preencha os campos e clique em <strong>Salvar</strong>.
+        Campos com 📄 têm documento vinculado — o status foi pré-preenchido automaticamente.
+      </div>
+
+      <div class="nr12-tab-grid">
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Número de Série <span style="font-weight:400;font-size:.65rem;text-transform:none;letter-spacing:0">(auto)</span></span></div>
+          <div class="nr12-field-body">
+            <span style="font-weight:600;color:#0f172a;font-style:italic">{{ eq.numero_serie or '—' }}</span>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Ano <span style="font-weight:400;font-size:.65rem;text-transform:none;letter-spacing:0">(auto)</span></span></div>
+          <div class="nr12-field-body">
+            <span style="font-weight:600;color:#0f172a;font-style:italic">{{ eq.data_instalacao[:4] if eq.data_instalacao else '—' }}</span>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Máquina Produtiva</span></div>
+          <div class="nr12-field-body">
+            <select name="maquina_produtiva" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['SIM', 'NÃO'] %}
+              <option value="{{ op }}" {{ 'selected' if s13 and s13.maquina_produtiva==op }}>{{ op }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="nr12-field-card">
+          <div class="nr12-field-head"><span>Fábrica <span style="font-weight:400;font-size:.65rem;text-transform:none;letter-spacing:0">(auto)</span></span></div>
+          <div class="nr12-field-body">
+            <span style="font-weight:600;color:#0f172a;font-style:italic">{{ eq.fabrica }}</span>
+          </div>
+        </div>
+
+        <div class="nr12-field-card" style="grid-column:1/-1">
+          <div class="nr12-field-head">
+            <span>Laudo NR13</span>
+            {{ doc_link13(doc_nr13) }}
+          </div>
+          <div class="nr12-field-body">
+            <select name="laudo_nr13" class="form-control">
+              <option value="">— selecione —</option>
+              {% for op in ['SIM', 'NÃO'] %}
+              <option value="{{ op }}"
+                {{ 'selected' if (s13 and s13.laudo_nr13==op) or (not (s13 and s13.laudo_nr13) and doc_nr13 and op=='SIM') }}>
+                {{ op }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+      </div><!-- nr12-tab-grid -->
+
+      <div style="margin-top:1rem;display:flex;gap:.5rem">
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+        <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}#tab-nr13" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+  <!-- ══ fim ABA NR13 ══ -->
+
+  <!-- ══ ABA HISTÓRICO CONFERÊNCIA NR12 ══ -->
+  <div class="tab-content" id="tab-nr12conf">
+
+    <style>
+    /* ── estilos compartilhados: formulário + histórico ── */
+    .nr12c-badge-ok  { background:#dcfce7;color:#166534;padding:2px 9px;border-radius:9999px;font-size:.73rem;font-weight:700;white-space:nowrap }
+    .nr12c-badge-nok { background:#fee2e2;color:#991b1b;padding:2px 9px;border-radius:9999px;font-size:.73rem;font-weight:700;white-space:nowrap }
+    .nr12c-badge-nd  { color:#94a3b8;font-size:.73rem }
+    .nr12c-obs-txt   { font-size:.7rem;color:#7f1d1d;font-style:italic;margin-top:.2rem }
+    .nr12c-card { border:1px solid #e2e8f0;border-radius:8px;margin-bottom:.6rem;overflow:hidden }
+    .nr12c-card-head {
+      background:#1e3a8a;color:#fff;padding:.4rem .85rem;
+      display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;
+      font-size:.82rem;font-weight:700;
+    }
+    .nr12c-card-head span { font-weight:400;opacity:.85;font-size:.75rem }
+    .nr12c-card-body { padding:.6rem .85rem; }
+    .nr12c-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem .75rem; }
+    .nr12c-item { display:flex;flex-direction:column;gap:.1rem; }
+    .nr12c-label { font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b }
+    /* formulário inline */
+    .nr12cf-grid { display:grid;grid-template-columns:1fr 1fr;gap:.65rem; }
+    .nr12cf-row  { border:1px solid #e2e8f0;border-radius:8px;overflow:hidden; }
+    .nr12cf-head { background:#f1f5f9;padding:.4rem .75rem;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#475569; }
+    .nr12cf-body { padding:.55rem .75rem;display:flex;flex-direction:column;gap:.45rem; }
+    .nr12cf-toggle { display:flex;gap:.4rem; }
+    .nr12cf-btn {
+      display:inline-flex;align-items:center;justify-content:center;gap:.25rem;
+      padding:.35rem 1.1rem;border:1.5px solid;border-radius:5px;
+      font-size:.85rem;font-weight:700;cursor:pointer;
+      transition:background .1s,color .1s;user-select:none;
+    }
+    .nr12cf-btn-ok  { border-color:#16a34a;color:#16a34a;background:#f0fdf4; }
+    .nr12cf-btn-ok.sel  { background:#16a34a;color:#fff; }
+    .nr12cf-btn-nok { border-color:#dc2626;color:#dc2626;background:#fff; }
+    .nr12cf-btn-nok.sel { background:#dc2626;color:#fff; }
+    .nr12cf-obs-wrap { margin-top:.4rem; }
+    .nr12cf-obs-label { font-size:.72rem;font-weight:700;color:#dc2626;margin-bottom:.2rem; }
+    .nr12cf-obs-wrap textarea { font-size:.82rem;border:1.5px solid #dc2626; }
+    @media(max-width:600px){ .nr12cf-grid,.nr12c-grid{ grid-template-columns:1fr; } }
+    </style>
+
+    <!-- ── Botão para abrir o formulário ── -->
+    <div style="margin-bottom:1rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+      <button type="button" class="btn btn-primary" id="btn-abrir-nr12conf"
+              onclick="toggleNr12ConfForm(true)">
+        ✚ Registrar nova Conferência NR12
+      </button>
+    </div>
+
+    <!-- ── Formulário inline (oculto por padrão) ── -->
+    <div id="nr12conf-form-wrap" style="display:none;margin-bottom:1.5rem">
+      <form method="POST" action="{{ url_for('equipamentos.nr12_conf_registrar', eid=eq.id) }}">
+
+        <div style="border:1.5px solid #1e3a8a;border-radius:8px;overflow:hidden">
+          <div style="background:#1e3a8a;color:#fff;padding:.5rem .9rem;font-weight:700;font-size:.9rem;display:flex;align-items:center;justify-content:space-between">
+            🛡 Nova Conferência NR12
+            <button type="button" onclick="toggleNr12ConfForm(false)"
+                    style="background:none;border:none;color:#93c5fd;font-size:1.1rem;cursor:pointer;line-height:1" title="Fechar">✕</button>
+          </div>
+          <div style="padding:.85rem">
+
+            <!-- Data e Executor -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.9rem">
+              <div>
+                <label style="font-size:.78rem;font-weight:700;color:#475569;display:block;margin-bottom:.2rem">Data:</label>
+                <input type="date" name="nr12conf_data" id="eq_nr12conf_data"
+                       class="form-control" value="{{ hoje }}" required>
+              </div>
+              <div>
+                <label style="font-size:.78rem;font-weight:700;color:#475569;display:block;margin-bottom:.2rem">Executor:</label>
+                <input type="text" class="form-control"
+                       value="{{ current_user_nome }}" readonly
+                       style="background:#f1f5f9;color:#0f172a;font-weight:600">
+              </div>
+            </div>
+
+            <!-- 6 campos OK/NOK -->
+            <div class="nr12cf-grid">
+              {% set nr12cf_campos = [
+                ['sinalizacao',        'Sinalização de segurança'],
+                ['sistemas_protecoes', 'Sistemas e proteções de segurança'],
+                ['placa_nr12',         'Placa NR12'],
+                ['id_botoes',          'ID Botões'],
+                ['proc_seguranca',     'Proc. de segurança'],
+                ['terra',              'Terra'],
+              ] %}
+              {% for ck, cl in nr12cf_campos %}
+              <div class="nr12cf-row">
+                <div class="nr12cf-head">{{ cl }}</div>
+                <div class="nr12cf-body">
+                  <input type="hidden" name="nr12_{{ ck }}" id="eqnr12hid_{{ ck }}" value="">
+                  <div class="nr12cf-toggle">
+                    <button type="button" class="nr12cf-btn nr12cf-btn-ok" id="eqnr12ok_{{ ck }}"
+                            onclick="eqNr12Sel('{{ ck }}','OK')">✓ OK</button>
+                    <button type="button" class="nr12cf-btn nr12cf-btn-nok" id="eqnr12nok_{{ ck }}"
+                            onclick="eqNr12Sel('{{ ck }}','NOK')">✗ NOK</button>
+                  </div>
+                  <div class="nr12cf-obs-wrap" id="eqnr12obs_div_{{ ck }}" style="display:none">
+                    <div class="nr12cf-obs-label">Observação (obrigatória):</div>
+                    <textarea name="nr12_{{ ck }}_obs" id="eqnr12obs_ta_{{ ck }}"
+                              class="form-control" rows="2"
+                              placeholder="Descreva o que estava errado..."></textarea>
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+
+            <!-- Botões -->
+            <div style="margin-top:1rem;display:flex;gap:.6rem;padding-top:.75rem;border-top:1px solid #e2e8f0">
+              <button type="submit" class="btn btn-primary">🛡 Registrar conferência NR12</button>
+              <button type="button" class="btn btn-secondary"
+                      onclick="toggleNr12ConfForm(false)">Cancelar</button>
+            </div>
+
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- ── Formulário de edição inline (oculto, preenchido via JS) ── -->
+    {% if session.get('user_papel') == 'admin' %}
+    <div id="nr12conf-edit-wrap" style="display:none;margin-bottom:1.5rem">
+      <form method="POST" action="{{ url_for('equipamentos.nr12_conf_editar', eid=eq.id) }}">
+        <input type="hidden" name="conf_id" id="nr12edit-conf-id" value="">
+        <div style="border:1.5px solid #d97706;border-radius:8px;overflow:hidden">
+          <div style="background:#d97706;color:#fff;padding:.5rem .9rem;font-weight:700;font-size:.9rem;display:flex;align-items:center;justify-content:space-between">
+            ✏ Editar Conferência NR12
+            <button type="button" onclick="toggleNr12EditForm(false)"
+                    style="background:none;border:none;color:#fef3c7;font-size:1.1rem;cursor:pointer;line-height:1" title="Fechar">✕</button>
+          </div>
+          <div style="padding:.85rem">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.9rem">
+              <div>
+                <label style="font-size:.78rem;font-weight:700;color:#475569;display:block;margin-bottom:.2rem">Data:</label>
+                <input type="date" name="nr12conf_data" id="nr12edit-data" class="form-control" required>
+              </div>
+              <div>
+                <label style="font-size:.78rem;font-weight:700;color:#475569;display:block;margin-bottom:.2rem">Executor original:</label>
+                <input type="text" id="nr12edit-executor" class="form-control" readonly
+                       style="background:#f1f5f9;color:#0f172a;font-weight:600">
+              </div>
+            </div>
+            <div class="nr12cf-grid">
+              {% set nr12edit_campos = [
+                ['sinalizacao',        'Sinalização de segurança'],
+                ['sistemas_protecoes', 'Sistemas e proteções de segurança'],
+                ['placa_nr12',         'Placa NR12'],
+                ['id_botoes',          'ID Botões'],
+                ['proc_seguranca',     'Proc. de segurança'],
+                ['terra',              'Terra'],
+              ] %}
+              {% for ck, cl in nr12edit_campos %}
+              <div class="nr12cf-row">
+                <div class="nr12cf-head">{{ cl }}</div>
+                <div class="nr12cf-body">
+                  <input type="hidden" name="nr12_{{ ck }}" id="nr12edit_hid_{{ ck }}" value="">
+                  <div class="nr12cf-toggle">
+                    <button type="button" class="nr12cf-btn nr12cf-btn-ok" id="nr12edit_ok_{{ ck }}"
+                            onclick="eqNr12EditSel('{{ ck }}','OK')">✓ OK</button>
+                    <button type="button" class="nr12cf-btn nr12cf-btn-nok" id="nr12edit_nok_{{ ck }}"
+                            onclick="eqNr12EditSel('{{ ck }}','NOK')">✗ NOK</button>
+                  </div>
+                  <div class="nr12cf-obs-wrap" id="nr12edit_obs_div_{{ ck }}" style="display:none">
+                    <div class="nr12cf-obs-label">Observação (obrigatória):</div>
+                    <textarea name="nr12_{{ ck }}_obs" id="nr12edit_obs_ta_{{ ck }}"
+                              class="form-control" rows="2"
+                              placeholder="Descreva o que estava errado..."></textarea>
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            <div style="margin-top:1rem;display:flex;gap:.6rem;padding-top:.75rem;border-top:1px solid #e2e8f0">
+              <button type="submit" class="btn btn-primary">💾 Salvar alterações</button>
+              <button type="button" class="btn btn-secondary" onclick="toggleNr12EditForm(false)">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- ── Histórico de conferências ── -->
+    {% if historico_nr12_conf %}
+    <div style="font-size:.8rem;color:#64748b;margin-bottom:.5rem;font-weight:600">
+      {{ historico_nr12_conf|length }} conferência(s) registrada(s)
+    </div>
+    {% for c in historico_nr12_conf %}
+    <div class="nr12c-card"
+         data-conf-id="{{ c.id }}"
+         data-date="{{ c.data_conferencia or '' }}"
+         data-executor="{{ c.executor_nome or '' }}"
+         data-sinalizacao="{{ c.sinalizacao or '' }}"
+         data-sinalizacao-obs="{{ c.sinalizacao_obs or '' }}"
+         data-sistemas="{{ c.sistemas_protecoes or '' }}"
+         data-sistemas-obs="{{ c.sistemas_protecoes_obs or '' }}"
+         data-placa="{{ c.placa_nr12 or '' }}"
+         data-placa-obs="{{ c.placa_nr12_obs or '' }}"
+         data-botoes="{{ c.id_botoes or '' }}"
+         data-botoes-obs="{{ c.id_botoes_obs or '' }}"
+         data-proc="{{ c.proc_seguranca or '' }}"
+         data-proc-obs="{{ c.proc_seguranca_obs or '' }}"
+         data-terra="{{ c.terra or '' }}"
+         data-terra-obs="{{ c.terra_obs or '' }}">
+      <div class="nr12c-card-head">
+        🛡 {{ c.data_conferencia|br_date if c.data_conferencia else '—' }}
+        <span>Executor: {{ c.executor_nome or '—' }}</span>
+        {% if c.plano_nome %}<span>Plano: {{ c.plano_nome }}</span>{% endif %}
+        {% if session.get('user_papel') == 'admin' %}
+        <span style="margin-left:auto;display:flex;gap:.35rem;flex-shrink:0">
+          <button type="button"
+                  onclick="eqNr12EditAbrir(this.closest('.nr12c-card'))"
+                  style="background:#fff3;border:1px solid #fff5;color:#fff;border-radius:4px;padding:2px 10px;font-size:.75rem;cursor:pointer;font-weight:700">
+            ✏ Editar
+          </button>
+          <form method="POST"
+                action="{{ url_for('equipamentos.nr12_conf_excluir', eid=eq.id, conf_id=c.id) }}"
+                style="display:inline"
+                onsubmit="return confirm('Excluir esta Conferência NR12? Esta ação não pode ser desfeita.')">
+            <button type="submit"
+                    style="background:#dc262622;border:1px solid #dc2626aa;color:#fca5a5;border-radius:4px;padding:2px 10px;font-size:.75rem;cursor:pointer;font-weight:700">
+              🗑 Excluir
+            </button>
+          </form>
+        </span>
+        {% endif %}
+      </div>
+      <div class="nr12c-card-body">
+        <div class="nr12c-grid">
+          {% set campos_conf = [
+            [c.sinalizacao,        c.sinalizacao_obs,        'Sinalização de segurança'],
+            [c.sistemas_protecoes, c.sistemas_protecoes_obs, 'Sistemas e proteções'],
+            [c.placa_nr12,         c.placa_nr12_obs,         'Placa NR12'],
+            [c.id_botoes,          c.id_botoes_obs,          'ID Botões'],
+            [c.proc_seguranca,     c.proc_seguranca_obs,     'Proc. de segurança'],
+            [c.terra,              c.terra_obs,              'Terra'],
+          ] %}
+          {% for val, obs, lbl in campos_conf %}
+          <div class="nr12c-item">
+            <span class="nr12c-label">{{ lbl }}</span>
+            {% if val == 'OK' %}
+              <span class="nr12c-badge-ok">✓ OK</span>
+            {% elif val == 'NOK' %}
+              <span class="nr12c-badge-nok">✗ NOK</span>
+              {% if obs %}<div class="nr12c-obs-txt">{{ obs }}</div>{% endif %}
+            {% else %}
+              <span class="nr12c-badge-nd">—</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    {% else %}
+    <div style="text-align:center;padding:2rem;color:#94a3b8;border:1px dashed #e2e8f0;border-radius:8px">
+      <div style="font-size:1.5rem;margin-bottom:.4rem">🛡</div>
+      <div>Nenhuma Conferência NR12 registrada para este equipamento.</div>
+    </div>
+    {% endif %}
+
+  </div>
+  <!-- ══ fim ABA CONF. NR12 ══ -->
+
+  {% if historico_localizacao %}
+  <div class="tab-content" id="tab-localizacao">
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>De</th>
+          <th>Para</th>
+          <th>Local anterior</th>
+          <th>Local novo</th>
+          <th>Motivo</th>
+          <th>Usuário</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for h in historico_localizacao %}
+        <tr>
+          <td style="white-space:nowrap">{{ h.criado_em|br_datetime }}</td>
+          <td>{{ h.setor_anterior_nome or '—' }}</td>
+          <td>{{ h.setor_novo_nome or '—' }}</td>
+          <td>{{ h.local_setor_anterior or '—' }}</td>
+          <td>{{ h.local_setor_novo or '—' }}</td>
+          <td>{{ h.motivo or '—' }}</td>
+          <td>{{ h.usuario_nome or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleSenhaEdit(abrir) {
+  var view = document.getElementById('senha-view');
+  var wrap = document.getElementById('senha-form-wrap');
+  if (!view || !wrap) return;
+  view.style.display = abrir ? 'none' : '';
+  wrap.style.display = abrir ? '' : 'none';
+  if (abrir) {
+    var inp = document.getElementById('senha-input');
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+
+function activateTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  const btn = document.querySelector(`.tab-btn[data-tab="${name}"]`);
+  const pane = document.getElementById('tab-' + name);
+  if (btn)  btn.classList.add('active');
+  if (pane) pane.classList.add('active');
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', function() { activateTab(this.dataset.tab); });
+});
+
+// Abrir aba via hash ou query param
+(function() {
+  const hash = location.hash.replace('#', '');
+  const params = new URLSearchParams(location.search);
+  if (hash === 'tab-nr12' || params.get('editar_nr12')) {
+    activateTab('nr12');
+  } else if (hash === 'tab-nr13' || params.get('editar_nr13')) {
+    activateTab('nr13');
+  } else if (hash === 'tab-nr12conf') {
+    activateTab('nr12conf');
+  } else if (hash === 'tab-vazao-gas') {
+    activateTab('vazao-gas');
+  }
+})();
+
+// ── Conferência NR12 — formulário inline ──
+function toggleNr12ConfForm(abrir) {
+  const wrap = document.getElementById('nr12conf-form-wrap');
+  const btn  = document.getElementById('btn-abrir-nr12conf');
+  if (!wrap) return;
+  wrap.style.display = abrir ? '' : 'none';
+  if (btn) btn.style.display = abrir ? 'none' : '';
+  if (abrir) {
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function eqNr12Sel(campo, valor) {
+  document.getElementById('eqnr12hid_'  + campo).value = valor;
+  document.getElementById('eqnr12ok_'   + campo).classList.toggle('sel', valor === 'OK');
+  document.getElementById('eqnr12nok_'  + campo).classList.toggle('sel', valor === 'NOK');
+  const obsDiv = document.getElementById('eqnr12obs_div_' + campo);
+  const obsTA  = document.getElementById('eqnr12obs_ta_'  + campo);
+  const isNok  = valor === 'NOK';
+  obsDiv.style.display = isNok ? '' : 'none';
+  obsTA.required = isNok;
+  if (!isNok) obsTA.value = ''; else obsTA.focus();
+}
+
+// ── Editar conferência (admin) ──
+const _nr12EditCampos = [
+  ['sinalizacao',       'sinalizacao'],
+  ['sistemas_protecoes','sistemas'],
+  ['placa_nr12',        'placa'],
+  ['id_botoes',         'botoes'],
+  ['proc_seguranca',    'proc'],
+  ['terra',             'terra'],
+];
+
+function eqNr12EditSel(campo, valor) {
+  document.getElementById('nr12edit_hid_' + campo).value = valor;
+  document.getElementById('nr12edit_ok_'  + campo).classList.toggle('sel', valor === 'OK');
+  document.getElementById('nr12edit_nok_' + campo).classList.toggle('sel', valor === 'NOK');
+  const obsDiv = document.getElementById('nr12edit_obs_div_' + campo);
+  const obsTA  = document.getElementById('nr12edit_obs_ta_'  + campo);
+  const isNok  = valor === 'NOK';
+  obsDiv.style.display = isNok ? '' : 'none';
+  obsTA.required = isNok;
+  if (!isNok) obsTA.value = ''; else obsTA.focus();
+}
+
+function eqNr12EditAbrir(card) {
+  const d = card.dataset;
+  document.getElementById('nr12edit-conf-id').value    = d.confId;
+  document.getElementById('nr12edit-data').value        = d.date;
+  document.getElementById('nr12edit-executor').value    = d.executor;
+
+  const campoMap = {
+    'sinalizacao':       [d.sinalizacao,  d.sinalizacaoObs],
+    'sistemas_protecoes':[d.sistemas,     d.sistemasObs],
+    'placa_nr12':        [d.placa,        d.placaObs],
+    'id_botoes':         [d.botoes,       d.botoesObs],
+    'proc_seguranca':    [d.proc,         d.procObs],
+    'terra':             [d.terra,        d.terraObs],
+  };
+  for (const [ck, [val, obs]] of Object.entries(campoMap)) {
+    document.getElementById('nr12edit_hid_' + ck).value = val || '';
+    document.getElementById('nr12edit_ok_'  + ck).classList.toggle('sel', val === 'OK');
+    document.getElementById('nr12edit_nok_' + ck).classList.toggle('sel', val === 'NOK');
+    const obsDiv = document.getElementById('nr12edit_obs_div_' + ck);
+    const obsTA  = document.getElementById('nr12edit_obs_ta_'  + ck);
+    const isNok  = val === 'NOK';
+    obsDiv.style.display = isNok ? '' : 'none';
+    obsTA.required = isNok;
+    obsTA.value = (isNok && obs) ? obs : '';
+  }
+
+  const wrap = document.getElementById('nr12conf-edit-wrap');
+  wrap.style.display = '';
+  document.getElementById('btn-abrir-nr12conf').style.display = 'none';
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toggleNr12EditForm(abrir) {
+  document.getElementById('nr12conf-edit-wrap').style.display = abrir ? '' : 'none';
+  if (!abrir) document.getElementById('btn-abrir-nr12conf').style.display = '';
+}
+</script>
+{% endblock %}

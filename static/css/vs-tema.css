@@ -1,0 +1,237 @@
+/* ==========================================================================
+   Tema "Vision Screw" — camada visual da Manutenção (SGM)
+   --------------------------------------------------------------------------
+   Só aparência. Carregado DEPOIS de style.css (ver templates/base.html).
+   Nenhuma classe, id, name ou data-* foi renomeado; nada aqui muda
+   comportamento. Para desfazer tudo: remova a linha <link ... vs-tema.css>
+   do base.html.
+
+   Todas as regras de cor ficam sob  html:not([data-theme="dark"])  para que
+   o tema Escuro (menu "Aparência") continue exatamente como era.
+   ========================================================================== */
+
+:root {
+  --lateral: #0d1424; --lateral-texto: #c9d2e3; --lateral-linha: #1e2a40; --lateral-hover: #16203a;
+  --fundo: #f3f5f9; --cartao: #ffffff; --borda: #e2e7ef; --texto: #0f172a; --suave: #64748b;
+  --azul: #1652f0; --azul-forte: #0f43d1; --azul-claro: #eaf0fe;
+  --cinza: #eceff4; --cinza-claro: #f1f4f8; --canto: #a9b3c2; --icone: #3f4a5c;
+  --ok: #16a34a; --ok-claro: #e8f7ee; --nok: #dc2626; --nok-claro: #fdecec;
+  --alerta: #a16207; --alerta-claro: #fef6e4; --online: #22c55e;
+  --sombra: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
+}
+
+/* ── Base ──────────────────────────────────────────────────────────────── */
+html:not([data-theme="dark"]) body {
+  background: var(--fundo); color: var(--texto);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+html:not([data-theme="dark"]) a { color: var(--azul); }
+.btn:focus-visible, a:focus-visible, .tab-btn:focus-visible { outline: 3px solid #93b0fb; outline-offset: 2px; }
+
+/* ── Barra superior (padrão escuro do Vision: mesma cor da barra lateral) ─ */
+html:not([data-theme="dark"]) .topbar {
+  background: var(--lateral); color: var(--lateral-texto);
+  border-bottom: 1px solid var(--lateral-linha); box-shadow: 0 2px 10px rgba(13, 20, 36, .25);
+  padding-right: 110px;
+}
+html:not([data-theme="dark"]) .topbar::before {           /* listras diagonais sutis */
+  content: ""; position: absolute; top: 0; right: 0; width: 460px; height: 100%; pointer-events: none;
+  background: repeating-linear-gradient(115deg, transparent 0 70px, rgba(255, 255, 255, .025) 70px 140px);
+}
+html:not([data-theme="dark"]) .topbar::after {            /* faixa azul diagonal */
+  content: ""; position: absolute; top: 0; right: 0; width: 96px; height: 100%; pointer-events: none;
+  background: var(--azul); clip-path: polygon(48% 0, 100% 0, 100% 100%, 0 100%);
+}
+html:not([data-theme="dark"]) .topbar > * { position: relative; z-index: 1; }
+html:not([data-theme="dark"]) .topbar-brand { border-left: 4px solid var(--azul); padding-left: 14px; }
+html:not([data-theme="dark"]) .brand-icon { color: #6f95f7; }
+html:not([data-theme="dark"]) .brand-text { font-size: 18px; font-weight: 800; letter-spacing: -.01em; color: #fff; }
+
+/* Botões da barra: estilo do "Sair" da lateral do Vision (contorno escuro, texto claro) */
+html:not([data-theme="dark"]) .portal-back-button {
+  min-height: 34px; padding: 0 14px; border: 1px solid var(--lateral-linha); border-radius: 999px;
+  background: transparent; color: var(--lateral-texto); font: 600 13px/1 "Segoe UI", system-ui, sans-serif;
+}
+html:not([data-theme="dark"]) .portal-back-button:hover { background: var(--lateral-hover); border-color: var(--lateral-texto); color: #fff; }
+html:not([data-theme="dark"]) .portal-logo-button { border: 1px solid var(--lateral-linha); border-radius: 8px; }
+
+html:not([data-theme="dark"]) .user-info { color: #fff; }
+html:not([data-theme="dark"]) .btn-icon { color: var(--lateral-texto); border-radius: 8px; }
+html:not([data-theme="dark"]) .btn-icon:hover { background: var(--lateral-hover); color: #fff; }
+html:not([data-theme="dark"]) .notification-bell {
+  background: var(--lateral-hover); color: #fff; border: 1px solid var(--lateral-linha); border-radius: 10px;
+}
+html:not([data-theme="dark"]) .notification-bell:hover { background: var(--azul); border-color: var(--azul); }
+html:not([data-theme="dark"]) .notification-count { border-color: var(--lateral); background: var(--nok); }
+html:not([data-theme="dark"]) .appearance-menu summary {
+  border: 1px solid var(--lateral-linha); border-radius: 999px; color: var(--lateral-texto); background: transparent; font-weight: 600;
+}
+html:not([data-theme="dark"]) .appearance-menu summary:hover { border-color: var(--lateral-texto); color: #fff; }
+html:not([data-theme="dark"]) .notification-item.unread { background: var(--azul-claro); border-left-color: var(--azul); }
+html:not([data-theme="dark"]) .notification-head button { color: var(--azul); }
+html:not([data-theme="dark"]) .notification-save { background: var(--azul); border-radius: 999px; }
+html:not([data-theme="dark"]) .notification-panel { border-color: var(--borda); border-radius: 12px; }
+
+/* ── Conteúdo ──────────────────────────────────────────────────────────── */
+.main-content { padding: 22px 32px 32px; }
+
+html:not([data-theme="dark"]) .page-header h2 {
+  color: var(--texto); font-size: 24px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15;
+  border-left: 4px solid var(--azul); padding-left: 14px;
+}
+
+/* ── Cartões ───────────────────────────────────────────────────────────── */
+html:not([data-theme="dark"]) .card,
+html:not([data-theme="dark"]) .tabs-container {
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; box-shadow: var(--sombra);
+}
+html:not([data-theme="dark"]) .card-header {
+  background: var(--cartao); color: var(--texto);
+  border-bottom: 1px solid var(--borda); padding: 14px 20px; font-size: 16px; font-weight: 700;
+}
+.card-body { padding: 18px 20px; }
+
+/* ── Botões (pílulas) ──────────────────────────────────────────────────── */
+.btn {
+  justify-content: center; gap: 8px; min-height: 42px; padding: 0 20px;
+  border: 1.5px solid transparent; border-radius: 999px;
+  font: 600 14px/1 "Segoe UI", system-ui, sans-serif;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.btn:hover { filter: none; }
+.btn-lg { min-height: 48px; padding: 0 26px; font-size: 16px; }
+.btn-sm { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.btn-xs { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+html:not([data-theme="dark"]) .btn-primary { background: var(--azul); border-color: var(--azul); color: #fff; }
+html:not([data-theme="dark"]) .btn-primary:hover { background: var(--azul-forte); border-color: var(--azul-forte); }
+/* Secundário (Cancelar, Voltar, Info…) — branco com contorno azul */
+html:not([data-theme="dark"]) .btn-secondary,
+html:not([data-theme="dark"]) .btn-info { background: #fff; border-color: var(--azul); color: var(--azul); }
+html:not([data-theme="dark"]) .btn-secondary:hover,
+html:not([data-theme="dark"]) .btn-info:hover { background: var(--azul-claro); }
+/* Neutro */
+html:not([data-theme="dark"]) .btn-outline { background: #fff; border: 1px solid #d5dce6; color: var(--texto); }
+html:not([data-theme="dark"]) .btn-outline:hover { background: #fff; border-color: var(--azul); color: var(--azul); }
+/* Perigo — nunca preenchido */
+html:not([data-theme="dark"]) .btn-danger { background: #fff; border-color: #f2b8b8; color: var(--nok); }
+html:not([data-theme="dark"]) .btn-danger:hover { background: var(--nok-claro); border-color: var(--nok); }
+/* Sucesso / alerta: mantêm o significado com as cores do tema */
+html:not([data-theme="dark"]) .btn-success { background: var(--ok); border-color: var(--ok); color: #fff; }
+html:not([data-theme="dark"]) .btn-success:hover { background: #15803d; border-color: #15803d; }
+html:not([data-theme="dark"]) .btn-warning { background: #fff; border-color: #f5d48a; color: var(--alerta); }
+html:not([data-theme="dark"]) .btn-warning:hover { background: var(--alerta-claro); border-color: var(--alerta); }
+
+/* ── Campos ────────────────────────────────────────────────────────────── */
+.form-control {
+  min-height: 40px; padding: 8px 12px; border-radius: 8px;
+  font: 14px "Segoe UI", system-ui, sans-serif;
+}
+html:not([data-theme="dark"]) .form-control { border: 1px solid var(--borda); color: var(--texto); background: #fff; }
+html:not([data-theme="dark"]) .form-control:focus {
+  outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px var(--azul-claro);
+}
+html:not([data-theme="dark"]) .form-control[readonly] { background: var(--cinza-claro); }
+html:not([data-theme="dark"]) .form-group label { color: var(--suave); font-size: 13px; font-weight: 600; }
+html:not([data-theme="dark"]) .form-section-title {
+  color: var(--suave); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  border-bottom: 1px solid var(--borda);
+}
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--azul); }
+
+/* ── Tabelas ───────────────────────────────────────────────────────────── */
+html:not([data-theme="dark"]) .table th {
+  background: var(--cinza-claro); color: var(--suave);
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em;
+  border-bottom: 1px solid var(--borda);
+}
+html:not([data-theme="dark"]) .table td { border-bottom: 1px solid var(--borda); }
+html:not([data-theme="dark"]) .table-hover tr:hover td { background: var(--cinza-claro); }
+html:not([data-theme="dark"]) .row-atrasada td { background: var(--nok-claro); }
+.table td { font-variant-numeric: tabular-nums; }
+
+/* ── Selos (badges) ────────────────────────────────────────────────────── */
+.badge { padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+html:not([data-theme="dark"]) .badge-success   { background: var(--ok-claro);     color: var(--ok); }
+html:not([data-theme="dark"]) .badge-danger    { background: var(--nok-claro);    color: var(--nok); }
+html:not([data-theme="dark"]) .badge-warning   { background: var(--alerta-claro); color: var(--alerta); }
+html:not([data-theme="dark"]) .badge-info      { background: var(--azul-claro);   color: var(--azul-forte); }
+html:not([data-theme="dark"]) .badge-secondary { background: var(--cinza);        color: var(--suave); }
+
+/* Status de O.S. → famílias do Vision */
+html:not([data-theme="dark"]) .badge-os-aberta       { background: var(--azul-claro);   color: var(--azul-forte); }
+html:not([data-theme="dark"]) .badge-os-em_andamento { background: var(--alerta-claro); color: var(--alerta); }
+html:not([data-theme="dark"]) .badge-os-executada    { background: var(--azul);         color: #fff; }   /* aguardando validação */
+html:not([data-theme="dark"]) .badge-os-validada     { background: var(--ok-claro);     color: var(--ok); }
+html:not([data-theme="dark"]) .badge-os-reprovada    { background: var(--nok-claro);    color: var(--nok); }
+/* Tipo */
+html:not([data-theme="dark"]) .badge-tipo-preventiva { background: var(--azul-claro); color: var(--azul-forte); }
+html:not([data-theme="dark"]) .badge-tipo-corretiva  { background: var(--nok-claro);  color: var(--nok); }
+/* Prioridade */
+html:not([data-theme="dark"]) .badge-prior-baixa   { background: var(--cinza);        color: var(--suave); }
+html:not([data-theme="dark"]) .badge-prior-normal  { background: var(--azul-claro);   color: var(--azul-forte); }
+html:not([data-theme="dark"]) .badge-prior-alta    { background: var(--alerta-claro); color: var(--alerta); }
+html:not([data-theme="dark"]) .badge-prior-urgente { background: var(--nok-claro);    color: var(--nok); }
+/* Papéis de usuário: mantêm as cores próprias (identificam o perfil). */
+
+/* ── KPIs (tiles) ──────────────────────────────────────────────────────── */
+html:not([data-theme="dark"]) .kpi-card {
+  background: var(--cinza-claro); border: 1px solid var(--borda); border-radius: 10px;
+  box-shadow: none; padding: 14px 16px;
+}
+.kpi-val { font-size: 26px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+html:not([data-theme="dark"]) .kpi-label {
+  color: var(--suave); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
+html:not([data-theme="dark"]) .kpi-info    { background: var(--azul-claro);   border-color: #c9d8fd; }
+html:not([data-theme="dark"]) .kpi-success { background: var(--ok-claro);     border-color: #bfe8cf; }
+html:not([data-theme="dark"]) .kpi-danger  { background: var(--nok-claro);    border-color: #f2b8b8; }
+html:not([data-theme="dark"]) .kpi-warning { background: var(--alerta-claro); border-color: #f5d48a; }
+
+/* ── Avisos (flash) e caixas informativas ──────────────────────────────── */
+.alert { border-radius: 8px; border-width: 1px 1px 1px 4px; font-size: 14px; }
+html:not([data-theme="dark"]) .alert-success { background: var(--ok-claro);     color: var(--ok);         border-color: #bfe8cf #bfe8cf #bfe8cf var(--ok); }
+html:not([data-theme="dark"]) .alert-danger  { background: var(--nok-claro);    color: var(--nok);        border-color: #f2b8b8 #f2b8b8 #f2b8b8 var(--nok); }
+html:not([data-theme="dark"]) .alert-warning { background: var(--alerta-claro); color: var(--alerta);     border-color: #f5d48a #f5d48a #f5d48a var(--alerta); }
+html:not([data-theme="dark"]) .alert-info    { background: var(--azul-claro);   color: var(--azul-forte); border-color: #c9d8fd #c9d8fd #c9d8fd var(--azul); }
+html:not([data-theme="dark"]) .info-box { background: var(--azul-claro); border-color: #c9d8fd; color: var(--azul-forte); border-radius: 10px; }
+html:not([data-theme="dark"]) .result-box { background: var(--cinza-claro); border-color: var(--borda); border-left: 4px solid var(--azul); border-radius: 10px; }
+html:not([data-theme="dark"]) .result-box h4 { color: var(--texto); }
+
+/* ── Abas ──────────────────────────────────────────────────────────────── */
+html:not([data-theme="dark"]) .tabs-nav { background: var(--cinza-claro); border-bottom: 1px solid var(--borda); }
+html:not([data-theme="dark"]) .tab-btn { color: var(--suave); font-weight: 600; }
+html:not([data-theme="dark"]) .tab-btn.active { color: var(--azul); border-bottom-color: var(--azul); }
+
+/* ── Detalhes, galerias, listas ────────────────────────────────────────── */
+html:not([data-theme="dark"]) .detail-row { border-bottom-color: var(--borda); }
+html:not([data-theme="dark"]) .detail-row > span:first-child { color: var(--suave); }
+html:not([data-theme="dark"]) .foto-thumb:hover,
+html:not([data-theme="dark"]) .doc-thumb:hover { border-color: var(--azul); }
+html:not([data-theme="dark"]) .eq-item.selected { background: var(--azul-claro); }
+html:not([data-theme="dark"]) .text-primary { color: var(--azul); }
+html:not([data-theme="dark"]) .text-danger  { color: var(--nok) !important; }
+html:not([data-theme="dark"]) .text-muted   { color: var(--suave) !important; }
+
+/* ── Login do módulo ───────────────────────────────────────────────────── */
+html:not([data-theme="dark"]) .login-body {
+  background: var(--lateral)
+    repeating-linear-gradient(115deg, transparent 0 90px, rgba(255, 255, 255, .025) 90px 180px);
+}
+html:not([data-theme="dark"]) .login-card { border-radius: 12px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 28px rgba(15, 23, 42, .06); }
+html:not([data-theme="dark"]) .login-header { color: var(--texto); }
+
+/* ── Celular ───────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  html:not([data-theme="dark"]) .topbar { padding-right: 60px; }
+  html:not([data-theme="dark"]) .topbar::after { width: 52px; }
+  .main-content { padding: 16px; }
+  html:not([data-theme="dark"]) .page-header h2 { font-size: 20px; }
+}
+
+/* ── Impressão: sem enfeites ───────────────────────────────────────────── */
+@media print {
+  .topbar::before, .topbar::after { display: none !important; }
+  .card { box-shadow: none !important; }
+}

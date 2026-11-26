@@ -1,0 +1,696 @@
+{% extends 'base.html' %}
+{% block title %}Configurar Executores{% endblock %}
+{% block content %}
+<style>
+  .ce-wrap { max-width: 980px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+
+  /* ── Filtro ── */
+  .ce-filter {
+    display: flex; align-items: flex-end; gap: .6rem; flex-wrap: wrap;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: .75rem 1rem; margin-bottom: 1.25rem;
+  }
+  .ce-filter-group { display: flex; flex-direction: column; gap: .2rem; }
+  .ce-filter-group label { font-size: .75rem; font-weight: 700; color: #475569; }
+  .ce-filter-group select {
+    font-size: .83rem; border: 1px solid #cbd5e1; border-radius: 6px;
+    padding: .32rem .55rem; outline: none; min-width: 160px; max-width: 240px;
+    background: #fff;
+  }
+  .ce-filter-group select:focus { border-color: #93c5fd; }
+  .ce-filter-sep { width: 1px; height: 36px; background: #e2e8f0; margin: 0 .1rem; }
+  .btn-limpar { font-size: .78rem; padding: .3rem .8rem; align-self: flex-end; }
+
+  /* ── KPIs ── */
+  .ce-kpi { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .ce-kpi-box {
+    flex: 1; min-width: 120px;
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: .65rem .9rem;
+  }
+  .ce-kpi-box .val { font-size: 1.55rem; font-weight: 800; color: #1e3a8a; line-height: 1; }
+  .ce-kpi-box .lbl { font-size: .72rem; color: #64748b; margin-top: .15rem; }
+  .ce-kpi-box.warn .val { color: #b45309; }
+
+  /* ── Setor section ── */
+  .ce-setor {
+    margin-bottom: 1.25rem;
+    border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;
+  }
+  .ce-setor-header {
+    display: flex; align-items: center; gap: .75rem;
+    background: #1e3a8a; color: #fff;
+    padding: .7rem 1.1rem; cursor: pointer; user-select: none;
+  }
+  .ce-setor-header .s-nome {
+    font-size: .95rem; font-weight: 800; letter-spacing: .02em; flex: 1;
+  }
+  .ce-setor-header .s-fab {
+    font-size: .72rem; opacity: .65; font-weight: 500;
+  }
+  .ce-setor-header .s-count {
+    font-size: .72rem; background: rgba(255,255,255,.18);
+    padding: 2px 9px; border-radius: 9999px;
+  }
+  .ce-setor-header .s-chevron {
+    font-size: .85rem; opacity: .7; transition: transform .2s;
+  }
+  .ce-setor-header.collapsed .s-chevron { transform: rotate(-90deg); }
+
+  /* ── Equipment card within setor ── */
+  .ce-eq-card {
+    border-bottom: 1px solid #e2e8f0; background: #fff;
+  }
+  .ce-eq-card:last-child { border-bottom: none; }
+  .ce-eq-header {
+    display: flex; align-items: center; gap: .5rem;
+    background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    padding: .5rem 1rem; cursor: pointer; user-select: none;
+  }
+  .ce-eq-header .eq-code {
+    font-size: .72rem; font-weight: 700;
+    background: #334155; color: #fff;
+    padding: 2px 7px; border-radius: 4px; letter-spacing: .04em;
+  }
+  .ce-eq-header .eq-name { font-weight: 700; font-size: .88rem; flex: 1; }
+  .ce-eq-header .eq-chevron {
+    font-size: .8rem; color: #94a3b8; transition: transform .2s;
+  }
+  .ce-eq-header.collapsed .eq-chevron { transform: rotate(-90deg); }
+
+  /* ── Planos table ── */
+  .ce-plano-table { width: 100%; border-collapse: collapse; }
+  .ce-plano-table th {
+    font-size: .7rem; font-weight: 700; color: #64748b; text-transform: uppercase;
+    letter-spacing: .06em; padding: .45rem 1rem; text-align: left;
+    background: #fafafa; border-bottom: 1px solid #e2e8f0;
+  }
+  .ce-plano-table td {
+    padding: .6rem 1rem; border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle; font-size: .84rem;
+  }
+  .ce-plano-table tr:last-child td { border-bottom: none; }
+  .ce-plano-table tr:hover td { background: #f8fafc; }
+
+  .col-plano { width: 33%; }
+  .col-inter { width: 17%; white-space: nowrap; }
+  .col-exec  { width: 50%; }
+
+  /* intervalo badge */
+  .badge-inter {
+    display: inline-block; font-size: .7rem; font-weight: 700;
+    padding: 2px 8px; border-radius: 9999px; white-space: nowrap;
+  }
+  .bi-tempo { background: #eff6ff; color: #1d4ed8; }
+  .bi-hor   { background: #f5f3ff; color: #6d28d9; }
+  .bi-dup   { background: #fef3c7; color: #92400e; }
+  .bi-dem   { background: #f1f5f9; color: #475569; }
+
+  /* executor chips */
+  .exec-chips { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+  .exec-chip {
+    display: inline-flex; align-items: center; gap: .2rem;
+    background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+    border-radius: 9999px; padding: 2px 10px;
+    font-size: .76rem; font-weight: 600; white-space: nowrap;
+  }
+  .exec-chip .rm-btn {
+    background: none; border: none; cursor: pointer;
+    color: #93c5fd; font-size: .85rem; line-height: 1;
+    padding: 0 0 0 3px; margin: 0; transition: color .15s;
+  }
+  .exec-chip .rm-btn:hover { color: #dc2626; }
+
+  /* add executor */
+  .add-exec-row { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
+  .add-exec-sel {
+    font-size: .78rem; border: 1px solid #cbd5e1; border-radius: 6px;
+    padding: .22rem .45rem; flex: 1; min-width: 130px; max-width: 210px; outline: none;
+  }
+  .btn-add-exec {
+    font-size: .76rem; padding: .22rem .65rem;
+    background: #1e3a8a; color: #fff; border: none; border-radius: 6px;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn-add-exec:hover { background: #1e40af; }
+  .btn-add-exec:disabled { opacity: .5; cursor: default; }
+
+  /* executor search */
+  .exec-search-wrap {
+    display: flex; flex-direction: column; gap: .2rem;
+    flex: 1; min-width: 130px; max-width: 210px;
+  }
+  .exec-search-input {
+    font-size: .76rem; border: 1px solid #cbd5e1; border-radius: 6px;
+    padding: .22rem .45rem; outline: none; color: #334155; background: #fff; width: 100%;
+  }
+  .exec-search-input:focus { border-color: #93c5fd; }
+  .exec-search-input::placeholder { color: #94a3b8; }
+  .exec-search-wrap .add-exec-sel { flex: none; width: 100%; max-width: none; }
+
+  /* plano nome clicável */
+  .plano-nome-btn {
+    font-weight: 600; cursor: pointer; display: inline-flex;
+    align-items: center; gap: .3rem; color: #1e3a8a;
+  }
+  .plano-nome-btn:hover { color: #1d4ed8; }
+  .plano-arrow {
+    font-size: .6rem; color: #94a3b8; transition: transform .18s; display: inline-block;
+  }
+  .plano-arrow.open { transform: rotate(90deg); color: #1d4ed8; }
+
+  /* descrição expandida */
+  .plano-desc {
+    display: none; margin-top: .45rem;
+    background: #f8fafc; border-left: 3px solid #93c5fd;
+    border-radius: 0 6px 6px 0;
+    padding: .45rem .65rem;
+    font-size: .81rem; color: #334155; line-height: 1.55;
+  }
+  .desc-checklist {
+    margin: .2rem 0 0 1rem; padding: 0;
+    list-style: disc;
+  }
+  .desc-checklist li { margin-bottom: .15rem; }
+
+  /* sem executor */
+  .no-exec-row td:first-child { border-left: 3px solid #f97316; }
+
+  /* empty */
+  .ce-empty { text-align: center; padding: 2.5rem; color: #94a3b8; font-size: .9rem; }
+
+  /* replicar btn */
+  .btn-replicar {
+    font-size: .72rem; padding: 2px 10px;
+    background: #f59e0b; color: #fff;
+    border: 1px solid #d97706; border-radius: 6px;
+    cursor: pointer; white-space: nowrap; margin-left: auto;
+  }
+  .btn-replicar:hover { background: #d97706; }
+
+  /* modal replicar */
+  .rep-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.45); z-index: 9999;
+    align-items: center; justify-content: center;
+  }
+  .rep-overlay.open { display: flex; }
+  .rep-modal {
+    background: #fff; border-radius: 12px; padding: 1.5rem 1.75rem;
+    width: 460px; max-width: 95vw; max-height: 85vh;
+    display: flex; flex-direction: column; gap: .75rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,.22);
+  }
+  .rep-modal h3 { margin: 0; font-size: 1rem; color: #1e3a8a; }
+  .rep-modal .rep-origem-info {
+    font-size: .82rem; color: #475569;
+    background: #f1f5f9; border-radius: 6px; padding: .45rem .7rem;
+  }
+  .rep-modal label { font-size: .78rem; font-weight: 700; color: #475569; }
+  .rep-search-dest {
+    font-size: .82rem; border: 1px solid #cbd5e1; border-radius: 6px;
+    padding: .3rem .5rem; outline: none; width: 100%;
+  }
+  .rep-search-dest:focus { border-color: #93c5fd; }
+  .rep-list {
+    flex: 1; overflow-y: auto; border: 1px solid #e2e8f0;
+    border-radius: 8px; max-height: 280px;
+  }
+  .rep-list-item {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .45rem .75rem; border-bottom: 1px solid #f1f5f9;
+    font-size: .83rem; cursor: pointer;
+  }
+  .rep-list-item:last-child { border-bottom: none; }
+  .rep-list-item:hover { background: #f8fafc; }
+  .rep-list-item input[type=checkbox] { cursor: pointer; }
+  .rep-list-item.hidden { display: none; }
+  .rep-modal-footer { display: flex; gap: .5rem; justify-content: flex-end; }
+  .btn-rep-confirmar {
+    background: #1e3a8a; color: #fff; border: none; border-radius: 6px;
+    padding: .4rem 1rem; font-size: .85rem; cursor: pointer;
+  }
+  .btn-rep-confirmar:hover { background: #1e40af; }
+  .btn-rep-confirmar:disabled { opacity: .5; cursor: default; }
+  .btn-rep-cancel {
+    background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0;
+    border-radius: 6px; padding: .4rem .9rem; font-size: .85rem; cursor: pointer;
+  }
+</style>
+
+<div class="ce-wrap">
+  <div class="page-header" style="margin-bottom:1.25rem">
+    <h2 style="margin:0">Configurar Executores</h2>
+    <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary" style="font-size:.85rem">← Planos</a>
+  </div>
+
+  <!-- Filtros -->
+  <form method="GET" id="filtroForm" class="ce-filter">
+    <div class="ce-filter-group">
+      <label>Fábrica</label>
+      <select name="fabrica" onchange="onFabricaChange(this)">
+        <option value="">Todas</option>
+        {% for f in fabricas %}
+        <option value="{{ f.fabrica }}" {{ 'selected' if f.fabrica == fabrica_sel }}>{{ f.fabrica }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="ce-filter-sep"></div>
+
+    <div class="ce-filter-group">
+      <label>Setor</label>
+      <select name="setor_id" onchange="onSetorChange(this)">
+        <option value="">Todos</option>
+        {% for s in setores_dd %}
+        <option value="{{ s.id }}" {{ 'selected' if s.id|string == setor_id_sel }}>{{ s.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="ce-filter-sep"></div>
+
+    <div class="ce-filter-group">
+      <label>Equipamento</label>
+      <select name="eq_id" onchange="document.getElementById('filtroForm').submit()">
+        <option value="">Todos</option>
+        {% for e in eqs_dd %}
+        <option value="{{ e.id }}" {{ 'selected' if e.id|string == eq_id_sel }}>
+          {{ e.codigo }} — {{ e.nome }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if fabrica_sel or setor_id_sel or eq_id_sel %}
+    <a href="{{ url_for('preventiva.configurar_executores') }}" class="btn btn-secondary btn-limpar">Limpar filtros</a>
+    {% endif %}
+  </form>
+
+  <!-- KPIs -->
+  <div class="ce-kpi">
+    <div class="ce-kpi-box">
+      <div class="val">{{ total_planos }}</div>
+      <div class="lbl">Planos ativos</div>
+    </div>
+    <div class="ce-kpi-box">
+      <div class="val">{{ total_planos - sem_executor }}</div>
+      <div class="lbl">Com executor</div>
+    </div>
+    <div class="ce-kpi-box {% if sem_executor > 0 %}warn{% endif %}">
+      <div class="val" id="kpi-sem">{{ sem_executor }}</div>
+      <div class="lbl">Sem executor</div>
+    </div>
+    <div class="ce-kpi-box">
+      <div class="val">{{ total_setores }}</div>
+      <div class="lbl">Setores</div>
+    </div>
+  </div>
+
+  <!-- Agrupado por setor → equipamento -->
+  {% for setor in setores_list %}
+  <div class="ce-setor" id="setor-{{ setor.setor_id }}">
+
+    <!-- Cabeçalho do setor -->
+    <div class="ce-setor-header" onclick="toggleSetor({{ setor.setor_id }})">
+      <span class="s-nome">{{ setor.setor_nome }}</span>
+      <span class="s-fab">{{ setor.fabrica }}</span>
+      <span class="s-count">{{ setor.equipamentos|length }} equipamento{{ 's' if setor.equipamentos|length != 1 }}</span>
+      <span class="s-chevron">&#9660;</span>
+    </div>
+
+    <!-- Equipamentos do setor -->
+    <div id="setor-body-{{ setor.setor_id }}">
+      {% for eq in setor.equipamentos %}
+      <div class="ce-eq-card">
+
+        <!-- Cabeçalho do equipamento -->
+        <div class="ce-eq-header" onclick="toggleEq({{ eq.eq_id }})">
+          <span class="eq-code">{{ eq.codigo|cod_curto }}</span>
+          <span class="eq-name">{{ eq.eq_nome }}</span>
+          <span style="font-size:.75rem;color:#94a3b8">{{ eq.planos|length }} plano{{ 's' if eq.planos|length != 1 }}</span>
+          <button class="btn-replicar"
+            onclick="event.stopPropagation(); abrirReplicar({{ eq.eq_id }}, '{{ eq.eq_nome|e }}')"
+            title="Replicar executores deste equipamento para outros">
+            &#x2398; Replicar executores
+          </button>
+          <span class="eq-chevron">&#9660;</span>
+        </div>
+
+        <!-- Planos do equipamento -->
+        <div id="eq-body-{{ eq.eq_id }}">
+          <table class="ce-plano-table">
+            <thead>
+              <tr>
+                <th class="col-plano">Plano</th>
+                <th class="col-inter">Periodicidade</th>
+                <th class="col-exec">Executores</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in eq.planos %}
+              {% set has_exec = p.executores|length > 0 %}
+              <tr class="{{ '' if has_exec else 'no-exec-row' }}" id="row-{{ p.plano_id }}">
+                <td class="col-plano">
+                  <span class="plano-nome-btn" onclick="toggleDesc({{ p.plano_id }})"
+                        title="Clique para ver a descrição">
+                    <span class="plano-arrow" id="arr-{{ p.plano_id }}">&#9654;</span>
+                    {{ p.plano_nome }}
+                  </span>
+                  {% if p.manutencao_externa %}
+                  <span style="font-size:.68rem;background:#dcfce7;color:#15803d;
+                    padding:1px 5px;border-radius:9999px;margin-left:.3rem">Externa</span>
+                  {% endif %}
+                  <div class="plano-desc" id="desc-{{ p.plano_id }}">
+                    {% if p.plano_descricao %}
+                    <p style="margin:0 0 .4rem">{{ p.plano_descricao }}</p>
+                    {% endif %}
+                    {% if p.checklist %}
+                    <ul class="desc-checklist">
+                      {% for item in p.checklist %}
+                      <li>{{ item }}</li>
+                      {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if not p.plano_descricao and not p.checklist %}
+                    <em style="color:#94a3b8">Sem descrição cadastrada.</em>
+                    {% endif %}
+                  </div>
+                </td>
+                <td class="col-inter">
+                  {% if p.tipo_gatilho == 'quando_necessario' %}
+                    <span class="badge-inter bi-dem">Sob demanda</span>
+                  {% elif p.tipo_gatilho == 'horimetro' %}
+                    <span class="badge-inter bi-hor">{{ p.intervalo_horas|int }}h</span>
+                  {% elif p.tipo_gatilho == 'duplo' %}
+                    <span class="badge-inter bi-dup">{{ p.intervalo_dias }}d/{{ p.intervalo_horas|int }}h</span>
+                  {% else %}
+                    {% set d = p.intervalo_dias %}
+                    <span class="badge-inter bi-tempo">
+                      {%- if d == 7 %}Semanal
+                      {%- elif d == 14 or d == 15 %}Quinzenal
+                      {%- elif d == 30 %}Mensal
+                      {%- elif d == 60 %}Bimestral
+                      {%- elif d == 90 %}Trimestral
+                      {%- elif d == 120 %}Quadrimestral
+                      {%- elif d == 180 %}Semestral
+                      {%- elif d == 365 %}Anual
+                      {%- elif d == 730 %}Bienal
+                      {%- else %}{{ d }} dias
+                      {%- endif %}
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="col-exec">
+                  <div class="exec-chips" id="chips-{{ p.plano_id }}">
+                    {% for ex in p.executores %}
+                    <span class="exec-chip" id="chip-{{ p.plano_id }}-{{ ex.id }}">
+                      {{ ex.nome }}
+                      <button class="rm-btn"
+                        onclick="removerExecutor({{ p.plano_id }}, {{ ex.id }}, this)"
+                        title="Remover">&#215;</button>
+                    </span>
+                    {% endfor %}
+                    <div class="add-exec-row" id="add-row-{{ p.plano_id }}">
+                      <div class="exec-search-wrap">
+                        <input type="text" class="exec-search-input"
+                               id="busca-{{ p.plano_id }}"
+                               placeholder="Buscar executor..."
+                               autocomplete="off"
+                               oninput="filtrarExecutorSel({{ p.plano_id }}, this.value)">
+                        <select class="add-exec-sel" id="sel-{{ p.plano_id }}">
+                          <option value="">— selecionar —</option>
+                          {% for c in colaboradores %}
+                          <option value="{{ c.id }}"
+                            {% if c.id in (p.executores | map(attribute='id') | list) %}disabled{% endif %}>
+                            {{ c.nome }}
+                          </option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <button class="btn-add-exec"
+                        onclick="adicionarExecutor({{ p.plano_id }}, this)">+ Adicionar</button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+  </div>
+  {% else %}
+  <div class="ce-empty">Nenhum plano ativo encontrado com os filtros selecionados.</div>
+  {% endfor %}
+</div>
+
+<script>
+/* ── Expandir descrição do plano ── */
+function toggleDesc(pid) {
+  const desc = document.getElementById('desc-' + pid);
+  const arr  = document.getElementById('arr-' + pid);
+  const open = desc.style.display === 'block';
+  desc.style.display = open ? 'none' : 'block';
+  arr.classList.toggle('open', !open);
+}
+
+/* ── Collapse setor ── */
+function toggleSetor(sid) {
+  const header = document.querySelector('#setor-' + sid + ' .ce-setor-header');
+  const body   = document.getElementById('setor-body-' + sid);
+  const col = header.classList.toggle('collapsed');
+  body.style.display = col ? 'none' : '';
+}
+
+/* ── Collapse equipamento ── */
+function toggleEq(eid) {
+  const header = document.querySelector('.ce-eq-header[onclick="toggleEq(' + eid + ')"]');
+  const body   = document.getElementById('eq-body-' + eid);
+  const col = header.classList.toggle('collapsed');
+  body.style.display = col ? 'none' : '';
+}
+
+/* ── Filtro: ao mudar fábrica, limpa setor e equipamento ── */
+function onFabricaChange(sel) {
+  const form = document.getElementById('filtroForm');
+  form.querySelector('[name="setor_id"]').value = '';
+  form.querySelector('[name="eq_id"]').value = '';
+  form.submit();
+}
+
+/* ── Filtro: ao mudar setor, limpa equipamento ── */
+function onSetorChange(sel) {
+  const form = document.getElementById('filtroForm');
+  form.querySelector('[name="eq_id"]').value = '';
+  form.submit();
+}
+
+/* ── Adicionar executor ── */
+async function adicionarExecutor(planoId, btn) {
+  const sel = document.getElementById('sel-' + planoId);
+  const colabId = sel.value;
+  if (!colabId) { alert('Selecione um executor.'); return; }
+  btn.disabled = true;
+  const fd = new FormData();
+  fd.append('plano_id', planoId);
+  fd.append('colaborador_id', colabId);
+  try {
+    const r = await fetch('{{ url_for("preventiva.configurar_executores_add") }}', {
+      method: 'POST', body: fd
+    });
+    const data = await r.json();
+    if (!data.ok) { alert('Erro: ' + data.error); btn.disabled = false; return; }
+
+    const chipsDiv = document.getElementById('chips-' + planoId);
+    const addRow   = document.getElementById('add-row-' + planoId);
+    const chip = document.createElement('span');
+    chip.className = 'exec-chip';
+    chip.id = 'chip-' + planoId + '-' + data.id;
+    chip.innerHTML = data.nome +
+      ' <button class="rm-btn" onclick="removerExecutor(' + planoId + ',' + data.id + ',this)" title="Remover">&#215;</button>';
+    chipsDiv.insertBefore(chip, addRow);
+
+    const opt = sel.querySelector('option[value="' + data.id + '"]');
+    if (opt) opt.disabled = true;
+    if (_selDisabled[planoId]) _selDisabled[planoId][String(data.id)] = true;
+    sel.value = '';
+    const busca = document.getElementById('busca-' + planoId);
+    if (busca) { busca.value = ''; filtrarExecutorSel(planoId, ''); }
+    document.getElementById('row-' + planoId)?.classList.remove('no-exec-row');
+    atualizarKPI();
+  } catch(e) { alert('Falha na comunicação.'); }
+  btn.disabled = false;
+}
+
+/* ── Remover executor ── */
+async function removerExecutor(planoId, colabId, btn) {
+  if (!confirm('Remover este executor do plano?')) return;
+  btn.disabled = true;
+  const fd = new FormData();
+  fd.append('plano_id', planoId);
+  fd.append('colaborador_id', colabId);
+  try {
+    const r = await fetch('{{ url_for("preventiva.configurar_executores_del") }}', {
+      method: 'POST', body: fd
+    });
+    const data = await r.json();
+    if (!data.ok) { alert('Erro: ' + data.error); btn.disabled = false; return; }
+
+    document.getElementById('chip-' + planoId + '-' + colabId)?.remove();
+    const sel = document.getElementById('sel-' + planoId);
+    if (_selDisabled[planoId]) _selDisabled[planoId][String(colabId)] = false;
+    if (sel) {
+      const opt = sel.querySelector('option[value="' + colabId + '"]');
+      if (opt) opt.disabled = false;
+      else { const b = document.getElementById('busca-' + planoId); filtrarExecutorSel(planoId, b ? b.value : ''); }
+    }
+    const chips = document.querySelectorAll('#chips-' + planoId + ' .exec-chip');
+    if (chips.length === 0)
+      document.getElementById('row-' + planoId)?.classList.add('no-exec-row');
+    atualizarKPI();
+  } catch(e) { alert('Falha na comunicação.'); btn.disabled = false; }
+}
+
+/* ── Filtro de executores por nome ── */
+const _selMaster   = {};
+const _selDisabled = {};
+
+function _initSelect(pid) {
+  const sel = document.getElementById('sel-' + pid);
+  if (!sel || _selMaster[pid]) return;
+  _selMaster[pid]   = [];
+  _selDisabled[pid] = {};
+  Array.from(sel.options).forEach(o => {
+    if (!o.value) return;
+    _selMaster[pid].push({ value: o.value, text: o.text });
+    _selDisabled[pid][o.value] = o.disabled;
+  });
+}
+
+function filtrarExecutorSel(pid, q) {
+  _initSelect(pid);
+  const sel = document.getElementById('sel-' + pid);
+  if (!sel || !_selMaster[pid]) return;
+  const query = q.toLowerCase().trim();
+  sel.innerHTML = '<option value="">— selecionar —</option>';
+  _selMaster[pid].forEach(o => {
+    if (!query || o.text.toLowerCase().includes(query)) {
+      const opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.text;
+      opt.disabled = !!_selDisabled[pid][o.value];
+      sel.appendChild(opt);
+    }
+  });
+}
+
+/* ── Atualizar KPI sem executor ── */
+function atualizarKPI() {
+  const sem = document.querySelectorAll('.no-exec-row').length;
+  const kpi = document.getElementById('kpi-sem');
+  if (kpi) {
+    kpi.textContent = sem;
+    kpi.closest('.ce-kpi-box').classList.toggle('warn', sem > 0);
+  }
+}
+
+/* ── Replicar executores ── */
+const _todosEqs = [
+  {% for setor in setores_list %}{% for eq in setor.equipamentos %}
+  { id: {{ eq.eq_id }}, nome: '{{ eq.eq_nome|e }}', codigo: '{{ eq.codigo|e }}' },
+  {% endfor %}{% endfor %}
+];
+
+let _repOrigemId = null;
+
+function abrirReplicar(eqId, eqNome) {
+  _repOrigemId = eqId;
+  document.getElementById('rep-origem-label').textContent = eqNome;
+  document.getElementById('rep-search').value = '';
+
+  const lista = document.getElementById('rep-lista');
+  lista.innerHTML = '';
+  _todosEqs.forEach(eq => {
+    if (eq.id === eqId) return;
+    const item = document.createElement('label');
+    item.className = 'rep-list-item';
+    item.dataset.nome = eq.nome.toLowerCase();
+    item.innerHTML =
+      '<input type="checkbox" value="' + eq.id + '"> ' +
+      '<span style="font-size:.72rem;background:#334155;color:#fff;padding:1px 6px;border-radius:4px">' + eq.codigo + '</span> ' +
+      eq.nome;
+    lista.appendChild(item);
+  });
+
+  document.getElementById('rep-overlay').classList.add('open');
+}
+
+function fecharReplicar() {
+  document.getElementById('rep-overlay').classList.remove('open');
+  _repOrigemId = null;
+}
+
+document.getElementById('rep-search').addEventListener('input', function() {
+  const q = this.value.toLowerCase().trim();
+  document.querySelectorAll('#rep-lista .rep-list-item').forEach(item => {
+    item.classList.toggle('hidden', q && !item.dataset.nome.includes(q));
+  });
+});
+
+async function confirmarReplicar() {
+  const checks = document.querySelectorAll('#rep-lista input[type=checkbox]:checked');
+  if (checks.length === 0) { alert('Selecione ao menos um equipamento destino.'); return; }
+
+  const btn = document.getElementById('btn-rep-confirmar');
+  btn.disabled = true;
+  btn.textContent = 'Replicando...';
+
+  const fd = new FormData();
+  fd.append('eq_origem_id', _repOrigemId);
+  checks.forEach(c => fd.append('eq_destino_ids[]', c.value));
+
+  try {
+    const r = await fetch('{{ url_for("preventiva.configurar_executores_replicar") }}', {
+      method: 'POST', body: fd
+    });
+    const data = await r.json();
+    if (!data.ok) { alert('Erro: ' + data.error); }
+    else {
+      let msg = data.copiados + ' vínculo(s) replicado(s) com sucesso.';
+      if (data.ignorados > 0)
+        msg += '\n' + data.ignorados + ' plano(s) ignorado(s) (nome diferente ou já configurado).';
+      alert(msg);
+      fecharReplicar();
+      location.reload();
+    }
+  } catch(e) { alert('Falha na comunicação.'); }
+
+  btn.disabled = false;
+  btn.textContent = 'Replicar';
+}
+</script>
+
+<!-- Modal Replicar Executores -->
+<div class="rep-overlay" id="rep-overlay" onclick="if(event.target===this)fecharReplicar()">
+  <div class="rep-modal">
+    <h3>&#x2398; Replicar Executores</h3>
+    <div class="rep-origem-info">
+      Origem: <strong id="rep-origem-label"></strong>
+    </div>
+    <label>Selecione os equipamentos destino:</label>
+    <input type="text" class="rep-search-dest" id="rep-search" placeholder="Filtrar por nome...">
+    <div class="rep-list" id="rep-lista"></div>
+    <small style="color:#64748b;font-size:.75rem">
+      Os executores serão copiados para planos com o <strong>mesmo nome</strong> nos equipamentos selecionados. Vínculos já existentes não serão duplicados.
+    </small>
+    <div class="rep-modal-footer">
+      <button class="btn-rep-cancel" onclick="fecharReplicar()">Cancelar</button>
+      <button class="btn-rep-confirmar" id="btn-rep-confirmar" onclick="confirmarReplicar()">Replicar</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

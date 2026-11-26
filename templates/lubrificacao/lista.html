@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block title %}Lubrificação Prensas{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h2>🛢 Lubrificação Prensas</h2>
+  <span style="font-size:.85rem;color:#64748b">{{ itens|length }} equipamento(s) com plano de lubrificação</span>
+</div>
+
+{% if not itens %}
+<div class="card" style="text-align:center;padding:2.5rem;color:#94a3b8">
+  <div style="font-size:2rem;margin-bottom:.5rem">🛢</div>
+  <div>Nenhum equipamento com plano de lubrificação encontrado.</div>
+  <div style="font-size:.82rem;margin-top:.3rem">Crie um plano com "lubrif" no nome e vincule os equipamentos.</div>
+</div>
+{% else %}
+
+<!-- ══ REGISTRAR TODAS DE UMA VEZ ══ -->
+<div class="card" style="border:2px solid #1e3a8a;margin-bottom:1.5rem">
+  <div class="card-header" style="background:#1e3a8a;color:#fff;font-size:.95rem;font-weight:700">
+    ✓ Registrar Todas as Prensas de Uma Vez
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('lubrificacao.registrar_todos') }}"
+          onsubmit="return confirm('Registrar lubrificação para todos os {{ itens|length }} equipamentos?')">
+      <div class="form-row" style="align-items:flex-end">
+        <div class="form-group col-3">
+          <label>Data <span style="color:red">*</span></label>
+          <input type="date" name="data_execucao" class="form-control"
+                 value="{{ hoje }}" required>
+        </div>
+        <div class="form-group col-4">
+          <label>Executor</label>
+          <input type="hidden" name="executor_id" value="{{ executor_id_atual or '' }}">
+          <input type="text" class="form-control"
+                 value="{{ executor_nome_atual or 'Usuário sem colaborador vinculado' }}"
+                 readonly style="background:#f1f5f9;color:#0f172a;font-weight:600;cursor:default">
+        </div>
+        <div class="form-group col-4">
+          <label>Observação</label>
+          <input type="text" name="observacao" class="form-control" value="{{ obs_padrao }}">
+        </div>
+        <div class="form-group col-1" style="display:flex;align-items:flex-end;padding-bottom:.15rem">
+          <button type="submit" class="btn btn-primary" style="white-space:nowrap;width:100%">
+            ✓ Registrar Todas
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══ LISTA DE EQUIPAMENTOS ══ -->
+<style>
+.lubri-card { border:1px solid #e2e8f0; border-radius:8px; margin-bottom:.75rem; overflow:hidden; }
+.lubri-head {
+  display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;
+  padding:.5rem .85rem; font-size:.83rem; font-weight:700;
+}
+.lubri-head-atrasada  { background:#fef2f2; border-left:4px solid #dc2626; }
+.lubri-head-proxima   { background:#fffbeb; border-left:4px solid #d97706; }
+.lubri-head-ok        { background:#f0fdf4; border-left:4px solid #16a34a; }
+.lubri-head-sem_data  { background:#f8fafc; border-left:4px solid #94a3b8; }
+.lubri-body { padding:.6rem .85rem; display:grid; grid-template-columns:1fr auto; gap:.75rem; align-items:start; }
+.lubri-info { font-size:.83rem; color:#475569; }
+.lubri-info strong { color:#0f172a; }
+.lubri-chk  { font-size:.78rem; color:#475569; margin-top:.3rem; padding-left:1rem; }
+.lubri-chk li { margin-bottom:.1rem; }
+.lubri-form { min-width:320px; }
+.lubri-form .form-group { margin-bottom:.5rem; }
+.lubri-form label { font-size:.75rem; font-weight:700; color:#475569; margin-bottom:.15rem; display:block; }
+.lubri-form .form-control { font-size:.83rem; padding:.3rem .5rem; }
+
+.badge-lubri-atrasada { background:#fecaca;color:#991b1b;padding:2px 9px;border-radius:9999px;font-size:.72rem;font-weight:700 }
+.badge-lubri-proxima  { background:#fde68a;color:#92400e;padding:2px 9px;border-radius:9999px;font-size:.72rem;font-weight:700 }
+.badge-lubri-ok       { background:#bbf7d0;color:#166534;padding:2px 9px;border-radius:9999px;font-size:.72rem;font-weight:700 }
+.badge-lubri-sem_data { background:#e2e8f0;color:#475569;padding:2px 9px;border-radius:9999px;font-size:.72rem;font-weight:700 }
+@media(max-width:700px){ .lubri-body{ grid-template-columns:1fr; } .lubri-form{ min-width:unset; } }
+</style>
+
+{% for item in itens %}
+<div class="lubri-card">
+  <div class="lubri-head lubri-head-{{ item.status }}">
+    <!-- Status badge -->
+    {% if item.status == 'atrasada' %}
+      <span class="badge-lubri-atrasada">&#x2715; Atrasada {{ item.dias }}d</span>
+    {% elif item.status == 'proxima' %}
+      <span class="badge-lubri-proxima">&#x23F0; Próxima {{ item.dias }}d</span>
+    {% elif item.status == 'ok' %}
+      <span class="badge-lubri-ok">&#x2713; Em dia</span>
+    {% else %}
+      <span class="badge-lubri-sem_data">&#x2014; Sem registro</span>
+    {% endif %}
+
+    <!-- Equipment -->
+    <span style="font-size:.9rem;color:#0f172a">
+      <code style="background:#e2e8f0;padding:1px 5px;border-radius:3px;font-size:.8rem">{{ item.codigo|cod_curto }}</code>
+      {{ item.eq_nome }}
+    </span>
+    {% if item.setor_nome %}
+    <span style="font-size:.75rem;color:#64748b;font-weight:400">{{ item.setor_nome }}</span>
+    {% endif %}
+
+    <!-- Dates summary -->
+    {% if item.ultimo %}
+    <span style="font-size:.75rem;color:#64748b;font-weight:400;margin-left:auto">
+      Última: <strong>{{ item.ultimo.data_execucao | br_date }}</strong>
+      {% if item.ultimo.executor_nome %}({{ item.ultimo.executor_nome }}){% endif %}
+      {% if item.proxima_date %}
+      &nbsp;|&nbsp; Próxima: <strong>{{ item.proxima_date.strftime('%d/%m/%Y') }}</strong>
+      {% endif %}
+    </span>
+    {% endif %}
+  </div>
+
+  <div class="lubri-body">
+    <!-- Info left -->
+    <div class="lubri-info">
+      {% if item.checklist %}
+      <strong>Itens do plano:</strong>
+      <ul class="lubri-chk">
+        {% for ck in item.checklist %}
+        <li>{{ ck }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if item.ultimo and item.ultimo.observacao %}
+      <div style="margin-top:.35rem;font-size:.78rem;color:#64748b">
+        Obs. anterior: <em>{{ item.ultimo.observacao }}</em>
+      </div>
+      {% endif %}
+      {% if item.intervalo_dias %}
+      <div style="margin-top:.25rem;font-size:.75rem;color:#94a3b8">
+        Intervalo: {{ item.intervalo_dias }} dias
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Individual form right -->
+    <div class="lubri-form">
+      <form method="POST" action="{{ url_for('lubrificacao.registrar', pid=item.plano_id) }}">
+        <input type="hidden" name="equipamento_id" value="{{ item.equipamento_id }}">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" name="data_execucao" class="form-control"
+                 value="{{ hoje }}" required>
+        </div>
+        <div class="form-group">
+          <label>Executor</label>
+          <input type="hidden" name="executor_id" value="{{ executor_id_atual or '' }}">
+          <input type="text" class="form-control"
+                 value="{{ executor_nome_atual or 'Usuário sem colaborador vinculado' }}"
+                 readonly style="background:#f1f5f9;color:#0f172a;font-weight:600;cursor:default">
+        </div>
+        <div class="form-group">
+          <label>Observação</label>
+          <input type="text" name="observacao" class="form-control"
+                 value="{{ obs_padrao }}">
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary" style="width:100%">
+          🛢 Registrar este equipamento
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

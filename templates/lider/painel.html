@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% block title %}Painel do Líder{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>👷 Painel do Líder{% if setor %} — {{ setor.nome }} ({{ setor.fabrica }}){% endif %}</h2>
+  <div style="display:flex;gap:.5rem">
+    <a href="{{ url_for('preventiva.vencer') }}" class="btn btn-primary">🔧 Registrar Manutenção</a>
+    <a href="{{ url_for('lider.relatorio_setor') }}" class="btn btn-outline">📋 Relatório do Setor</a>
+    {% if session.get('user_papel') in ('gerente','admin') %}
+    <a href="{{ url_for('lider.relatorio_projecao') }}" class="btn btn-outline">📊 Projeção de Tempo</a>
+    {% endif %}
+    <a href="{{ url_for('lider.matinal') }}" class="btn btn-secondary">📱 Matinal</a>
+  </div>
+</div>
+
+<!-- KPIs -->
+{% if kpis %}
+<div class="kpi-row">
+  <div class="kpi-card kpi-info"><div class="kpi-val">{{ kpis.total }}</div><div class="kpi-label">Chamados (últimos 30d)</div></div>
+  <div class="kpi-card kpi-warning"><div class="kpi-val">{{ kpis.abertas }}</div><div class="kpi-label">Em Aberto</div></div>
+  <div class="kpi-card kpi-success"><div class="kpi-val">{{ kpis.concluidas }}</div><div class="kpi-label">Concluídas</div></div>
+  <div class="kpi-card kpi-danger"><div class="kpi-val">{{ kpis.atrasadas }}</div><div class="kpi-label">Atrasadas</div></div>
+  <div class="kpi-card" style="background:#fef3c7"><div class="kpi-val">{{ kpis.aguard_validacao }}</div><div class="kpi-label">Aguard. Validação</div></div>
+</div>
+{% endif %}
+
+<!-- Execuções Preventivas aguardando validação -->
+{% if exec_validar %}
+<div class="card mb-3">
+  <div class="card-header" style="background:#d1fae5;color:#065f46">
+    🔧 Preventivas Aguardando sua Validação ({{ exec_validar|length }})
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Plano</th><th>Equipamento</th><th>Executor</th><th>Data Execução</th><th>Ação</th></tr></thead>
+    <tbody>
+      {% for ep in exec_validar %}
+      <tr>
+        <td><strong>{{ ep.plano_nome }}</strong></td>
+        <td><code>{{ ep.codigo|cod_curto }}</code> {{ ep.eq_nome }}</td>
+        <td>{{ ep.executor_nome or '—' }}</td>
+        <td>{{ ep.data_execucao|br_date }}</td>
+        <td><a href="{{ url_for('preventiva.validar_execucao', exec_id=ep.id) }}" class="btn btn-sm btn-success">✅ Validar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Chamados aguardando validação -->
+{% if os_validar %}
+<div class="card mb-3">
+  <div class="card-header" style="background:#fef3c7;color:#92400e">
+    ✅ Chamados Aguardando sua Validação ({{ os_validar|length }})
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Número</th><th>Equipamento</th><th>Executor</th><th>Execução</th><th>Ação</th></tr></thead>
+    <tbody>
+      {% for os in os_validar %}
+      <tr>
+        <td><a href="{{ url_for('os.detalhe', oid=os.id) }}">{{ os.numero }}</a></td>
+        <td>{{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}</td>
+        <td>{{ os.executor_nome or '—' }}</td>
+        <td>{{ os.data_execucao|br_date }}</td>
+        <td><a href="{{ url_for('os.validar', oid=os.id) }}" class="btn btn-sm btn-success">✅ Validar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
+  <!-- Chamados Abertos -->
+  <div class="card">
+    <div class="card-header">📋 Chamados em Aberto / Andamento ({{ os_abertas|length }})</div>
+    <table class="table table-sm">
+      <thead><tr><th>Número</th><th>Equipamento</th><th>Prior.</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for os in os_abertas[:10] %}
+        <tr>
+          <td><a href="{{ url_for('os.detalhe', oid=os.id) }}">{{ os.numero }}</a></td>
+          <td>{{ os.eq_codigo|cod_curto }}</td>
+          <td><span class="badge badge-prior-{{ os.prioridade }}">{{ os.prioridade|upper }}</span></td>
+          <td><span class="badge badge-os-{{ os.status }}">{{ os.status|replace('_',' ')|title }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted">Nenhum chamado em aberto.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if os_abertas|length > 10 %}
+    <div style="text-align:center;padding:.5rem">
+      <a href="{{ url_for('os.lista', status='aberta') }}" class="text-primary">Ver todas ({{ os_abertas|length }})</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Preventivas a Vencer -->
+  <div class="card">
+    <div class="card-header">🔧 Preventivas a Vencer (próx. 30d)</div>
+    <table class="table table-sm">
+      <thead><tr><th>Plano</th><th>Equipamento</th><th>Prazo até</th><th>Postergação</th></tr></thead>
+      <tbody>
+        {% for p in preventivas %}
+        {% set pg = postergacoes_por_plano.get(p.id) %}
+        <tr>
+          <td>{{ p.nome }}</td>
+          <td>{{ p.codigo|cod_curto }}</td>
+          <td>{{ p.proxima_execucao_data|br_date }} <small class="text-muted">(até {{ p.proxima_execucao_data[:7] | replace('-','/')  }}/último dia)</small></td>
+          <td>
+            {% if p.proxima_execucao_data[:7] <= mes_atual %}
+              {% if not pg %}
+              <a href="{{ url_for('postergacao.solicitar', plano_id=p.id) }}" class="btn btn-xs btn-outline" style="color:#b45309;border-color:#b45309">📩 Solicitar Postergação</a>
+              {% elif pg.status == 'pendente' %}
+              <span style="font-size:.8rem;color:#92400e">⏳ Aguardando direção</span>
+              {% elif pg.status == 'aprovada' %}
+              <span style="font-size:.8rem;color:#065f46">✅ Postergada até {{ pg.novo_prazo|br_date }}</span>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted">Nenhuma preventiva a vencer.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div style="text-align:center;padding:.5rem">
+      <a href="{{ url_for('preventiva.vencer') }}" class="text-primary">Abrir módulo preventiva</a>
+    </div>
+  </div>
+</div>
+
+<!-- Preventivas Atrasadas -->
+{% if preventivas_atrasadas %}
+<div class="card mt-3">
+  <div class="card-header" style="background:#fee2e2;color:#991b1b">
+    ⚠ Preventivas com Mês Vencido — Ação Necessária ({{ preventivas_atrasadas|length }})
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Plano</th><th>Equipamento</th><th>Deveria ter sido feita em</th><th>Situação</th><th>Ação</th></tr></thead>
+    <tbody>
+      {% for p in preventivas_atrasadas %}
+      {% set pg = postergacoes_por_plano.get(p.id) %}
+      <tr>
+        <td><strong>{{ p.nome }}</strong></td>
+        <td><code>{{ p.codigo|cod_curto }}</code> {{ p.eq_nome }}</td>
+        <td class="text-danger"><strong>{{ p.proxima_execucao_data|br_date }}</strong></td>
+        <td>
+          {% if pg and pg.status == 'pendente' %}
+          <span class="badge" style="background:#fef3c7;color:#92400e;padding:.25rem .5rem;border-radius:.25rem">⏳ Postergação enviada — aguardando direção</span>
+          {% else %}
+          <span class="badge" style="background:#fee2e2;color:#991b1b;padding:.25rem .5rem;border-radius:.25rem">❌ Atrasada — sem postergação ativa</span>
+          {% endif %}
+        </td>
+        <td style="white-space:nowrap">
+          {% if pg and pg.status == 'aprovada' %}
+            <a href="{{ url_for('preventiva.registrar_execucao', pid=p.id) }}" class="btn btn-sm btn-primary">✅ Registrar</a>
+            <div style="font-size:.75rem;color:#065f46;margin-top:.25rem">Postergada até {{ pg.novo_prazo|br_date }}</div>
+          {% elif pg and pg.status == 'pendente' %}
+            <span style="font-size:.8rem;color:#92400e">⏳ Aguardando aprovação</span>
+          {% else %}
+            <a href="{{ url_for('postergacao.solicitar', plano_id=p.id) }}" class="btn btn-sm btn-warning">📩 Postergar</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Chamados Atrasados -->
+{% if os_atrasadas %}
+<div class="card mt-3">
+  <div class="card-header" style="background:#fee2e2;color:#991b1b">
+    ⚠ Chamados Atrasados (prazo vencido) — {{ os_atrasadas|length }}
+  </div>
+  <table class="table table-sm">
+    <thead><tr><th>Número</th><th>Equipamento</th><th>Prazo</th><th>Status</th><th>Ação</th></tr></thead>
+    <tbody>
+      {% for os in os_atrasadas %}
+      <tr>
+        <td><a href="{{ url_for('os.detalhe', oid=os.id) }}">{{ os.numero }}</a></td>
+        <td>{{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}</td>
+        <td class="text-danger"><strong>{{ os.prazo|br_date }}</strong></td>
+        <td><span class="badge badge-os-{{ os.status }}">{{ os.status|replace('_',' ')|title }}</span></td>
+        <td><a href="{{ url_for('os.detalhe', oid=os.id) }}" class="btn btn-xs btn-outline">Ver</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

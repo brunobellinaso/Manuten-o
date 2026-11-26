@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if usuario else 'Novo' }} Usuário{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>👤 {{ 'Editar' if usuario else 'Novo' }} Usuário</h2>
+  <a href="{{ url_for('auth.usuarios') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+<div class="card" style="max-width:560px">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group col-8">
+          <label>Nome Completo *</label>
+          <input type="text" name="nome" class="form-control" value="{{ usuario.nome if usuario else '' }}" required>
+        </div>
+        <div class="form-group col-4">
+          <label>Papel *</label>
+          <select name="papel" class="form-control" required>
+            {% for p in ['admin','sgq','gerente','supervisor','lider','manutencao','operador'] %}
+            <option value="{{ p }}" {% if usuario and usuario.papel==p %}selected{% endif %}>{{ p|upper }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>Usuário (login) *</label>
+          <input type="text" name="username" class="form-control"
+                 value="{{ usuario.username if usuario else '' }}"
+                 {% if usuario %}readonly{% endif %} required>
+        </div>
+        <div class="form-group col-6">
+          <label>E-mail</label>
+          <input type="email" name="email" class="form-control" value="{{ usuario.email if usuario else '' }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Colaborador vinculado
+          <small class="text-muted">(necessário para filtros por setor/executor)</small>
+        </label>
+        <input type="text" id="colSearch" class="form-control" autocomplete="off"
+               placeholder="Buscar colaborador pelo nome..."
+               value="{{ colaborador_vinculado.nome if colaborador_vinculado else '' }}"
+               style="margin-bottom:.3rem">
+        <select name="colaborador_id" id="colSelect" class="form-control" style="display:none">
+          <option value="">— Nenhum —</option>
+          {% for c in colaboradores %}
+          <option value="{{ c.id }}"
+            {% if colaborador_vinculado and colaborador_vinculado.id == c.id %}selected{% endif %}>
+            {{ c.nome }}{% if c.cargo %} ({{ c.cargo }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        <div id="colDropdown" style="display:none;position:absolute;z-index:100;background:#fff;
+             border:1px solid #94a3b8;border-radius:6px;max-height:180px;overflow-y:auto;
+             width:calc(100% - 2rem);box-shadow:0 4px 12px rgba(0,0,0,.1)"></div>
+        <small class="text-muted">
+          Para líderes: detecta automaticamente os setores onde são responsáveis.<br>
+          Para executores: filtra os planos atribuídos a eles.
+        </small>
+      </div>
+      <div class="form-group" id="campoTambemExec" style="display:none">
+        <label class="form-check-label" style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+          <input type="checkbox" name="tambem_executor" id="chkTambemExec"
+                 {% if usuario and usuario.tambem_executor %}checked{% endif %}
+                 style="width:1.1rem;height:1.1rem">
+          <span>
+            <strong>Também é executor</strong>
+            <small class="text-muted d-block">Além de ver o setor como líder, vê também os planos onde está designado como executor em outros setores.</small>
+          </span>
+        </label>
+      </div>
+
+      <div class="form-group">
+        <label>Setores responsável <small class="text-muted">(pode selecionar mais de um)</small></label>
+        <div style="border:1px solid #e2e8f0;border-radius:6px;padding:.5rem .75rem;
+                    max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:.3rem;margin-top:.25rem">
+          {% for s in setores %}
+          <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.88rem;
+                        padding:.2rem .3rem;border-radius:4px;margin:0">
+            <input type="checkbox" name="setor_ids" value="{{ s.id }}"
+                   {% if s.id in setores_vinculados_ids %}checked{% endif %}
+                   style="width:1rem;height:1rem;flex-shrink:0">
+            <span>{{ s.fabrica }} — {{ s.nome }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <small class="text-muted">Para líderes/supervisores: define quais setores são visíveis. O primeiro marcado é o setor principal.</small>
+      </div>
+      {% if not usuario %}
+      <div class="form-group">
+        <label>Senha inicial</label>
+        <input type="text" name="senha" class="form-control" value="trocar123">
+        <small class="text-muted">O usuário deverá alterar no primeiro acesso.</small>
+      </div>
+      {% else %}
+      <div class="form-group">
+        <label>Nova Senha (deixe em branco para manter)</label>
+        <input type="password" name="nova_senha" class="form-control" minlength="6">
+      </div>
+      <div class="form-group">
+        <label class="form-check-label">
+          <input type="checkbox" name="ativo" {% if usuario.ativo %}checked{% endif %}>
+          Usuário ativo
+        </label>
+      </div>
+      {% endif %}
+{% block scripts %}
+<script>
+// Mostrar "também executor" para lider/supervisor/gerente
+const papelSel = document.querySelector('select[name=papel]');
+function toggleTambemExec() {
+  document.getElementById('campoTambemExec').style.display =
+    ['lider','supervisor','gerente'].includes(papelSel.value) ? '' : 'none';
+}
+papelSel.addEventListener('change', toggleTambemExec);
+toggleTambemExec();
+
+const colSearch = document.getElementById('colSearch');
+const colSelect = document.getElementById('colSelect');
+const colDropdown = document.getElementById('colDropdown');
+const options = Array.from(colSelect.options).filter(o => o.value);
+
+function renderDropdown(q) {
+  const filtered = options.filter(o => !q || o.text.toLowerCase().includes(q.toLowerCase()));
+  if (!filtered.length) { colDropdown.style.display = 'none'; return; }
+  colDropdown.innerHTML = '';
+  // "Nenhum" option
+  const none = document.createElement('div');
+  none.textContent = '— Nenhum —';
+  none.style.cssText = 'padding:6px 10px;cursor:pointer;font-size:.85rem;color:#94a3b8';
+  none.onmousedown = () => { colSelect.value = ''; colSearch.value = ''; colDropdown.style.display='none'; };
+  colDropdown.appendChild(none);
+  filtered.slice(0,40).forEach(o => {
+    const d = document.createElement('div');
+    d.textContent = o.text;
+    d.style.cssText = 'padding:6px 10px;cursor:pointer;font-size:.85rem';
+    d.onmouseover = () => d.style.background = '#eff6ff';
+    d.onmouseout  = () => d.style.background = '';
+    d.onmousedown = () => {
+      colSelect.value = o.value;
+      colSearch.value = o.text.split(' (')[0];
+      colDropdown.style.display = 'none';
+    };
+    colDropdown.appendChild(d);
+  });
+  colDropdown.style.display = 'block';
+}
+
+colSearch.addEventListener('focus', () => renderDropdown(colSearch.value));
+colSearch.addEventListener('input', () => renderDropdown(colSearch.value));
+colSearch.addEventListener('blur', () => setTimeout(() => colDropdown.style.display='none', 150));
+</script>
+{% endblock %}
+
+      {% if plantas_all %}
+      <div class="form-group">
+        <label>Plantas visíveis na tela inicial</label>
+        {% set fab_atual = (usuario.fabrica_visualizacao or '') if usuario else '' %}
+        {% set fab_lista = fab_atual.split(',') if fab_atual else [] %}
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.25rem">
+          {% for pt in plantas_all %}
+          <label style="display:flex;align-items:center;gap:.35rem;cursor:pointer;
+                        background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;
+                        padding:.35rem .75rem;font-size:.88rem">
+            <input type="checkbox" name="fabrica_visualizacao" value="{{ pt.fabrica }}"
+                   {% if not fab_lista or pt.fabrica in fab_lista %}checked{% endif %}
+                   style="width:1rem;height:1rem">
+            {{ pt.fabrica }}
+          </label>
+          {% endfor %}
+        </div>
+        <small class="text-muted">Se nenhuma for marcada, o usuário verá todas as plantas.</small>
+      </div>
+      {% endif %}
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Salvar</button>
+        <a href="{{ url_for('auth.usuarios') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}Máquinas críticas{% endblock %}
+
+{% block head %}
+<style>
+.critical-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.critical-actions{display:flex;gap:.55rem;flex-wrap:wrap}
+.critical-select{display:grid;grid-template-columns:minmax(260px,1fr) auto;gap:.65rem;align-items:end}
+.critical-select select{min-height:120px}
+.available-filter{display:flex;gap:.45rem;align-items:center;margin:.45rem 0 .55rem}
+.available-filter input{min-width:240px}
+.available-filter-wrap{grid-column:1/-1}
+.available-results[hidden]{display:none}
+.critical-summary{display:flex;align-items:center;gap:.65rem;margin-bottom:.8rem;color:#475569}
+.critical-count{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:800}
+.critical-code{font-weight:800;color:#1e3a8a;white-space:nowrap}
+.print-title{display:none}
+@media(max-width:700px){.critical-select{grid-template-columns:1fr}.critical-actions{width:100%}.critical-actions .btn{flex:1}.table{min-width:720px}}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  .topbar,.sidebar,.page-header,.no-print,.flash-container{display:none!important}
+  .main-content,.content{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}
+  .print-title{display:block;margin-bottom:14px}
+  .print-title h1{font-size:20px;margin:0 0 4px;color:#132f66}
+  .card{box-shadow:none!important;border:0!important}
+  .table{width:100%;font-size:10pt}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header critical-head">
+  <div>
+    <h2>⚠ Máquinas críticas</h2>
+    <p class="text-muted" style="margin:.2rem 0 0">Espelho automático de todos os equipamentos da Lista Mestra.</p>
+  </div>
+  <div class="critical-actions">
+    <a href="{{ url_for('equipamentos.lista') }}" class="btn btn-secondary">← Voltar</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">🖨 Imprimir</button>
+  </div>
+</div>
+
+<div class="print-title">
+  <h1>Relação de Máquinas Críticas</h1>
+  <div>Total: {{ criticas|length }} máquina(s)</div>
+</div>
+
+{% if session.get('user_papel') in ('admin','manutencao','sgq') %}
+<div class="card no-print" style="margin-bottom:1rem">
+  <div class="card-body">
+    <div class="form-section-title">Adicionar da Lista Mestra</div>
+    <form method="POST" action="{{ url_for('equipamentos.maquinas_criticas_adicionar') }}" class="critical-select">
+      <div class="available-filter-wrap"><div class="available-filter"><input type="search" id="filtroMaquinasExcluidas" class="form-control" placeholder="Filtrar máquinas disponíveis..." autocomplete="off"></div></div>
+      <div class="available-results" id="maquinasExcluidasResultados" {% if not disponiveis %}hidden{% endif %}>
+        <label style="display:block;font-size:.8rem;font-weight:700;color:#475569;margin-bottom:.3rem">Máquinas disponíveis</label>
+        <select name="equipamento_ids" class="form-control" multiple required id="maquinasExcluidasSelect">
+          {% for e in disponiveis %}<option value="{{ e.id }}">{{ e.codigo }} — {{ e.nome }}{% if e.setor_nome %} — {{ e.setor_nome }}{% endif %}</option>{% else %}<option disabled>Nenhuma máquina excluída</option>{% endfor %}
+        </select>
+        <small class="text-muted">Use Ctrl para selecionar mais de uma máquina.</small>
+      </div>
+      <button type="submit" class="btn btn-primary" {% if not disponiveis %}disabled{% endif %}>+ Adicionar selecionadas</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card no-print" style="padding:.8rem 1rem;margin-bottom:1rem">
+  <form method="GET" id="formBuscaCriticas" style="display:grid;grid-template-columns:minmax(240px,1fr) auto auto;gap:.55rem;align-items:center">
+    <input type="search" id="filtroMaquinasDisponiveis" name="busca" class="form-control" value="{{ busca }}" placeholder="Pesquisar MF, máquina, setor ou localização..." autocomplete="off">
+    <button type="submit" class="btn btn-primary">Pesquisar</button>
+    {% if busca %}<a href="{{ url_for('equipamentos.maquinas_criticas') }}" class="btn btn-secondary">Limpar</a>{% endif %}
+    <div class="available-results" id="maquinasDisponiveisResultados" hidden style="grid-column:1/-1">
+      <select id="maquinasDisponiveisSelect" class="form-control" size="7" aria-label="Resultados encontrados">
+        {% for e in opcoes_busca %}<option value="{{ e.codigo }}">{{ e.codigo }} — {{ e.nome }}{% if e.setor_nome %} — {{ e.setor_nome }}{% endif %}</option>{% endfor %}
+      </select>
+      <small class="text-muted">Selecione uma máquina para pesquisar automaticamente.</small>
+    </div>
+  </form>
+</div>
+
+<div class="critical-summary"><span class="critical-count">{{ criticas|length }}</span><strong>máquina(s) crítica(s){% if busca %} encontrada(s){% endif %}</strong></div>
+
+<div class="card" style="overflow-x:auto">
+  <table class="table table-hover">
+    <thead><tr><th>MF</th><th>Máquina</th><th>Fabricante / Modelo</th><th>Setor</th><th>Localização</th><th class="no-print">Ações</th></tr></thead>
+    <tbody>
+      {% for e in criticas %}
+      <tr>
+        <td class="critical-code">{{ e.codigo }}</td>
+        <td><a href="{{ url_for('equipamentos.detalhe', eid=e.id) }}">{{ e.nome }}</a></td>
+        <td>{{ e.fabricante or '—' }}{% if e.modelo %} / {{ e.modelo }}{% endif %}</td>
+        <td>{{ e.setor_nome or '—' }}</td>
+        <td>{{ e.local_setor or '—' }}</td>
+        <td class="no-print">{% if session.get('user_papel') in ('admin','manutencao','sgq') %}<form method="POST" action="{{ url_for('equipamentos.maquinas_criticas_remover', eid=e.id) }}" onsubmit="return confirm('Excluir {{ e.codigo }} da relação de máquinas críticas?')"><button type="submit" class="btn btn-danger btn-sm">Excluir</button></form>{% else %}—{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-muted">Nenhuma máquina encontrada na Lista Mestra.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  var input=document.getElementById('filtroMaquinasDisponiveis');
+  var select=document.getElementById('maquinasDisponiveisSelect');
+  var resultados=document.getElementById('maquinasDisponiveisResultados');
+  if(!input||!select||!resultados) return;
+
+  var opcoes=Array.from(select.options).map(function(option){
+    return {value:option.value,text:option.text,disabled:option.disabled};
+  });
+  select.innerHTML='';
+
+  function normalizar(valor){
+    return (valor||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  }
+
+  function apenasNumeros(valor){
+    return normalizar(valor).replace(/\D+/g,'');
+  }
+
+  function aplicarFiltro(){
+    var termo=normalizar(input.value);
+    var termoNumerico=apenasNumeros(termo);
+    var selecionados=new Set(Array.from(select.selectedOptions).map(function(option){return option.value;}));
+    select.innerHTML='';
+    if(!termo){
+      resultados.hidden=true;
+      return;
+    }
+    opcoes.forEach(function(item){
+      var texto=normalizar(item.text);
+      var textoNumerico=apenasNumeros(item.text);
+      if(texto.indexOf(termo)<0 && (!termoNumerico || textoNumerico.indexOf(termoNumerico)<0)) return;
+      var option=document.createElement('option');
+      option.value=item.value;
+      option.textContent=item.text;
+      option.disabled=item.disabled;
+      option.selected=selecionados.has(item.value);
+      select.appendChild(option);
+    });
+    if(!select.options.length){
+      var vazio=document.createElement('option');
+      vazio.disabled=true;
+      vazio.textContent='Nenhuma máquina encontrada';
+      select.appendChild(vazio);
+    }
+    resultados.hidden=false;
+  }
+
+  input.addEventListener('input',aplicarFiltro);
+  input.addEventListener('keydown',function(event){
+    if(event.key==='Enter'){event.preventDefault();aplicarFiltro();}
+  });
+  select.addEventListener('change',function(){
+    var selecionada=select.options[select.selectedIndex];
+    if(!selecionada||selecionada.disabled)return;
+    input.value=selecionada.value;
+    document.getElementById('formBuscaCriticas').submit();
+  });
+})();
+(function(){
+  var input=document.getElementById('filtroMaquinasExcluidas');
+  var select=document.getElementById('maquinasExcluidasSelect');
+  if(!input||!select)return;
+  var opcoes=Array.from(select.options);
+  input.addEventListener('input',function(){
+    var termo=(input.value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    opcoes.forEach(function(option){
+      var texto=option.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      option.hidden=!!termo&&!texto.includes(termo);
+    });
+  });
+})();
+</script>
+{% endblock %}

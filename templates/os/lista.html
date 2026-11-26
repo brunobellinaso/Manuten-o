@@ -1,0 +1,768 @@
+﻿{% extends 'base.html' %}
+{% block title %}{% if view == 'historico' %}Histórico de Chamados{% else %}Chamados{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<style>.compact-scan-dialog{width:min(480px,calc(100vw - 30px));padding:24px}.compact-scan-dialog p{color:#64748b;margin:6px 0 18px}.compact-scan-zone{display:flex;align-items:center;gap:12px;border:1px dashed #94a3b8;background:#f8fafc;border-radius:9px;padding:16px;cursor:pointer}.compact-scan-zone input{max-width:250px}.compact-scan-zone span{font-size:.82rem;color:#475569;font-weight:700}.compact-scan-dialog .upload-os-actions{margin-top:18px}.drive-refresh-btn{width:38px;min-width:38px;height:38px;padding:0!important;display:inline-grid!important;place-items:center;border-radius:7px!important;background:#111827!important;color:#fbbf24!important;border:1px solid #273449!important;font-size:1.15rem!important}.drive-refresh-btn:hover{background:#1f2937!important}.drive-refresh-btn.loading{pointer-events:none;opacity:.7}.drive-refresh-btn.loading span{display:inline-block;animation:drive-spin .8s linear infinite}@keyframes drive-spin{to{transform:rotate(360deg)}}
+/* Corre??o final: filtros/cards alinhados ? esquerda e clic?veis */
+.portal-filter-panel{display:flex!important;flex-direction:row!important;align-items:end!important;gap:10px!important;flex-wrap:nowrap!important}
+.portal-date-filters{margin-left:auto!important;justify-content:flex-end!important;align-self:end!important;width:auto!important;flex:0 0 auto!important}
+.portal-kpis{order:-1!important;align-self:end!important;justify-content:flex-start!important;margin:0!important;flex-wrap:nowrap!important}
+.kpi-card{cursor:pointer!important;pointer-events:auto!important}
+.column-filter-row input{pointer-events:auto!important;position:relative!important;z-index:5!important;color:#334155!important;background:#fff!important}
+
+
+/* Corre??o final: filtros/cards no canto esquerdo e pesquisas ativas */
+.portal-filter-panel{display:flex!important;flex-direction:row!important;align-items:end!important;gap:10px!important;flex-wrap:nowrap!important}
+.portal-date-filters{margin-left:auto!important;justify-content:flex-end!important;align-self:end!important;width:auto!important;flex:0 0 auto!important}
+.portal-kpis{order:-1!important;align-self:end!important;justify-content:flex-start!important;margin:0!important;flex-wrap:nowrap!important}
+.kpi-card{cursor:pointer!important;pointer-events:auto!important}
+.column-filter-row input{pointer-events:auto!important;position:relative!important;z-index:5!important;color:#334155!important;background:#fff!important}
+</style>
+<div class="portal-os">
+  <section class="portal-os-header">
+    <div class="portal-os-heading">
+      <div>
+        <h2>{% if view == 'historico' %}Histórico de Chamados{% else %}Chamados{% endif %}</h2>
+      </div>
+    </div>
+  </section>
+  <section class="portal-filter-panel">
+    <form method="GET" id="form-filtros-os" class="portal-date-filters">
+      {% if view in ('historico', 'todos') %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+      <label><span>INÍCIO</span><input type="date" name="data_inicio" value="{{ data_inicio }}" onchange="this.form.submit()"></label>
+      <label><span>FIM</span><input type="date" name="data_fim" value="{{ data_fim }}" onchange="this.form.submit()"></label>
+      <a href="{{ url_for('os.lista', view=view) if view in ('historico', 'todos') else url_for('os.lista') }}" class="portal-btn neutral" id="clearAllOsFilters">Limpar</a>
+      <a href="{{ url_for('os.equipe_relatorio', data_inicio=data_inicio, data_fim=data_fim) }}" class="portal-btn primary">👥 Ver por Equipe</a>
+      <button type="button" class="portal-btn neutral" id="openSoundSettings">🔔 Sons</button>
+      {% if g.current_user.papel in ('manutencao', 'admin') %}<button class="portal-btn primary" type="button" onclick="abrirUploadOs()">⇧ Upload de O.S. digitalizadas</button><button class="portal-btn drive-refresh-btn" id="refreshDriveLinks" type="button" title="Atualizar links das O.S. pelo Google Drive" aria-label="Atualizar links das O.S. pelo Google Drive"><span>↻</span></button>{% endif %}
+    </form>
+
+    <div class="portal-kpis">
+      <button type="button" class="kpi-card{% if view == 'todos' and not status %} active{% endif %}" data-card-status="todos"><span>Total</span><strong id="kpi-total">{{ kpis.total }}</strong></button>
+      <button type="button" class="kpi-card{% if status == 'aberta' %} active{% endif %}" data-card-status="pendentes"><span>Abertos</span><strong id="kpi-pendentes" class="amber">{{ kpis.pendentes }}</strong></button>
+      <button type="button" class="kpi-card{% if status == 'em_andamento' %} active{% endif %}" data-card-status="em_andamento" data-auto-hide="true"><span>Em<br>andamento</span><strong id="kpi-em-andamento" class="blue">{{ kpis.em_andamento }}</strong></button>
+      <button type="button" class="kpi-card{% if status in ('validada', 'concluída') %} active{% endif %}" data-card-status="concluidos" data-auto-hide="true"><span>Concluídos</span><strong id="kpi-realizados" class="green">{{ kpis.concluidos }}</strong></button>
+      <button type="button" class="kpi-card material{% if status == 'aguardando_compra_material' %} active{% endif %}" data-card-status="aguardando_compra_material" data-auto-hide="true"><span>Aguardando<br>compra</span><strong id="kpi-compra">{{ kpis.aguardando_compra_material }}</strong></button>
+      <button type="button" class="kpi-card material{% if status == 'aguardando_chegada_material' %} active{% endif %}" data-card-status="aguardando_chegada_material" data-auto-hide="true"><span>Aguardando<br>chegada</span><strong id="kpi-chegada">{{ kpis.aguardando_chegada_material }}</strong></button>
+      <button type="button" class="kpi-card received{% if status == 'recebimento_material' %} active{% endif %}" data-card-status="recebimento_material" data-auto-hide="true"><span>Recebimento<br>de material</span><strong id="kpi-recebimento">{{ kpis.recebimento_material }}</strong></button>
+    </div>
+  </section>
+
+  {% if g.current_user.papel in ('manutencao', 'admin') %}
+  <div class="upload-os-modal" id="scanUploadModal" role="dialog" aria-modal="true" aria-labelledby="scanUploadTitle">
+    <div class="upload-os-dialog compact-scan-dialog">
+      <button type="button" class="upload-os-close" aria-label="Fechar" onclick="fecharUploadOs()">×</button>
+      <h3 id="scanUploadTitle">⇧ Adicionar O.S. digitalizada</h3>
+      <p>Selecione uma ou várias O.S. escaneadas. A lista de chamados continuará aberta ao fundo.</p>
+      <form method="POST" action="{{ url_for('os.digitalizadas') }}" enctype="multipart/form-data" id="scanUploadForm">
+        <label class="compact-scan-zone" id="scanDropZone"><input type="file" name="arquivos" id="scanFiles" multiple required><span id="scanFileSummary">Nenhum arquivo selecionado</span></label>
+        <div class="upload-os-actions"><button type="button" class="portal-btn neutral" onclick="abrirHistoricoOs()">Histórico</button><button type="button" class="portal-btn neutral" onclick="fecharUploadOs()">Cancelar</button><button type="submit" class="portal-btn primary">Adicionar arquivo</button></div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if g.current_user.papel in ('manutencao', 'admin') %}
+  <div class="upload-os-modal" id="scanHistoryModal" role="dialog" aria-modal="true" aria-labelledby="scanHistoryTitle">
+    <div class="upload-os-dialog scan-history-dialog">
+      <button type="button" class="upload-os-close" aria-label="Fechar" onclick="fecharHistoricoOs()">×</button>
+      <h3 id="scanHistoryTitle">Histórico de O.S. adicionadas</h3>
+      <iframe id="scanHistoryFrame" title="Histórico de O.S. digitalizadas"></iframe>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="upload-os-modal" id="soundSettingsModal" role="dialog" aria-modal="true" aria-labelledby="soundSettingsTitle">
+    <div class="upload-os-dialog sound-settings-dialog">
+      <button type="button" class="upload-os-close" aria-label="Fechar" id="closeSoundSettings">×</button>
+      <h3 id="soundSettingsTitle">🔔 Sons de notificação</h3>
+      <p>Escolha o som das novas O.S. O selecionado fica salvo como padrão neste computador.</p>
+      <div class="sound-options" id="soundOptions">
+        <button type="button" class="sound-option" data-sound="suave"><strong>Suave</strong><small>Toque discreto</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="alerta"><strong>Alerta</strong><small>Três notas claras</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="campainha"><strong>Campainha</strong><small>Toque mais longo</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="urgente"><strong>Urgente</strong><small>Alerta rápido</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="ping"><strong>Ping</strong><small>Nota única</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="duplo"><strong>Duplo</strong><small>Dois toques</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="digital"><strong>Digital</strong><small>Sequência curta</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="sirene"><strong>Sirene</strong><small>Alerta destacado</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="sino"><strong>Sino</strong><small>Toque cadenciado</small><span>▶ Testar</span></button>
+        <button type="button" class="sound-option" data-sound="chamado"><strong>Chamado</strong><small>Subida de notas</small><span>▶ Testar</span></button>
+      </div>
+      <div class="upload-os-actions"><button type="button" class="portal-btn neutral" id="cancelSoundSettings">Fechar</button><button type="button" class="portal-btn primary" id="saveSoundSettings">Salvar som padrão</button></div>
+    </div>
+  </div>
+
+  {% if g.current_user.papel in ('manutencao', 'admin') %}
+  <div class="upload-os-modal" id="modalUploadOs" role="dialog" aria-modal="true" aria-labelledby="uploadOsTitulo">
+    <div class="upload-os-dialog">
+      <button type="button" class="upload-os-close" aria-label="Fechar" onclick="document.getElementById('modalUploadOs').classList.remove('open')">×</button>
+      <h3 id="uploadOsTitulo">Upload de OS</h3>
+      <p>Selecione o documento. O sistema identificarÃ¡ o número e importarÃ¡ as informações para Chamados.</p>
+      <form method="POST" action="{{ url_for('os.upload_os') }}" enctype="multipart/form-data">
+        <label class="upload-os-zone">
+          <input type="file" name="arquivo_os" accept=".pdf,.docx,.doc,.rtf,.txt" required>
+          <strong>Escolher arquivo da O.S.</strong>
+          <small>PDF, DOCX, DOC, RTF ou TXT</small>
+        </label>
+        <div class="upload-os-actions"><button type="button" class="portal-btn neutral" onclick="document.getElementById('modalUploadOs').classList.remove('open')">Cancelar</button><button type="submit" class="portal-btn primary">Ler e adicionar</button></div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <section id="aba-chamados" class="portal-table-card">
+    <div class="portal-table-scroll">
+      <table class="portal-table">
+        <thead>
+          <tr>
+            <th>Nº OS</th>
+            <th>Data</th>
+            <th>Hora</th>
+            <th>Solicitante</th>
+            <th>Local</th>
+            <th>MF</th>
+            <th>Equipamento</th>
+            <th>Equipe</th>
+            <th>Solicitado</th>
+            <th>Situação</th>
+            <th class="actions-col">Ações</th>
+          </tr>
+          <tr class="column-filter-row">
+            <th><input data-col="0" name="f0" value="{{ col_filters.f0 }}" placeholder="buscar..."></th>
+            <th><input data-col="1" name="f2" value="{{ col_filters.f2 }}" placeholder="buscar..."></th>
+            <th><input data-col="2" name="f3" value="{{ col_filters.f3 }}" placeholder="buscar..."></th>
+            <th><input data-col="3" name="f1" value="{{ col_filters.f1 }}" placeholder="buscar..."></th>
+            <th><input data-col="4" name="f4" value="{{ col_filters.f4 }}" placeholder="buscar..."></th>
+            <th><input data-col="5" name="f5" value="{{ col_filters.f5 }}" placeholder="buscar..."></th>
+            <th><input data-col="6" name="f6" value="{{ col_filters.f6 }}" placeholder="buscar..."></th>
+            <th><input data-col="7" name="f7" value="{{ col_filters.f7 }}" placeholder="buscar..."></th>
+            <th><input data-col="8" name="f8" value="{{ col_filters.f8 }}" placeholder="buscar..."></th>
+            <th><input data-col="9" name="f9" value="{{ col_filters.f9 }}" placeholder="buscar..."></th>
+            <th><button type="button" id="applyColumnFilters" title="Aplicar pesquisas">Filtrar</button><button type="button" id="clearColumnFilters" title="Limpar pesquisas">Limpar</button></th>
+          </tr>
+        </thead>
+        <tbody id="corpo-tabela-chamados">
+          {% for ordem in ordens %}
+          {% set responsavel = ordem.solicitante_nome or ordem.criado_por_nome or 'Não informado' %}
+          <tr class="os-data-row"
+              data-equipamento="{{ ordem.equipamento_id }}"
+              data-tipo="{{ ordem.tipo }}"
+              data-responsavel="{{ responsavel }}"
+              data-status="{{ ordem.status }}"
+              data-abertura="{{ ordem.criado_em or ordem.data_abertura }}"
+              data-termino="{{ ordem.atualizado_em or ordem.data_execucao or '' }}">
+            <td class="os-number">{{ ordem.numero.rsplit('-', 1)|last }}</td>
+            <td>{{ ordem.data_abertura|br_date }}</td>
+            <td class="mono">{{ ordem.criado_em[11:16] if ordem.criado_em and ordem.criado_em|length >= 16 else '—' }}</td>
+            <td>{{ responsavel }}</td>
+            <td>{{ ordem.setor_nome or ordem.fabrica or '—' }}</td>
+            <td class="asset-code"><a href="{{ url_for('equipamentos.detalhe', eid=ordem.resolved_equipamento_id) }}" title="Abrir cadastro da máquina {{ ordem.eq_codigo }}">{{ ordem.eq_codigo }}</a></td>
+            <td>{{ ordem.eq_nome }}</td>
+            <td class="team">
+              {{ ordem.equipe|title if ordem.equipe else '—' }}
+              {% if ordem.tecnico_responsavel and ordem.status != 'aberta' %}<br><strong>{{ ordem.tecnico_responsavel }}</strong>{% endif %}
+            </td>
+            <td class="requested" title="{{ ordem.descricao }}">{{ ordem.descricao }}</td>
+            <td><span class="status-pill status-{{ ordem.status }}">{{ status_labels.get(ordem.status, ordem.status) }}</span></td>
+            <td class="row-actions">
+              <button type="button" class="row-btn team-picker-btn" data-action="{{ url_for('os.definir_equipe', oid=ordem.id) }}" data-os="{{ ordem.numero }}" data-equipe="{{ ordem.equipe or '' }}" data-tecnicos="{{ ordem.tecnico_responsavel or '' }}">👥 Equipe</button>
+              <a href="{{ url_for('os.detalhe', oid=ordem.id, retorno=request.full_path) }}" class="row-btn open">Abrir</a>
+              <button type="button" class="row-btn icon-action print-os-btn" data-print-url="{{ url_for('os.detalhe', oid=ordem.id, retorno=request.full_path) }}" title="Imprimir O.S." aria-label="Imprimir O.S.">🖨</button>
+              {% if ordem.scan_drive_url %}
+              <a href="{{ ordem.scan_drive_url }}" class="row-btn icon-action" target="_blank" rel="noopener" title="Abrir O.S. escaneada: {{ ordem.scan_drive_nome }}" aria-label="Abrir O.S. escaneada">🔗</a>
+              {% else %}
+              <span class="row-btn icon-action scan-unavailable" title="O.S. escaneada não encontrada no Drive" aria-label="O.S. escaneada não encontrada no Drive">🔗</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="11" class="portal-empty">Nenhum chamado encontrado.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="os-pagination os-pagination-summary">
+    {% set args_next = request.args.to_dict() %}
+    {% set _ = args_next.update({'pagina': pagina + 1}) %}
+    <span>Mostrando {{ ordens|length }} de {{ total_registros }} chamados</span>
+    {% if pagina < total_paginas %}
+      <a class="portal-btn neutral" href="{{ url_for('os.lista', **args_next) }}">Carregar mais ↓</a>
+    {% endif %}
+  </div>
+
+  <div class="team-modal" id="teamModal" hidden>
+    <form method="POST" id="teamModalForm" class="team-modal-card">
+      <header><strong>ðŸ‘¥ Atribuir Equipe — <span id="teamModalOs"></span></strong><button type="button" id="teamModalClose">×</button></header>
+      <div class="team-modal-columns">
+        <section id="teamMecanicosList"><h3>🔧 Mecânicos</h3>{% for nome in operadores_mecanicos or ['Ederson','Gabriel','Marion','Silmar','Toni','William','Mauri','Tiago','Vitor','Terceirizado mec','maurizinho'] %}<label><input type="checkbox" name="tecnicos" value="{{ nome }}" data-equipe="mecânico"> {{ nome }}</label>{% endfor %}</section>
+        <section id="teamEletricistasList"><h3>⚡ Eletricistas</h3>{% for nome in operadores_eletricistas or ['Alex Sandro','Jonatan','Arno','Alan','Terceirizado eletrico','Lucas','Tiago'] %}<label><input type="checkbox" name="tecnicos" value="{{ nome }}" data-equipe="eletricista"> {{ nome }}</label>{% endfor %}</section>
+      </div>
+      <div class="team-add-row" id="teamAddRow" hidden>
+        <input type="text" id="teamNewOperatorName" placeholder="Nome do operador">
+        <select id="teamNewOperatorTeam">
+          <option value="mecânico">Mecânico</option>
+          <option value="eletricista">Eletricista</option>
+        </select>
+        <button type="button" class="portal-btn success" id="teamConfirmAdd">Adicionar operador</button>
+      </div>
+      <div class="team-custom-list" id="teamCustomList" aria-label="Operadores adicionados"></div>
+      <p class="team-mode-help" id="teamModeHelp">Clique nos operadores para selecionar ou desmarcar.</p>
+      <div id="teamHiddenInputs"></div>
+      <footer>
+        <button type="button" class="portal-btn primary" id="teamModalEdit">Editar</button>
+        <button type="button" class="portal-btn primary team-edit-action" id="teamModalAdd" hidden>Adicionar</button>
+        <button type="button" class="portal-btn danger team-edit-action" id="teamModalRemoveSelected" hidden>Remover</button>
+        <button type="button" class="portal-btn neutral" id="teamModalCancel">Cancelar</button>
+        <button type="submit" class="portal-btn success" id="teamModalSave" name="acao" value="salvar">Salvar</button>
+      </footer>
+    </form>
+  </div>
+
+  <iframe id="osPrintFrame" title="Impressão da O.S." class="os-print-frame" aria-hidden="true"></iframe>
+  <section id="aba-analise" class="portal-analysis" hidden>
+    <div class="analysis-kpis">
+      <article><span>MTTR — Tempo Médio de Reparo</span><strong id="kpi-mttr">--</strong><small>Horas por intervenção concluída</small></article>
+      <article><span>MTBF — Tempo Médio Entre Falhas</span><strong id="kpi-mtbf" class="blue">--</strong><small>Intervalo mÃ©dio entre chamados</small></article>
+      <article class="analysis-help">â“˜ Selecione um <b>Ativo</b> no filtro superior para calcular MTTR e MTBF.</article>
+    </div>
+    <div class="analysis-charts">
+      <article><h3>Divisão dos Serviços por Tipo</h3><div class="chart-wrap"><canvas id="chartTipos"></canvas></div></article>
+      <article><h3>Histórico VolumÃ©trico por Responsável</h3><div class="chart-wrap"><canvas id="chartResponsaveis"></canvas></div></article>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block head %}
+<style>
+.scan-history-dialog{width:min(1100px,96vw)!important;height:min(760px,90vh);padding:20px!important}.scan-history-dialog iframe{width:100%;height:calc(100% - 42px);margin-top:12px;border:1px solid #dbe4ef;border-radius:10px;background:#fff}
+.portal-os{--bg:#07111f;--panel:#0f1b2d;--panel2:#111f34;--line:#26364d;--muted:#91a0b7;--text:#e8eef8;--blue:#3b82f6;color:var(--text);background:var(--bg);border-radius:14px;min-height:calc(100vh - 105px);overflow:hidden;box-shadow:0 18px 45px rgba(15,23,42,.2)}
+.portal-os *{box-sizing:border-box}.portal-os-header{display:flex;align-items:center;gap:18px;padding:14px 18px;background:var(--panel);border-bottom:1px solid var(--line);position:relative;z-index:2}.portal-os-heading{display:flex;align-items:center;gap:11px;min-width:270px}.portal-os-symbol{display:grid;place-items:center;width:38px;height:38px;background:#2563eb;border-radius:9px;font-size:18px}.portal-os-heading h2{font-size:18px;margin:0;color:#fff}.portal-os-heading p{font-size:11px;margin:3px 0 0;color:#59d49b;font-weight:600}.sync-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;margin-right:5px;box-shadow:0 0 8px #34d399}.portal-os-tabs{display:flex;background:#07111f;border:1px solid var(--line);padding:4px;border-radius:9px;white-space:nowrap}.portal-tab{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer}.portal-tab.active{color:#60a5fa;background:#16243a;box-shadow:inset 0 -2px #3b82f6}.portal-os-actions{margin-left:auto;display:flex;gap:7px;white-space:nowrap}.portal-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:7px;padding:8px 11px;text-decoration:none;font-size:12px;font-weight:700;cursor:pointer}.portal-btn.primary{background:#2563eb;color:#fff}.portal-btn.success{background:#047857;color:#fff}.portal-btn.neutral{background:#243349;border-color:#34455f;color:#dce6f5}.portal-filter-panel{display:grid;grid-template-columns:1fr;gap:10px;padding:12px 16px;background:#0b1626;border-bottom:1px solid var(--line)}.portal-date-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.portal-date-filters label{display:flex;flex-direction:column;gap:3px}.portal-kpis{display:flex!important;flex-direction:row!important;align-items:stretch;gap:8px;min-width:0!important;width:100%;background:transparent!important;border:0!important;border-radius:0!important;padding:0!important}.kpi-card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;border:1px solid #d7e2f0;border-radius:8px;background:#fff;color:#10254a;cursor:pointer;box-shadow:0 2px 8px rgba(15,35,65,.08)}.kpi-card.active{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.15)}.kpi-card[hidden]{display:none!important}.portal-filter-grid{display:grid;grid-template-columns:repeat(7,minmax(115px,1fr));gap:8px;flex:1}.portal-filter-grid label{display:flex;flex-direction:column;gap:3px;min-width:0}.portal-filter-grid label>span{font-size:9px;color:#7f8da3;font-weight:800}.portal-filter-grid input,.portal-filter-grid select{width:100%;height:32px;border:1px solid #2a3a52;border-radius:6px;background:#111d30;color:#e5edf8;padding:4px 7px;font-size:11px;outline:none}.portal-filter-grid input:focus,.portal-filter-grid select:focus{border-color:#3b82f6}.filter-search{grid-column:span 2}.filter-buttons{display:flex;align-items:end;gap:5px}.portal-kpis{min-width:145px;background:#07111f;border:1px solid var(--line);border-radius:9px;padding:7px 10px;display:flex;flex-direction:column;justify-content:center;gap:4px}.portal-kpis div{display:flex;justify-content:space-between;gap:16px;font-size:11px;color:var(--muted)}.portal-kpis strong{color:#60a5fa;background:#172a47;border-radius:4px;padding:1px 6px}.portal-kpis .green{color:#34d399;background:#073b32}.portal-kpis .amber{color:#fbbf24;background:#3b2d08}.portal-table-card{margin:12px;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--panel);box-shadow:0 12px 25px rgba(0,0,0,.22)}.portal-table-scroll{overflow:auto;max-height:calc(100vh - 330px);min-height:280px}.portal-table{width:100%;min-width:1650px;border-collapse:collapse;font-size:11px}.portal-table thead th{position:sticky;top:0;z-index:1;background:#0a1423;color:#c6d2e4;text-transform:uppercase;letter-spacing:.04em;padding:11px 9px;text-align:left;border-right:1px solid var(--line);border-bottom:2px solid #34445c}.portal-table td{padding:9px;border-right:1px solid #223149;border-bottom:1px solid #26364d;color:#c6d1e1;vertical-align:middle}.portal-table tbody tr:hover{background:#17263b}.actions-col{width:116px;text-align:center!important}.row-actions{white-space:nowrap;text-align:center}.row-btn{display:inline-block;text-decoration:none;border-radius:5px;padding:5px 7px;font-weight:800}.row-btn.open{color:#7cb4ff;background:#173765;border:1px solid #25518d}.row-btn.print{color:#d8e1ee;background:#253349;border:1px solid #3b4a61}.os-number{font-family:Consolas,monospace;font-weight:800;color:#b7c5d9!important;text-align:center}.mono{font-family:Consolas,monospace}.asset-code{font-family:Consolas,monospace;color:#60a5fa!important;font-weight:800}.team{color:#c084fc!important}.requested{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#aab6c8!important;font-style:italic}.status-pill{display:inline-block;white-space:nowrap;padding:3px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#3b2d08;color:#fbbf24;border:1px solid #725514}.status-validada,.status-concluída{background:#073b32;color:#34d399;border-color:#0f6652}.status-executada{background:#312e81;color:#c4b5fd;border-color:#4c4a9b}.status-em_andamento{background:#153e75;color:#93c5fd;border-color:#285b9a}.status-reprovada{background:#4a1820;color:#fda4af;border-color:#7f2936}.portal-empty{text-align:center!important;padding:34px!important;color:#718198!important}.portal-analysis{padding:12px}.analysis-kpis{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px}.analysis-kpis article,.analysis-charts article{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px}.analysis-kpis article{text-align:center;display:flex;flex-direction:column;gap:5px}.analysis-kpis span,.analysis-charts h3{font-size:11px;color:#9aa8bc;font-weight:800;text-transform:uppercase;margin:0}.analysis-kpis strong{font-size:22px;color:#f59e0b}.analysis-kpis strong.blue{color:#3b82f6}.analysis-kpis small{font-size:10px;color:#718198}.analysis-kpis .analysis-help{justify-content:center;color:#9aa8bc;font-size:11px}.analysis-charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.chart-wrap{position:relative;height:310px;margin-top:10px}.portal-os [hidden]{display:none!important}
+.os-print-frame{position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;pointer-events:none}
+@media(max-width:1250px){.portal-os-header{flex-wrap:wrap}.portal-os-actions{margin-left:0}.portal-filter-panel{flex-direction:column}.portal-filter-grid{grid-template-columns:repeat(4,1fr)}.portal-kpis{flex-direction:row}.portal-kpis div{flex:1}}
+@media(max-width:760px){.portal-os{border-radius:0}.portal-os-header{align-items:flex-start}.portal-os-heading{min-width:100%}.portal-os-tabs{overflow:auto}.portal-os-actions{width:100%;overflow:auto}.portal-filter-grid{grid-template-columns:repeat(2,1fr)}.filter-search{grid-column:span 2}.analysis-kpis,.analysis-charts{grid-template-columns:1fr}.portal-table-scroll{max-height:none}.portal-kpis{flex-direction:column}}
+
+/* Tema claro — padrão visual do restante do sistema */
+.portal-os{--bg:#f4f7fb;--panel:#fff;--panel2:#fff;--line:#d7e0eb;--muted:#64748b;--text:#172b4d;background:var(--bg);color:var(--text);border-radius:10px;box-shadow:none}
+.portal-table{min-width:1250px}
+.portal-os-header{background:#fff;border-color:var(--line);padding:16px 20px}
+.portal-os-symbol{background:#eaf2ff;color:#1769e8}
+.portal-os-heading h2{color:#172b4d;font-size:21px}
+.portal-os-heading p{color:#64748b;font-weight:500}
+.sync-dot{display:none}
+.portal-os-tabs{background:#f4f7fb;border-color:#d7e0eb}
+.portal-tab{color:#64748b}.portal-tab.active{color:#1769e8;background:#fff;box-shadow:inset 0 -2px #1769e8}
+.portal-btn.neutral{background:#fff;border-color:#b8c5d5;color:#334155}
+.portal-btn.success{background:#0f9f6e}.portal-btn.primary{background:#2563eb}
+.portal-filter-panel{background:#f8fafc;border-color:var(--line);padding:16px 20px}
+.portal-filter-grid label>span{color:#64748b}
+.portal-filter-grid input,.portal-filter-grid select{height:36px;background:#fff;color:#26364d;border-color:#cbd5e1}
+.portal-kpis{background:#fff;border-color:#d7e0eb}
+.portal-kpis div{color:#64748b}.portal-kpis strong{color:#1769e8;background:#eaf2ff}
+.portal-kpis .green{color:#087a55;background:#dcfce7}.portal-kpis .amber{color:#a16207;background:#fef3c7}
+.portal-table-card{background:#fff;border-color:#d7e0eb;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.portal-table thead th{background:#eef3f9;color:#334155;border-color:#d7e0eb}
+.portal-table td{color:#334155;border-color:#e2e8f0}
+.portal-table tbody tr:hover{background:#f8fafc}
+.row-btn.open{color:#1769e8;background:#eaf2ff;border-color:#b9d3fa}.row-btn.print{color:#475569;background:#f1f5f9;border-color:#cbd5e1}
+.os-number{color:#334155!important}.asset-code{color:#1769e8!important}.team{color:#7c3aed!important}.requested{color:#64748b!important}
+.portal-empty{color:#94a3b8!important}
+.analysis-kpis article,.analysis-charts article{background:#fff;border-color:#d7e0eb}
+.analysis-kpis span,.analysis-charts h3{color:#64748b}.analysis-kpis small,.analysis-kpis .analysis-help{color:#94a3b8}
+.team-form{display:inline-flex;align-items:center;gap:4px;margin-left:4px}
+.team-form select{height:27px;max-width:92px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#334155;font-size:10px}
+.bulk-team-form{display:flex;align-items:center;gap:4px}.bulk-team-form select{height:34px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155;padding:0 6px}
+.filter-team{display:flex;flex-direction:column;gap:3px}.filter-team>span{font-size:9px;color:#64748b;font-weight:800}.filter-team>div{display:flex;flex-wrap:wrap;gap:4px}.filter-team select{flex:1;min-width:75px;height:36px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;padding:4px 6px}.filter-team .portal-btn{height:36px;padding:6px 8px}#tecnico-equipe-lote{order:3;flex-basis:100%}
+.portal-filter-panel{display:flex;flex-direction:row;align-items:end;gap:10px;flex-wrap:nowrap;min-height:0}.portal-date-filters{display:flex;align-items:end;gap:7px;margin:0 0 0 auto;flex:0 0 auto}.portal-date-filters label{display:grid;gap:3px}.portal-date-filters label span{font-size:8px;font-weight:800;color:#64748b}.portal-date-filters input{width:116px;height:32px;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;background:#fff;color:#334155}.portal-date-filters .portal-btn{min-height:32px;padding:6px 9px;font-size:10px}
+.portal-kpis{order:-1;display:flex;flex-direction:row;align-items:center;align-self:end;flex:0 1 auto;gap:5px;min-width:0;padding:0;border:0;background:transparent}.kpi-card{display:flex;flex-direction:column;justify-content:center;align-items:center;flex:0 0 86px;width:86px;height:46px;min-width:86px;min-height:46px;max-height:46px;padding:3px 5px;gap:2px;border:1px solid #d7e0eb;border-radius:6px;background:#fff;color:#64748b;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.04)}.kpi-card span{font-size:7px;line-height:1.05;text-align:center;font-weight:800;text-transform:uppercase}.kpi-card strong{font-size:14px;line-height:1;background:transparent!important}.kpi-card.active{border:2px solid #2563eb;background:#eff6ff}.kpi-card.material strong{color:#b45309}.kpi-card.received strong{color:#7c3aed}.kpi-card[hidden]{display:none!important}
+.column-filter-row th{top:39px!important;padding:5px!important;background:#f8fafc!important}.column-filter-row input{width:100%;height:27px;border:1px solid #cbd5e1;border-radius:4px;padding:3px 6px;font-size:10px;background:#fff;color:#334155}.column-filter-row button{height:27px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#475569;font-size:10px;cursor:pointer;margin-right:3px}.column-filter-row #applyColumnFilters{background:#1677ff;border-color:#1677ff;color:#fff}.row-actions{min-width:315px}.icon-action{border:1px solid #cbd5e1;background:#fff;color:#334155;margin-left:3px}.scan-unavailable{opacity:.35;cursor:not-allowed}.portal-table thead tr:first-child th{top:0}.portal-table-card{margin-top:12px}
+.team-picker-btn{border:1px solid #1677ff;background:#1677ff;color:#fff;cursor:pointer}.team-modal{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;background:rgba(15,23,42,.55)}.team-modal[hidden]{display:none}.team-modal-card{width:min(900px,96vw);overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 25px 70px rgba(0,0,0,.3)}.team-modal-card header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;background:#1677ff;color:#fff;font-size:18px}.team-modal-card header button{border:0;background:transparent;color:#fff;font-size:30px;cursor:pointer}.team-modal-columns{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:16px}.team-modal-columns section{display:grid;align-content:start;gap:5px;padding:0 18px;max-height:330px;overflow:auto}.team-modal-columns section+section{border-left:1px solid #dbe3ed}.team-modal-columns h3{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #dbe3ed;color:#1769e8}.team-modal-columns label{padding:6px;border-radius:6px;color:#475569;cursor:pointer}.team-modal-columns label:hover{background:#eff6ff}.team-modal-card footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;background:#f8fafc;border-top:1px solid #e2e8f0}.portal-btn.danger{background:#fff;border-color:#ef4444;color:#dc2626}.team-mode-help{margin:6px 22px 10px;color:#64748b;font-size:12px}.team-add-row{display:flex;gap:8px;margin:0 22px 10px;padding:10px;border:1px solid #cfe0f4;border-radius:10px;background:#f8fbff}.team-add-row[hidden]{display:none}.team-add-row input,.team-add-row select{height:36px;border:1px solid #cbd5e1;border-radius:7px;padding:6px 9px;background:#fff;color:#334155}.team-add-row input{flex:1}.team-custom-list{display:grid;gap:6px;margin:0 22px 4px}.team-custom-list label{display:flex;align-items:center;gap:8px;border:1px dashed #b9c9dd;border-radius:8px;padding:7px 9px;color:#334155;background:#f8fbff}.team-custom-list small{margin-left:auto;color:#64748b;text-transform:capitalize}.team-modal-card.mode-remove #teamModalRemoveSelected{box-shadow:0 0 0 3px rgba(239,68,68,.18)}
+@media(max-width:1100px){.portal-filter-panel{flex-wrap:wrap}.portal-kpis{flex:1 1 auto}.portal-date-filters{margin-left:auto}}@media(max-width:650px){.portal-filter-panel{align-items:flex-start}.portal-kpis{flex-wrap:wrap}.kpi-card{flex:0 0 82px;width:82px;min-width:82px}.portal-date-filters{margin-left:0;justify-content:flex-start;flex-wrap:wrap}.portal-date-filters input{width:130px}}
+/* Leitura ampliada da tela de chamados, sem aplicar zoom artificial. */
+.portal-os-heading h2{font-size:21px}
+.portal-os-heading p{font-size:13px}
+.portal-btn{padding:9px 13px;font-size:12px}
+.portal-filter-grid label>span,.portal-date-filters label span{font-size:10px}
+.portal-filter-grid input,.portal-filter-grid select,.portal-date-filters input{height:36px;font-size:12px;padding:5px 9px}
+.portal-date-filters .portal-btn{min-height:36px;padding:7px 11px;font-size:11px}
+.kpi-card{flex-basis:94px;width:94px;min-width:94px;height:54px;min-height:54px;max-height:54px;padding:5px 7px}
+.kpi-card span{font-size:8px}
+.kpi-card strong{font-size:16px}
+.portal-table{min-width:1340px;font-size:12px}
+.portal-table thead th{padding:13px 10px}
+.portal-table td{padding:11px 10px}
+.column-filter-row input,.column-filter-row button{height:31px;font-size:11px}
+.row-actions{min-width:350px;white-space:nowrap}
+.row-btn{padding:7px 9px;font-size:12px}
+.icon-action{min-width:34px;margin-left:3px}
+.status-pill{padding:4px 8px;font-size:11px}
+.upload-os-modal{display:none;position:fixed;inset:0;z-index:5000;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.58);backdrop-filter:blur(2px)}.upload-os-modal.open{display:flex}.upload-os-dialog{position:relative;width:min(520px,100%);border:1px solid #cbd8e8;border-radius:16px;background:#fff;padding:25px;box-shadow:0 24px 70px rgba(15,38,72,.28);color:#10254a}.upload-os-dialog h3{margin:0 0 7px;font-size:22px}.upload-os-dialog>p{margin:0 0 18px;color:#5f6f86;line-height:1.45}.upload-os-close{position:absolute;right:14px;top:11px;border:0;background:transparent;color:#64748b;font-size:27px;cursor:pointer}.upload-os-zone{display:flex;flex-direction:column;gap:7px;border:2px dashed #90acd0;border-radius:12px;background:#f5f9ff;padding:24px;text-align:center;cursor:pointer}.upload-os-zone input{width:100%;font-size:13px}.upload-os-zone strong{color:#123b77}.upload-os-zone small{color:#718096}.upload-os-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}
+/* Navegação leve para nÃ£o renderizar milhares de chamados de uma vez. */
+.os-pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 12px 16px;color:#475569}.os-pagination span{font-size:12px;color:#64748b}.os-pagination .disabled{opacity:.45;pointer-events:none}
+.sound-settings-dialog{max-width:620px}.sound-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sound-option{display:grid;grid-template-columns:1fr auto;gap:3px;text-align:left;border:1px solid #c9d8ec;border-radius:10px;background:#f8fbff;padding:13px;cursor:pointer;color:#163766}.sound-option:hover,.sound-option.selected{border-color:#2563eb;background:#edf5ff;box-shadow:0 0 0 2px rgba(37,99,235,.12)}.sound-option strong{font-size:.9rem}.sound-option small{grid-column:1;color:#64748b}.sound-option span{grid-row:1/3;grid-column:2;align-self:center;color:#2563eb;font-size:.75rem;font-weight:800}@media(max-width:540px){.sound-options{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script>
+(function(){
+  var rows = Array.from(document.querySelectorAll('.os-data-row'));
+  var versaoLista = null, atualizacaoPendente = false;
+  function usuarioEstaInteragindo(){
+    var ativo=document.activeElement;
+    return !!document.querySelector('.upload-os-modal.open') ||
+      !!document.querySelector('#teamModal:not([hidden])') ||
+      !!(ativo && /^(INPUT|SELECT|TEXTAREA)$/.test(ativo.tagName));
+  }
+  function aplicarAtualizacaoAutomatica(){
+    if(!atualizacaoPendente || usuarioEstaInteragindo()) return;
+    atualizacaoPendente=false;
+    window.location.reload();
+  }
+  function verificarAtualizacaoAutomatica(){
+    fetch('{{ url_for("os.lista_versao") }}',{headers:{'Accept':'application/json'},cache:'no-store'})
+      .then(function(resp){return resp.ok?resp.json():Promise.reject();})
+      .then(function(data){
+        if(versaoLista===null){versaoLista=data.versao;return;}
+        if(data.versao!==versaoLista){versaoLista=data.versao;atualizacaoPendente=true;aplicarAtualizacaoAutomatica();}
+      }).catch(function(){});
+  }
+  verificarAtualizacaoAutomatica();
+  window.setInterval(verificarAtualizacaoAutomatica,5000);
+  window.setInterval(aplicarAtualizacaoAutomatica,1000);
+  var soundModal=document.getElementById('soundSettingsModal');
+  var selectedSound=(window.sgmNotificationSound && window.sgmNotificationSound.current()) || 'alerta';
+  function paintSelectedSound(){
+    document.querySelectorAll('.sound-option').forEach(function(button){ button.classList.toggle('selected', button.dataset.sound===selectedSound); });
+  }
+  function closeSoundSettings(){ if(soundModal) soundModal.classList.remove('open'); }
+  document.getElementById('openSoundSettings')?.addEventListener('click',function(){ paintSelectedSound(); soundModal.classList.add('open'); });
+  document.getElementById('closeSoundSettings')?.addEventListener('click',closeSoundSettings);
+  document.getElementById('cancelSoundSettings')?.addEventListener('click',closeSoundSettings);
+  soundModal?.addEventListener('click',function(event){ if(event.target===soundModal) closeSoundSettings(); });
+  document.querySelectorAll('.sound-option').forEach(function(button){ button.addEventListener('click',function(){ selectedSound=button.dataset.sound; paintSelectedSound(); window.sgmNotificationSound?.test(selectedSound); }); });
+  document.getElementById('saveSoundSettings')?.addEventListener('click',function(){ window.sgmNotificationSound?.select(selectedSound); closeSoundSettings(); });
+  var total = {{ kpis.total }};
+  var realizados = {{ kpis.concluidos }};
+  function atualizarCard(id, valor){
+    var numero = document.getElementById(id);
+    numero.textContent = valor;
+    var card = numero.closest('.kpi-card');
+    if(card && card.dataset.autoHide === 'true') card.hidden = Number(valor) === 0;
+  }
+  atualizarCard('kpi-total', total);
+  atualizarCard('kpi-realizados', realizados);
+  atualizarCard('kpi-pendentes', {{ kpis.pendentes }});
+  atualizarCard('kpi-em-andamento', {{ kpis.em_andamento }});
+  atualizarCard('kpi-compra', {{ kpis.aguardando_compra_material }});
+  atualizarCard('kpi-chegada', {{ kpis.aguardando_chegada_material }});
+  atualizarCard('kpi-recebimento', {{ kpis.recebimento_material }});
+  var activeCardStatus='';
+  var columnFilters=Array.from(document.querySelectorAll('.column-filter-row input'));
+  var filterStateKey='sgm-os-list-filter-state-v3';
+  function saveFilterState(){
+    try{
+      sessionStorage.setItem(filterStateKey,JSON.stringify({
+        columns:columnFilters.map(function(input){return input.value;}),
+        card:activeCardStatus
+      }));
+    }catch(error){}
+  }
+  function restoreFilterState(){
+    try{
+      var state=JSON.parse(sessionStorage.getItem(filterStateKey)||'{}');
+      if(Array.isArray(state.columns)) columnFilters.forEach(function(input,index){input.value=state.columns[index]||'';});
+      var serverStatus=new URLSearchParams(window.location.search).get('status');
+      if(serverStatus){ activeCardStatus=''; return; }
+      activeCardStatus=state.card||'';
+      document.querySelectorAll('.kpi-card').forEach(function(card){card.classList.toggle('active',(card.dataset.cardStatus||'')===activeCardStatus);});
+    }catch(error){}
+  }
+  function normalizeText(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+  function applyTableFilters(){
+    rows.forEach(function(row){
+      var statusOk=!activeCardStatus || activeCardStatus==='todos' || (activeCardStatus==='concluidos' ? ['validada','concluída','concluida'].indexOf(row.dataset.status)>=0 : (activeCardStatus==='pendentes' ? row.dataset.status==='aberta' : row.dataset.status===activeCardStatus));
+      var columnsOk=columnFilters.every(function(input){var wanted=normalizeText(input.value);return !wanted || normalizeText(row.cells[Number(input.dataset.col)].innerText).includes(wanted);});
+      row.style.display=statusOk&&columnsOk?'':'none';
+    });
+  }
+  document.querySelectorAll('.kpi-card').forEach(function(card){card.addEventListener('click',function(){
+    var cardStatus=card.dataset.cardStatus||'';
+    var destino=new URL(window.location.href);
+    destino.searchParams.delete('pagina');
+    destino.searchParams.delete('status');
+    destino.searchParams.delete('view');
+    if(cardStatus==='todos') destino.searchParams.set('view','todos');
+    else if(cardStatus==='pendentes') destino.searchParams.set('status','aberta');
+    else if(cardStatus==='concluidos'){
+      destino.searchParams.set('view','historico');
+      destino.searchParams.set('status','concluída');
+    }
+    else if(cardStatus) destino.searchParams.set('status',cardStatus);
+    try{sessionStorage.removeItem(filterStateKey);}catch(error){}
+    window.location.assign(destino.toString());
+  });});
+  var serverFilterTimer=null;
+  function submitColumnFilters(){
+    var destino=new URL(window.location.href);
+    destino.searchParams.delete('pagina');
+    columnFilters.forEach(function(input){
+      var key=input.name||('f'+input.dataset.col);
+      var value=input.value.trim();
+      if(value) destino.searchParams.set(key,value); else destino.searchParams.delete(key);
+    });
+    window.location.assign(destino.toString());
+  }
+  columnFilters.forEach(function(input){
+    input.addEventListener('input',function(){
+      saveFilterState();
+      clearTimeout(serverFilterTimer);
+      serverFilterTimer=setTimeout(submitColumnFilters,700);
+    });
+    input.addEventListener('keydown',function(event){
+      if(event.key==='Enter'){event.preventDefault();clearTimeout(serverFilterTimer);submitColumnFilters();}
+    });
+  });
+  document.getElementById('applyColumnFilters')?.addEventListener('click',submitColumnFilters);
+  document.getElementById('clearColumnFilters').addEventListener('click',function(){
+    columnFilters.forEach(function(input){input.value='';});
+    saveFilterState();
+    var destino=new URL(window.location.href);
+    destino.searchParams.delete('pagina');
+    columnFilters.forEach(function(input){destino.searchParams.delete(input.name||('f'+input.dataset.col));});
+    window.location.assign(destino.toString());
+  });
+  document.getElementById('clearAllOsFilters')?.addEventListener('click',function(){try{sessionStorage.removeItem(filterStateKey);}catch(error){}});
+  restoreFilterState();
+  applyTableFilters();
+  var printFrame=document.getElementById('osPrintFrame');
+  document.querySelectorAll('.print-os-btn').forEach(function(button){button.addEventListener('click',function(){
+    printFrame.onload=function(){setTimeout(function(){try{printFrame.contentWindow.focus();printFrame.contentWindow.print();}catch(error){window.location.assign(button.dataset.printUrl);}},120);};
+    printFrame.src=button.dataset.printUrl;
+  });});
+  var teamModal=document.getElementById('teamModal'), teamForm=document.getElementById('teamModalForm');
+  var mecanicosFixos={{ (operadores_mecanicos or ['Ederson','Gabriel','Marion','Silmar','Toni','William','Mauri','Tiago','Vitor','Terceirizado mec','maurizinho'])|tojson }};
+  var eletricistasFixos={{ (operadores_eletricistas or ['Alex Sandro','Jonatan','Arno','Alan','Terceirizado eletrico','Lucas','Tiago'])|tojson }};
+  var operadoresEquipeUrl='{{ url_for("os.operadores_equipe_salvar") }}';
+  function normalizarTexto(valor){return (valor||'').toString().trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+  function setTeamHelp(texto){var help=document.getElementById('teamModeHelp');if(help) help.textContent=texto;}
+  function esconderLinhaAdicionar(){
+    var row=document.getElementById('teamAddRow');
+    if(row) row.hidden=true;
+    var nome=document.getElementById('teamNewOperatorName');
+    if(nome) nome.value='';
+  }
+  function toggleTeamEditActions(show){
+    document.querySelectorAll('.team-edit-action').forEach(function(button){button.hidden=!show;});
+    esconderLinhaAdicionar();
+    teamForm.classList.remove('mode-remove');
+    setTeamHelp('Clique nos operadores para selecionar ou desmarcar.');
+  }
+  function closeTeamModal(){teamModal.hidden=true;toggleTeamEditActions(false);}
+  function equipePorNome(nome,equipeAtual){
+    var chave=normalizarTexto(nome);
+    var emMecanicos=mecanicosFixos.some(function(item){return normalizarTexto(item)===chave;});
+    var emEletricistas=eletricistasFixos.some(function(item){return normalizarTexto(item)===chave;});
+    var equipeChave=normalizarTexto(equipeAtual);
+    if(emEletricistas && !emMecanicos) return 'eletricista';
+    if(emMecanicos && !emEletricistas) return 'mecânico';
+    if(equipeChave.indexOf('eletricista')>=0 && equipeChave.indexOf('mecanico')<0) return 'eletricista';
+    return 'mecânico';
+  }
+  function addFixedOperator(nome,equipe,checked){
+    nome=(nome||'').trim();
+    equipe=(equipe||'mecânico').trim();
+    if(!nome) return false;
+    var chave=normalizarTexto(nome);
+    var existente=Array.from(teamForm.querySelectorAll('input[name="tecnicos"]')).find(function(input){return normalizarTexto(input.value)===chave;});
+    if(existente){
+      existente.checked=checked!==false;
+      existente.disabled=false;
+      delete existente.dataset.removed;
+      var existingLabel=existente.closest('label');
+      if(existingLabel){existingLabel.hidden=false;existingLabel.classList.remove('team-operator-removed');}
+      return true;
+    }
+    var section=normalizarTexto(equipe).indexOf('eletric')>=0 ? document.getElementById('teamEletricistasList') : document.getElementById('teamMecanicosList');
+    if(!section) return addCustomOperator(nome,equipe,checked);
+    var label=document.createElement('label');
+    var input=document.createElement('input');
+    input.type='checkbox';
+    input.name='tecnicos';
+    input.value=nome;
+    input.dataset.equipe=equipe;
+    input.checked=checked!==false;
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' '+nome));
+    section.appendChild(label);
+    if(normalizarTexto(equipe).indexOf('eletric')>=0){
+      eletricistasFixos.push(nome);
+    }else{
+      mecanicosFixos.push(nome);
+    }
+    return true;
+  }
+  function addCustomOperator(nome,equipe,checked){
+    nome=(nome||'').trim();
+    equipe=(equipe||'mecânico').trim();
+    if(!nome) return false;
+    var chave=normalizarTexto(nome);
+    var existente=Array.from(teamForm.querySelectorAll('input[name="tecnicos"]')).find(function(input){return normalizarTexto(input.value)===chave;});
+    if(existente){existente.checked=checked!==false;return true;}
+    var list=document.getElementById('teamCustomList');
+    var label=document.createElement('label');
+    var input=document.createElement('input');
+    input.type='checkbox';
+    input.name='tecnicos';
+    input.value=nome;
+    input.dataset.equipe=equipe;
+    input.checked=checked!==false;
+    input.dataset.custom='1';
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' '+nome));
+    var small=document.createElement('small');
+    small.textContent=equipe;
+    label.appendChild(small);
+    list.appendChild(label);
+    return true;
+  }
+  async function removerOperadorGlobal(nome){
+    var body=new URLSearchParams();
+    body.set('acao','remover');
+    body.set('nome',nome);
+    var response=await fetch(operadoresEquipeUrl,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});
+    var data=await response.json().catch(function(){return {};});
+    if(!response.ok || !data.ok) throw new Error(data.message||'Não foi possível remover o operador.');
+    var chave=normalizarTexto(nome);
+    mecanicosFixos=mecanicosFixos.filter(function(item){return normalizarTexto(item)!==chave;});
+    eletricistasFixos=eletricistasFixos.filter(function(item){return normalizarTexto(item)!==chave;});
+    teamForm.querySelectorAll('input[name="tecnicos"]').forEach(function(input){
+      if(normalizarTexto(input.value)!==chave) return;
+      var label=input.closest('label');
+      input.checked=false;
+      input.disabled=true;
+      input.dataset.removed='1';
+      if(label) label.remove();
+    });
+    return data;
+  }
+  document.querySelectorAll('.team-picker-btn').forEach(function(button){button.addEventListener('click',function(){
+    teamForm.action=button.dataset.action;
+    document.getElementById('teamModalOs').textContent=button.dataset.os;
+    var selected=(button.dataset.tecnicos||'').split(',').map(function(v){return v.trim();}).filter(Boolean);
+    var equipeAtual=button.dataset.equipe||'';
+    var matched={};
+    document.getElementById('teamCustomList').innerHTML='';
+    esconderLinhaAdicionar();
+    teamForm.querySelectorAll('.team-modal-columns input[name="tecnicos"]').forEach(function(input){
+      var marcar=selected.some(function(nome){return normalizarTexto(nome)===normalizarTexto(input.value);});
+      var label=input.closest('label');
+      if(label){label.hidden=false;label.classList.remove('team-operator-removed');}
+      delete input.dataset.removed;
+      input.disabled=false;
+      input.checked=marcar;
+      if(marcar) matched[normalizarTexto(input.value)]=true;
+    });
+    selected.forEach(function(nome){
+      if(!matched[normalizarTexto(nome)]) addCustomOperator(nome,equipePorNome(nome,equipeAtual),true);
+    });
+    toggleTeamEditActions(false);
+    teamModal.hidden=false;
+  });});
+  document.getElementById('teamModalClose').addEventListener('click',closeTeamModal);
+  document.getElementById('teamModalCancel').addEventListener('click',closeTeamModal);
+  document.getElementById('teamModalEdit').addEventListener('click',function(){toggleTeamEditActions(true);});
+  document.getElementById('teamModalAdd').addEventListener('click',function(){
+    var row=document.getElementById('teamAddRow');
+    row.hidden=false;
+    setTeamHelp('Digite o nome do novo operador, escolha a equipe e clique em Adicionar operador.');
+    document.getElementById('teamNewOperatorName').focus();
+  });
+  document.getElementById('teamConfirmAdd').addEventListener('click',async function(){
+    var nome=document.getElementById('teamNewOperatorName').value;
+    var equipe=document.getElementById('teamNewOperatorTeam').value;
+    if(!nome.trim()){
+      setTeamHelp('Digite o nome do operador antes de adicionar.');
+      document.getElementById('teamNewOperatorName').focus();
+      return;
+    }
+    try{
+      var body=new URLSearchParams();
+      body.set('nome',nome.trim());
+      body.set('equipe',equipe);
+      var response=await fetch(operadoresEquipeUrl,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body.toString()});
+      var data=await response.json().catch(function(){return {};});
+      if(!response.ok || !data.ok) throw new Error(data.message||'Não foi possível salvar o operador.');
+      addFixedOperator(data.nome||nome,data.equipe||equipe,true);
+      document.getElementById('teamNewOperatorName').value='';
+      setTeamHelp('Operador salvo na lista geral. Ele aparecerá nos próximos chamados. Clique em Salvar para gravar nesta O.S.');
+      document.getElementById('teamNewOperatorName').focus();
+    }catch(error){
+      setTeamHelp(error.message||'Erro ao salvar operador.');
+      if(!addCustomOperator(nome,equipe,true)) document.getElementById('teamNewOperatorName').focus();
+    }
+  });
+  document.getElementById('teamNewOperatorName').addEventListener('keydown',function(event){
+    if(event.key==='Enter'){event.preventDefault();document.getElementById('teamConfirmAdd').click();}
+  });
+  document.getElementById('teamModalRemoveSelected').addEventListener('click',async function(){
+    var checked=Array.from(teamForm.querySelectorAll('input[name="tecnicos"]:checked'));
+    if(!checked.length){
+      teamForm.classList.add('mode-remove');
+      setTeamHelp('Marque um ou mais operadores e clique em Remover.');
+      return;
+    }
+    if(!confirm('Remover o(s) operador(es) selecionado(s) da lista geral de Mecânicos e Eletricistas?')) return;
+    try{
+      for(var i=0;i<checked.length;i++) await removerOperadorGlobal(checked[i].value);
+      teamForm.classList.remove('mode-remove');
+      setTeamHelp('Operador removido da lista geral. Ele não aparecerá nos próximos chamados.');
+    }catch(error){
+      setTeamHelp(error.message||'Erro ao remover operador.');
+    }
+  });
+  teamModal.addEventListener('click',function(event){if(event.target===teamModal)closeTeamModal();});
+  teamForm.addEventListener('submit',function(){
+    var checked=Array.from(teamForm.querySelectorAll('input[name="tecnicos"]:checked:not([data-removed="1"])'));
+    var hidden=document.getElementById('teamHiddenInputs');
+    hidden.innerHTML='';
+    Array.from(new Set(checked.map(function(input){return input.dataset.equipe;}).filter(Boolean))).forEach(function(equipe){
+      var input=document.createElement('input');
+      input.type='hidden';
+      input.name='equipes';
+      input.value=equipe;
+      hidden.appendChild(input);
+    });
+  });
+  var selecionarTodos = document.getElementById('selecionarTodos');
+  if(selecionarTodos) selecionarTodos.addEventListener('change', function(){
+    document.querySelectorAll('.check-os').forEach(function(item){ item.checked = selecionarTodos.checked; });
+    sincronizarEquipe();
+  });
+  document.querySelectorAll('.check-os').forEach(function(item){ item.addEventListener('change', sincronizarEquipe); });
+  function sincronizarEquipe(){
+    document.querySelectorAll('[form="form-equipe-lote"][type="hidden"]').forEach(function(hidden){
+      var check = document.querySelector('.check-os[value="' + hidden.value + '"]');
+      hidden.disabled = !check || !check.checked;
+    });
+  }
+  window.confirmarConclusao = function(){
+    var quantidade = document.querySelectorAll('.check-os:checked').length;
+    if (!quantidade) { alert('Selecione pelo menos um chamado.'); return false; }
+    return confirm('Marcar ' + quantidade + ' chamado(s) como concluído(s)?');
+  };
+  window.confirmarEquipe = function(){
+    sincronizarEquipe();
+    if (!document.querySelector('.check-os:checked')) { alert('Selecione pelo menos um chamado.'); return false; }
+    if (!document.querySelector('select[form="form-equipe-lote"]').value) { alert('Escolha Eletricista ou Mecânico.'); return false; }
+    return true;
+  };
+
+  var profissionais = {
+    'mecânico': mecanicosFixos,
+    'eletricista': eletricistasFixos
+  };
+  function preencherProfissionais(equipeSelect, tecnicoSelect, selecionado){
+    var nomes = profissionais[equipeSelect.value] || [];
+    tecnicoSelect.innerHTML = '<option value="">Selecione o profissional</option>';
+    nomes.forEach(function(nome){
+      var opt = document.createElement('option');
+      opt.value = nome; opt.textContent = nome;
+      if (nome === selecionado) opt.selected = true;
+      tecnicoSelect.appendChild(opt);
+    });
+    tecnicoSelect.style.display = nomes.length ? '' : 'none';
+  }
+  var equipeLote = document.querySelector('select[name="equipe"][form="form-equipe-lote"]');
+  var tecnicoLote = document.getElementById('tecnico-equipe-lote');
+  if(equipeLote && tecnicoLote) equipeLote.addEventListener('change', function(){ preencherProfissionais(equipeLote, tecnicoLote, ''); });
+  document.querySelectorAll('.team-form').forEach(function(form){
+    var equipe = form.querySelector('select[name="equipe"]');
+    var tecnico = form.querySelector('.tecnico-linha');
+    preencherProfissionais(equipe, tecnico, tecnico.dataset.selecionado || '');
+    equipe.addEventListener('change', function(){ preencherProfissionais(equipe, tecnico, ''); });
+  });
+
+  var chartTipos = null, chartResponsaveis = null;
+  window.abrirUploadOs=function(){document.getElementById('scanUploadModal').classList.add('open');};
+  window.fecharUploadOs=function(){document.getElementById('scanUploadModal').classList.remove('open');};
+  window.abrirHistoricoOs=function(){var modal=document.getElementById('scanHistoryModal'),frame=document.getElementById('scanHistoryFrame');fecharUploadOs();if(!frame.src)frame.src='{{ url_for("os.digitalizadas", embedded=1) }}';modal.classList.add('open');};
+  window.fecharHistoricoOs=function(){document.getElementById('scanHistoryModal').classList.remove('open');};
+  var scanModal=document.getElementById('scanUploadModal'), scanZone=document.getElementById('scanDropZone'), scanInput=document.getElementById('scanFiles'), scanSummary=document.getElementById('scanFileSummary');
+  if(scanModal) scanModal.addEventListener('click',function(e){if(e.target===scanModal)fecharUploadOs();});
+  if(scanInput) scanInput.addEventListener('change',function(){var n=scanInput.files.length;scanSummary.textContent=n?n+' arquivo'+(n>1?'s':'')+' selecionado'+(n>1?'s':''):'Nenhum arquivo selecionado';});
+  var refreshDrive=document.getElementById('refreshDriveLinks');
+  if(refreshDrive) refreshDrive.addEventListener('click',function(){
+    if(refreshDrive.classList.contains('loading')) return;
+    refreshDrive.classList.add('loading');
+    refreshDrive.title='Atualizando links do Google Drive...';
+    fetch('{{ url_for("os.sincronizar_digitalizadas_drive") }}', {
+      method:'POST', credentials:'same-origin', headers:{'X-Requested-With':'XMLHttpRequest'}
+    }).then(function(resp){
+      return resp.json().then(function(data){ if(!resp.ok || !data.ok) throw new Error(data.message || 'Falha ao atualizar'); return data; });
+    }).then(function(data){
+      refreshDrive.title=data.message || 'Links atualizados';
+      window.location.reload();
+    }).catch(function(error){
+      refreshDrive.classList.remove('loading');
+      refreshDrive.title='Tentar atualizar novamente';
+      window.alert(error.message || 'Não foi possível atualizar os links do Drive.');
+    });
+  });
+
+  function horasEntre(a,b){
+    var ia = Date.parse(a), ib = Date.parse(b);
+    return Number.isFinite(ia) && Number.isFinite(ib) && ib >= ia ? (ib-ia)/3600000 : null;
+  }
+  function calcularMetricas(){
+    var equipamento = document.querySelector('[name="equipamento_id"]').value;
+    var mttr = document.getElementById('kpi-mttr'), mtbf = document.getElementById('kpi-mtbf');
+    if (!equipamento) { mttr.textContent='--'; mtbf.textContent='--'; return; }
+    var hist = rows.filter(function(r){ return r.dataset.equipamento === equipamento; })
+                   .sort(function(a,b){ return Date.parse(a.dataset.abertura)-Date.parse(b.dataset.abertura); });
+    var reparos = hist.map(function(r){ return horasEntre(r.dataset.abertura,r.dataset.termino); }).filter(function(v){ return v !== null; });
+    mttr.textContent = reparos.length ? (reparos.reduce(function(a,b){return a+b;},0)/reparos.length).toFixed(1)+' h' : '--';
+    var intervalos=[];
+    for(var i=0;i<hist.length-1;i++){
+      var h=horasEntre(hist[i].dataset.termino,hist[i+1].dataset.abertura);
+      if(h!==null) intervalos.push(h/24);
+    }
+    mtbf.textContent = intervalos.length ? (intervalos.reduce(function(a,b){return a+b;},0)/intervalos.length).toFixed(1)+' dias' : 'Histórico curto';
+  }
+  function montarGraficos(){
+    if (typeof Chart === 'undefined') return;
+    var tipos={}, responsaveis={};
+    rows.forEach(function(r){
+      var tipo=(r.dataset.tipo||'Outros'); tipos[tipo]=(tipos[tipo]||0)+1;
+      var resp=(r.dataset.responsavel||'Não atribuído'); responsaveis[resp]=(responsaveis[resp]||0)+1;
+    });
+    if(chartTipos) chartTipos.destroy(); if(chartResponsaveis) chartResponsaveis.destroy();
+    chartTipos=new Chart(document.getElementById('chartTipos'),{type:'pie',data:{labels:Object.keys(tipos).map(function(v){return v.charAt(0).toUpperCase()+v.slice(1);}),datasets:[{data:Object.values(tipos),backgroundColor:['#3b82f6','#ef4444','#64748b','#8b5cf6'],borderColor:'#0f1b2d'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8'}}}}});
+    chartResponsaveis=new Chart(document.getElementById('chartResponsaveis'),{type:'bar',data:{labels:Object.keys(responsaveis),datasets:[{data:Object.values(responsaveis),backgroundColor:'#6366f1'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#94a3b8'}},y:{beginAtZero:true,ticks:{color:'#94a3b8',precision:0}}}}});
+  }
+})();
+</script>
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

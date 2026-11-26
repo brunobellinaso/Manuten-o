@@ -1,0 +1,441 @@
+{% extends 'base.html' %}
+{% block title %}Designer de Etiqueta — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+.designer-wrap { display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start; }
+
+/* Canvas de edição visual (zoom ×2.83 sobre 75×44mm@96dpi) */
+#label-stage {
+  position:relative;
+  width:708px; height:416px;
+  background:#fff;
+  border:2px solid #334155;
+  border-radius:4px;
+  box-shadow:0 4px 24px #0002;
+  overflow:hidden;
+  user-select:none;
+}
+/* Canvas oculto de render — tamanho real ZPL em dots */
+#zpl-canvas { display:none; }
+
+.el {
+  position:absolute; cursor:move; box-sizing:border-box;
+  border:1.5px dashed transparent; border-radius:3px;
+  display:flex; align-items:flex-start; justify-content:flex-start;
+  overflow:hidden;
+}
+.el:hover,.el.active { border-color:#3b82f6; }
+.el .rh {
+  position:absolute; width:12px; height:12px;
+  background:#3b82f6; border-radius:2px; z-index:10; display:none;
+}
+.el:hover .rh,.el.active .rh { display:block; }
+.rh.nw{top:-5px;left:-5px;cursor:nw-resize}
+.rh.ne{top:-5px;right:-5px;cursor:ne-resize}
+.rh.sw{bottom:-5px;left:-5px;cursor:sw-resize}
+.rh.se{bottom:-5px;right:-5px;cursor:se-resize}
+
+#el-qr img,#el-logo img { width:100%;height:100%;object-fit:contain; }
+.el-text { width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
+
+.hint { font-size:.75rem;color:#64748b;margin-top:.4rem;text-align:center; }
+
+.panel { flex:1;min-width:240px;max-width:320px;display:flex;flex-direction:column;gap:.8rem; }
+.pc { background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:1rem; }
+.pc h4 { margin:0 0 .6rem;font-size:.82rem;color:#334155;font-weight:700;text-transform:uppercase;letter-spacing:.04em; }
+.eb { display:block;width:100%;text-align:left;padding:.4rem .7rem;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;cursor:pointer;font-size:.82rem;margin-bottom:.3rem; }
+.eb:hover,.eb.sel { background:#eff6ff;border-color:#93c5fd; }
+.pr { display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem;font-size:.8rem; }
+.pr label { width:72px;color:#64748b;flex-shrink:0; }
+.pr input[type=range]{flex:1}
+.pr input[type=number]{width:56px}
+.pr input[type=color]{width:36px;height:26px;padding:1px 2px;border:1px solid #cbd5e1;border-radius:4px}
+.tb { padding:.3rem .7rem;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;font-size:.8rem; }
+.tb.on { background:#dbeafe;border-color:#93c5fd;color:#1d4ed8; }
+.bd { width:100%;padding:.6rem;border-radius:8px;border:none;cursor:pointer;font-size:.88rem;font-weight:600;margin-bottom:.4rem; }
+.bd.z { background:#1d4ed8;color:#fff; } .bd.z:hover{background:#1e40af}
+.bd.p { background:#0f766e;color:#fff; } .bd.p:hover{background:#0d6562}
+.bd.s { background:#f8fafc;color:#334155;border:1px solid #e2e8f0; } .bd.s:hover{background:#f1f5f9}
+.bd.r { background:#fff;color:#dc2626;border:1px solid #fca5a5; } .bd.r:hover{background:#fef2f2}
+
+#send-status { font-size:.82rem;text-align:center;min-height:1.4rem;color:#0f766e; }
+
+@media print {
+  body * { visibility:hidden !important; }
+  #label-stage,#label-stage * { visibility:visible !important; }
+  #label-stage {
+    position:fixed !important;top:0;left:0;
+    width:75mm !important;height:44mm !important;
+    border:none !important;box-shadow:none !important;
+  }
+  .el { border:none !important; }
+  .rh { display:none !important; }
+  @page { size:75mm 44mm;margin:0; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header no-print">
+  <div>
+    <h2>🏷 Designer de Etiqueta</h2>
+    <div style="color:#64748b;font-size:.85rem">{{ eq.codigo|cod_curto }} — {{ eq.nome }}</div>
+  </div>
+  <a href="{{ url_for('qr.etiquetas') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="designer-wrap">
+
+  <!-- ══ STAGE VISUAL ══ -->
+  <div>
+    <div id="label-stage">
+
+      <div class="el" id="el-qr" data-key="qr">
+        <img id="img-qr" src="data:image/png;base64,{{ qr_b64 }}" alt="QR" crossorigin="anonymous">
+        <div class="rh nw"></div><div class="rh ne"></div><div class="rh sw"></div><div class="rh se"></div>
+      </div>
+
+      <div class="el" id="el-logo" data-key="logo">
+        <img id="img-logo" src="{{ url_for('static', filename='img/logo_screw.png') }}" alt="Logo" crossorigin="anonymous">
+        <div class="rh nw"></div><div class="rh ne"></div><div class="rh sw"></div><div class="rh se"></div>
+      </div>
+
+      <div class="el" id="el-codigo" data-key="codigo">
+        <span class="el-text" id="span-codigo-stage"></span>
+        <div class="rh nw"></div><div class="rh ne"></div><div class="rh sw"></div><div class="rh se"></div>
+      </div>
+
+
+    </div>
+    <div class="hint">Arraste para mover · Cantos azuis para redimensionar · <kbd>Ctrl+P</kbd> para imprimir</div>
+  </div>
+
+  <!-- Canvas oculto — renderiza bitmap para ZPL -->
+  <canvas id="zpl-canvas" width="600" height="352"></canvas>
+
+  <!-- ══ PAINEL ══ -->
+  <div class="panel">
+
+    <div class="pc">
+      <h4>Elemento</h4>
+      <button class="eb" data-el="el-qr">🔲 QR Code</button>
+      <button class="eb" data-el="el-logo">🌿 Logo Screw</button>
+      <button class="eb" data-el="el-codigo">🔢 Código</button>
+    </div>
+
+    <div class="pc">
+      <h4>Propriedades</h4>
+      <div id="props-text" style="display:none">
+        <div class="pr">
+          <label>Tamanho</label>
+          <input type="range" id="p-fs" min="8" max="72" step="1">
+          <input type="number" id="p-fs-n" min="8" max="72" style="width:48px">px
+        </div>
+        <div class="pr"><label>Cor</label><input type="color" id="p-color"></div>
+        <div class="pr"><label>Negrito</label><button class="tb" id="p-bold">B</button></div>
+      </div>
+      <div class="pr"><label>Visível</label><button class="tb on" id="p-vis">Sim</button></div>
+      <div class="pr">
+        <label>X</label><input type="number" id="p-x" style="width:56px">
+        <label style="width:auto">Y</label><input type="number" id="p-y" style="width:56px">
+      </div>
+      <div class="pr">
+        <label>Larg</label><input type="number" id="p-w" style="width:56px">
+        <label style="width:auto">Alt</label><input type="number" id="p-h" style="width:56px">
+      </div>
+      <div style="color:#94a3b8;font-size:.78rem;margin-top:.2rem" id="p-hint">Selecione um elemento.</div>
+    </div>
+
+    <div class="pc">
+      <h4>Ações</h4>
+      <button class="bd z" onclick="enviarZebra()">🖨 Enviar à Zebra</button>
+      <button class="bd p" onclick="window.print()">🖨 Imprimir (Ctrl+P)</button>
+      <button class="bd s" onclick="salvar()">💾 Salvar (este equip.)</button>
+      <button class="bd" style="background:#7c3aed;color:#fff;margin-bottom:.4rem" onclick="aplicarATodos()">🌐 Aplicar a todos</button>
+      <button class="bd r" onclick="resetar()">↺ Restaurar padrão</button>
+      <div id="send-status"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function extrairTag(cod) {
+  return String(cod).split('-')[0].trim();
+}
+
+// ── Textos reais do equipamento
+const EQ_TEXTS = {
+  codigo: extrairTag({{ eq.codigo | tojson }}),
+};
+
+// Preenche o span do stage com o número extraído
+document.getElementById('span-codigo-stage').textContent = EQ_TEXTS.codigo;
+
+// ── Dimensões
+const SW = 708, SH = 416;   // stage (visual)
+const CW = 600, CH = 352;   // canvas ZPL dots
+
+// ── Layout padrão em px do stage
+const DEFAULTS = {
+  qr:     {x:10,  y:10,  w:200, h:200, vis:true},
+  logo:   {x:10,  y:330, w:130, h:70,  vis:true},
+  codigo: {x:220, y:10,  w:460, h:56,  vis:true, fs:38, color:'#0f172a', bold:true},
+};
+
+const SKEY = 'sgm_lyt_{{ eq.id }}';
+let lyt = JSON.parse(JSON.stringify(DEFAULTS));
+let selKey = null;
+
+// ── Aplicar layout ao stage
+function applyLyt() {
+  for (const [k, c] of Object.entries(lyt)) {
+    const el = document.getElementById('el-' + k);
+    if (!el) continue;
+    el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;` +
+      `display:${c.vis?'flex':'none'};` +
+      (c.fs    ? `font-size:${c.fs}px;`      : '') +
+      (c.color ? `color:${c.color};` : '') +
+      (c.bold  !== undefined ? `font-weight:${c.bold?800:400};` : '') +
+      'text-transform:uppercase;' +
+      'position:absolute;cursor:move;box-sizing:border-box;border:1.5px dashed transparent;border-radius:3px;overflow:hidden;align-items:flex-start;justify-content:flex-start;';
+    if (selKey === k) el.classList.add('active');
+  }
+}
+
+async function loadLyt() {
+  try {
+    const s = localStorage.getItem(SKEY);
+    if (s) {
+      lyt = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), JSON.parse(s));
+      applyLyt();
+      return;
+    }
+  } catch(e) {}
+  // Sem layout local — tenta o padrão global do servidor
+  try {
+    const resp = await fetch('/qr/layout-global', {credentials:'same-origin'});
+    const data = await resp.json();
+    if (data.ok && data.layout) {
+      lyt = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), data.layout);
+      applyLyt();
+      return;
+    }
+  } catch(e) {}
+  applyLyt();
+}
+
+function salvar() {
+  localStorage.setItem(SKEY, JSON.stringify(lyt));
+  toast('💾 Layout salvo para este equipamento!');
+}
+
+async function resetar() {
+  if (!confirm('Remover personalização deste equipamento e usar o padrão global?')) return;
+  localStorage.removeItem(SKEY);
+  lyt = JSON.parse(JSON.stringify(DEFAULTS));
+  try {
+    const resp = await fetch('/qr/layout-global', {credentials:'same-origin'});
+    const data = await resp.json();
+    if (data.ok && data.layout) {
+      lyt = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), data.layout);
+      applyLyt();
+      toast('↺ Usando layout padrão global.');
+      return;
+    }
+  } catch(e) {}
+  applyLyt();
+  toast('↺ Layout padrão restaurado.');
+}
+
+async function aplicarATodos() {
+  if (!confirm('Salvar este layout como padrão para TODOS os equipamentos?\n\nEquipamentos com layout individual salvo localmente continuarão usando o próprio.')) return;
+  const st = document.getElementById('send-status');
+  st.style.color = '#64748b'; st.textContent = 'Salvando layout global…';
+  try {
+    const resp = await fetch('/qr/layout-global', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      body: JSON.stringify(lyt)
+    });
+    const data = await resp.json();
+    if (data.ok) { st.style.color = '#0f766e'; st.textContent = '✓ Layout salvo como padrão global!'; }
+    else { st.style.color = '#dc2626'; st.textContent = 'Erro: ' + data.erro; }
+  } catch(e) {
+    st.style.color = '#dc2626'; st.textContent = 'Erro: ' + e.message;
+  }
+}
+
+// ── Selecionar
+function selectEl(k) {
+  selKey = k;
+  document.querySelectorAll('.el').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.eb').forEach(b=>b.classList.remove('sel'));
+  document.getElementById('p-hint').style.display = k ? 'none' : '';
+  if (!k) return;
+  document.getElementById('el-'+k)?.classList.add('active');
+  document.querySelector(`.eb[data-el="el-${k}"]`)?.classList.add('sel');
+  refreshProps();
+}
+function refreshProps() {
+  const c = lyt[selKey]; if(!c) return;
+  const isText = ['codigo'].includes(selKey);
+  document.getElementById('props-text').style.display = isText ? '' : 'none';
+  document.getElementById('p-vis').textContent = c.vis ? 'Sim' : 'Não';
+  document.getElementById('p-vis').className   = 'tb' + (c.vis ? ' on' : '');
+  document.getElementById('p-x').value = Math.round(c.x);
+  document.getElementById('p-y').value = Math.round(c.y);
+  document.getElementById('p-w').value = Math.round(c.w);
+  document.getElementById('p-h').value = Math.round(c.h);
+  if (isText) {
+    document.getElementById('p-fs').value   = c.fs||16;
+    document.getElementById('p-fs-n').value = c.fs||16;
+    document.getElementById('p-color').value= c.color||'#000000';
+    document.getElementById('p-bold').className = 'tb'+(c.bold?' on':'');
+  }
+}
+
+// ── Controles painel
+document.querySelectorAll('.eb').forEach(b=>b.addEventListener('click',()=>selectEl(b.dataset.el.replace('el-',''))));
+document.getElementById('p-vis').addEventListener('click',()=>{if(!selKey)return;lyt[selKey].vis=!lyt[selKey].vis;applyLyt();refreshProps();});
+document.getElementById('p-bold').addEventListener('click',()=>{if(!selKey)return;lyt[selKey].bold=!lyt[selKey].bold;applyLyt();refreshProps();});
+['p-fs','p-fs-n'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{
+  if(!selKey)return; lyt[selKey].fs=+e.target.value;
+  document.getElementById('p-fs').value=e.target.value;
+  document.getElementById('p-fs-n').value=e.target.value;
+  applyLyt();
+}));
+document.getElementById('p-color').addEventListener('input',e=>{if(!selKey)return;lyt[selKey].color=e.target.value;applyLyt();});
+['p-x','p-y','p-w','p-h'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{
+  if(!selKey)return; lyt[selKey][id.replace('p-','')]=+e.target.value; applyLyt();
+}));
+
+// ── Drag & Resize
+(()=>{
+  const stage=document.getElementById('label-stage');
+  let drag=false,rsz=false,dir='',el,key,sx,sy,sl,st,sw,sh;
+  stage.addEventListener('mousedown',e=>{
+    const t=e.target.closest('.el'); if(!t){selectEl(null);return;}
+    key=t.dataset.key; selectEl(key); el=t;
+    const h=e.target.closest('.rh');
+    if(h){rsz=true;dir=[...h.classList].find(c=>c!=='rh');}else{drag=true;}
+    const c=lyt[key]; sx=e.clientX;sy=e.clientY;sl=c.x;st=c.y;sw=c.w;sh=c.h;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!drag&&!rsz)return;
+    const dx=e.clientX-sx,dy=e.clientY-sy,c=lyt[key];
+    if(drag){
+      c.x=Math.max(0,Math.min(SW-sw,sl+dx));
+      c.y=Math.max(0,Math.min(SH-sh,st+dy));
+    } else {
+      if(dir.includes('e'))c.w=Math.max(24,sw+dx);
+      if(dir.includes('s'))c.h=Math.max(16,sh+dy);
+      if(dir.includes('w')){c.w=Math.max(24,sw-dx);c.x=sl+(sw-c.w);}
+      if(dir.includes('n')){c.h=Math.max(16,sh-dy);c.y=st+(sh-c.h);}
+    }
+    applyLyt(); refreshProps();
+  });
+  document.addEventListener('mouseup',()=>{drag=false;rsz=false;});
+})();
+
+// ── Render bitmap → ZPL GRF (WYSIWYG)
+async function renderBitmap() {
+  const cvs = document.getElementById('zpl-canvas');
+  const ctx = cvs.getContext('2d');
+  const sX = CW / SW, sY = CH / SH;   // 600/708, 352/416
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, CW, CH);
+
+  const ordem = ['logo','qr','codigo'];
+  for (const k of ordem) {
+    const c = lyt[k]; if (!c || !c.vis) continue;
+    const x=Math.round(c.x*sX), y=Math.round(c.y*sY);
+    const w=Math.round(c.w*sX), h=Math.round(c.h*sY);
+
+    if (k === 'qr') {
+      const img = document.getElementById('img-qr');
+      ctx.drawImage(img, x, y, w, h);
+    } else if (k === 'logo') {
+      const img = document.getElementById('img-logo');
+      ctx.drawImage(img, x, y, w, h);
+    } else {
+      const fs = Math.round((c.fs||16) * sX);
+      ctx.font = `${c.bold?'bold ':''} ${fs}px Arial,sans-serif`;
+      ctx.textBaseline = 'top';
+      const txt = (EQ_TEXTS[k] || '').toUpperCase();
+      ctx.save();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.fillStyle = '#000';
+      ctx.fillText(txt, x, y);
+      ctx.restore();
+    }
+  }
+
+  // Converter para ZPL GRF (monochrome)
+  const id = ctx.getImageData(0, 0, CW, CH);
+  const bpr = Math.ceil(CW / 8);
+  let hex = '';
+  for (let row = 0; row < CH; row++) {
+    for (let bi = 0; bi < bpr; bi++) {
+      let b = 0;
+      for (let bit = 0; bit < 8; bit++) {
+        const px = bi*8+bit;
+        if (px < CW) {
+          const i = (row*CW+px)*4;
+          const luma = 0.299*id.data[i] + 0.587*id.data[i+1] + 0.114*id.data[i+2];
+          if (luma < 128) b |= (0x80 >> bit);
+        }
+      }
+      hex += b.toString(16).padStart(2,'0').toUpperCase();
+    }
+  }
+  const total = bpr * CH;
+  return `^XA^LH0,0^PW${CW}^LL${CH}^FO0,0^GFA,${total},${total},${bpr},${hex}^FS^XZ`;
+}
+
+async function enviarZebra() {
+  const st = document.getElementById('send-status');
+  st.style.color='#64748b'; st.textContent='Gerando bitmap…';
+  try {
+    const zpl = await renderBitmap();
+    st.textContent='Enviando à impressora…';
+    const resp = await fetch('/qr/imprimir-bitmap', {
+      method:'POST',
+      headers:{'Content-Type':'text/plain; charset=utf-8'},
+      credentials:'same-origin',
+      body: zpl
+    });
+    if (resp.status === 302 || resp.redirected) {
+      st.style.color='#dc2626'; st.textContent='Sessão expirada. Recarregue a página.'; return;
+    }
+    const ct = resp.headers.get('content-type')||'';
+    if (!ct.includes('json')) {
+      st.style.color='#dc2626'; st.textContent=`Erro HTTP ${resp.status} — reinicie o servidor SGM.`; return;
+    }
+    const data = await resp.json();
+    if (data.ok) { st.style.color='#0f766e'; st.textContent='✓ Impresso com sucesso!'; }
+    else { st.style.color='#dc2626'; st.textContent='Erro: '+data.erro; }
+  } catch(e) {
+    st.style.color='#dc2626'; st.textContent='Erro: '+e.message;
+  }
+}
+
+function toast(msg) {
+  let t=document.getElementById('_toast');
+  if(!t){t=document.createElement('div');t.id='_toast';Object.assign(t.style,{
+    position:'fixed',bottom:'1.5rem',right:'1.5rem',background:'#1e293b',color:'#fff',
+    padding:'.6rem 1.2rem',borderRadius:'8px',fontSize:'.85rem',zIndex:9999,
+    transition:'opacity .3s',opacity:'0'
+  });document.body.appendChild(t);}
+  t.textContent=msg;t.style.opacity='1';
+  clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity='0',2200);
+}
+
+loadLyt();
+</script>
+{% endblock %}

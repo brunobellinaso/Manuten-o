@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}Registrar Execução — {{ ordem.numero }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>✓ Registrar Execução — {{ ordem.numero }}</h2>
+  <a href="{{ url_for('os.detalhe', oid=ordem.id) }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="info-box mb-3">
+  <strong>Equipamento:</strong> {{ ordem.eq_codigo|cod_curto }} — {{ ordem.eq_nome }}<br>
+  <strong>Serviço:</strong> {{ ordem.descricao }}
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-row">
+        <div class="form-group col-4">
+          <label>Data de Execução *</label>
+          <input type="date" name="data_execucao" class="form-control"
+                 value="{{ ordem.data_execucao or '' }}" required>
+        </div>
+        <div class="form-group col-4">
+          <label>Custo Total (R$)</label>
+          <input type="number" name="custo" class="form-control" step="0.01" min="0"
+                 value="{{ ordem.custo or 0 }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Descrição da Execução *</label>
+        <textarea name="descricao_execucao" class="form-control" rows="5" required
+                  placeholder="Descreva detalhadamente o que foi feito, procedimentos executados, diagnóstico e solução...">{{ ordem.descricao_execucao or '' }}</textarea>
+      </div>
+
+      <!-- Peças utilizadas -->
+      <div class="form-section-title">Peças / Materiais Utilizados</div>
+      <div id="pecas-lista">
+        <div class="peca-row">
+          <input type="text" name="peca_descricao[]" placeholder="Descrição da peça/material" class="form-control" style="flex:3">
+          <input type="number" name="peca_qtd[]" placeholder="Qtd" class="form-control" step="0.01" min="0" style="flex:1">
+          <input type="text" name="peca_unid[]" placeholder="Un" class="form-control" style="flex:1">
+          <input type="number" name="peca_custo_u[]" placeholder="R$ Unit." class="form-control" step="0.01" min="0" style="flex:1">
+          <button type="button" class="btn btn-sm btn-danger" onclick="removePeca(this)">×</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline" onclick="addPeca()" style="margin-top:.5rem">+ Adicionar Peça</button>
+
+      <!-- Upload de fotos -->
+      <div class="form-section-title" style="margin-top:1.5rem">Fotos de Evidência (opcional)</div>
+      <div class="form-group">
+        <input type="file" name="fotos[]" class="form-control" multiple accept="image/*">
+        <small class="text-muted">Selecione uma ou mais fotos (JPG, PNG, WEBP)</small>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">✓ Registrar Execução</button>
+        <a href="{{ url_for('os.detalhe', oid=ordem.id) }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function addPeca() {
+  const row = document.querySelector('.peca-row').cloneNode(true);
+  row.querySelectorAll('input').forEach(i => i.value = '');
+  document.getElementById('pecas-lista').appendChild(row);
+}
+function removePeca(btn) {
+  const rows = document.querySelectorAll('.peca-row');
+  if (rows.length > 1) btn.closest('.peca-row').remove();
+}
+</script>
+<style>
+.peca-row { display: flex; gap: .5rem; margin-bottom: .5rem; align-items: center; }
+</style>
+{% endblock %}

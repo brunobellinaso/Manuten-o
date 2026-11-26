@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Planta Baixa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🗺 Planta Baixa</h2>
+  {% if g.current_user.papel == 'admin' %}
+  <a href="{{ url_for('planta.upload') }}" class="btn btn-primary">↑ Upload de Planta</a>
+  {% endif %}
+</div>
+
+<div class="card-grid-2">
+  {% for fab in ['Fab 1', 'Fab 2'] %}
+  {% set planta = plantas | selectattr('fabrica', 'equalto', fab) | first %}
+  <div class="card text-center">
+    <div class="card-header">{{ fab }}</div>
+    <div class="card-body">
+      {% if planta %}
+      <a href="{{ url_for('planta.visualizar', fabrica=fab) }}" class="btn btn-primary btn-lg">
+        🗺 Ver Planta
+      </a>
+      {% if g.current_user.papel == 'admin' %}
+      <br><br>
+      <a href="{{ url_for('planta.configurar', fabrica=fab) }}" class="btn btn-outline">
+        ⚙ Configurar Posições
+      </a>
+      {% endif %}
+      {% else %}
+      <p class="text-muted">Nenhuma planta cadastrada.</p>
+      {% if g.current_user.papel == 'admin' %}
+      <a href="{{ url_for('planta.upload') }}" class="btn btn-outline">↑ Fazer Upload</a>
+      {% endif %}
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

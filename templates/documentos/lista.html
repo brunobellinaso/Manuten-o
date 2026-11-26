@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Documentos — {{ eq.codigo|cod_curto }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📄 Documentos — {{ eq.codigo|cod_curto }} {{ eq.nome }}</h2>
+  <div>
+    <a href="{{ url_for('documentos.upload', eid=eq.id) }}" class="btn btn-primary">↑ Enviar</a>
+    <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-secondary">← Equipamento</a>
+  </div>
+</div>
+
+{% set manuais = documentos | selectattr('tipo', 'equalto', 'manual') | list %}
+{% set fotos = documentos | selectattr('tipo', 'equalto', 'foto') | list %}
+
+{% if manuais %}
+<div class="card mb-3">
+  <div class="card-header">Manuais / PDFs</div>
+  <table class="table table-sm">
+    <thead><tr><th>Título</th><th>Revisão</th><th>Data Rev.</th><th>Status</th><th>Enviado por</th><th>Ações</th></tr></thead>
+    <tbody>
+      {% for d in manuais %}
+      <tr {% if d.status=='obsoleto' %}style="opacity:.5"{% endif %}>
+        <td>{{ d.titulo }}</td>
+        <td>{{ d.revisao or '—' }}</td>
+        <td>{{ d.data_revisao|br_date }}</td>
+        <td>
+          {% if d.status=='ativo' %}<span class="badge badge-success">Ativo</span>
+          {% else %}<span class="badge badge-secondary">Obsoleto</span>{% endif %}
+        </td>
+        <td>{{ d.enviado_nome or '—' }}</td>
+        <td>
+          <a href="{{ url_for('documentos.servir_arquivo', subfolder='equipamentos', filename=d.arquivo) }}"
+             target="_blank" class="btn btn-sm btn-outline">📄 Abrir</a>
+          {% if d.status=='ativo' %}
+          <a href="{{ url_for('documentos.upload', eid=eq.id) }}?rev={{ d.id }}" class="btn btn-sm btn-outline">↑ Nova Rev.</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if fotos %}
+<div class="card">
+  <div class="card-header">Fotos do Equipamento</div>
+  <div class="card-body">
+    <div class="foto-gallery">
+      {% for d in fotos %}
+      <div class="foto-item">
+        <a href="{{ url_for('documentos.servir_arquivo', subfolder='equipamentos', filename=d.arquivo) }}" target="_blank">
+          <img src="{{ url_for('documentos.servir_arquivo', subfolder='equipamentos', filename=d.arquivo) }}"
+               class="foto-thumb-lg" alt="{{ d.titulo }}">
+        </a>
+        <div class="foto-caption">{{ d.titulo }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if not documentos %}
+<div class="card">
+  <div class="card-body text-center text-muted" style="padding:3rem">
+    Nenhum documento cadastrado para este equipamento.
+    <br><a href="{{ url_for('documentos.upload', eid=eq.id) }}" class="btn btn-primary" style="margin-top:1rem">↑ Enviar Documento</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

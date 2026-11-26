@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% block title %}Documentos — {{ eq.codigo|cod_curto }} {{ eq.nome }}{% endblock %}
+
+{% block head %}
+<style>
+.doc-page { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.upload-card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.upload-card-header {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .85rem 1.25rem; border-bottom: 1px solid #e2e8f0;
+  font-weight: 700; font-size: .95rem; color: #1e3a8a;
+  background: #eff6ff; border-radius: 10px 10px 0 0;
+}
+.upload-card-body { padding: 1.25rem; }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: .75rem;
+}
+.fg-span2 { grid-column: span 2; }
+.fg-full  { grid-column: 1 / -1; }
+.form-label { display: block; font-size: .78rem; font-weight: 600; color: #475569; margin-bottom: .25rem; }
+.form-label .req { color: #dc2626; }
+
+.drop-zone {
+  border: 2px dashed #cbd5e1; border-radius: 8px;
+  padding: 1.4rem; text-align: center; cursor: pointer;
+  transition: border-color .2s, background .2s;
+  background: #f8fafc; position: relative;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: #3b82f6; background: #eff6ff; }
+.drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.drop-zone-icon { font-size: 1.8rem; margin-bottom: .3rem; }
+.drop-zone-text { font-size: .82rem; color: #64748b; }
+.drop-zone-name { font-size: .82rem; color: #1e40af; font-weight: 600; margin-top: .3rem; display:none; }
+
+.doc-section { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.doc-section-header {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .7rem 1.1rem; border-bottom: 1px solid #e2e8f0;
+  font-weight: 700; font-size: .88rem; cursor: pointer;
+  user-select: none; border-radius: 10px 10px 0 0;
+}
+.doc-section-body.collapsed { display: none; }
+.doc-section-body table { margin: 0; border-radius: 0; }
+
+.ext-chip {
+  display: inline-block; font-size: .67rem; font-weight: 700; letter-spacing: .03em;
+  padding: 1px 6px; border-radius: 4px; text-transform: uppercase;
+}
+.ext-pdf   { background: #fee2e2; color: #991b1b; }
+.ext-img   { background: #dbeafe; color: #1e40af; }
+.ext-xls   { background: #dcfce7; color: #166534; }
+.ext-doc   { background: #ede9fe; color: #5b21b6; }
+.ext-txt   { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+.ext-other { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+.tipo-badge {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: 9999px;
+}
+.tipo-manutencao_externa { background: #fff7ed; color: #c2410c; }
+.tipo-entrega_tecnica    { background: #eff6ff; color: #1d4ed8; }
+.tipo-nota_fiscal        { background: #f0fdf4; color: #166534; }
+.tipo-diagrama_eletrico  { background: #fefce8; color: #854d0e; }
+.tipo-manual             { background: #faf5ff; color: #6b21a8; }
+.tipo-certificado        { background: #f0fdfa; color: #0f766e; }
+.tipo-laudo                   { background: #eef2ff; color: #3730a3; }
+.tipo-laudo_nr13              { background: #fdf4ff; color: #7e22ce; }
+.tipo-procedimento_trabalho   { background: #fff7ed; color: #9a3412; }
+.tipo-procedimento_seguranca  { background: #fdf4ff; color: #7e22ce; }
+.tipo-medicao_nr10            { background: #f0f9ff; color: #0369a1; }
+.tipo-foto                    { background: #fdf2f8; color: #9d174d; }
+.tipo-outro              { background: #f1f5f9; color: #475569; }
+
+.sec-toggle { font-size: .65rem; transition: transform .2s; }
+.sec-toggle.open { transform: rotate(90deg); }
+.count-badge { background: #334155; color: #fff; border-radius: 9999px; padding: 1px 7px; font-size: .7rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>📎 Documentos</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.15rem">
+      <a href="{{ url_for('equipamentos.lista') }}" style="color:#3b82f6">Equipamentos</a> ›
+      <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" style="color:#3b82f6">{{ eq.codigo|cod_curto }} — {{ eq.nome }}</a>
+    </div>
+  </div>
+  <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-outline">← Voltar</a>
+</div>
+
+<div class="doc-page">
+
+{% if pode_upload %}
+<!-- Upload form -->
+<div class="upload-card">
+  <div class="upload-card-header">📤 Novo Documento</div>
+  <div class="upload-card-body">
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-grid">
+
+        <div>
+          <label class="form-label">Categoria <span class="req">*</span></label>
+          <select name="tipo" class="form-control" required>
+            {% for val, label in tipos_doc %}
+            <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="fg-span2">
+          <label class="form-label">Título / Descrição <span class="req">*</span></label>
+          <input type="text" name="titulo" class="form-control" required
+                 placeholder="Ex.: NF Troca Rolamento, Diagrama Painel CC…">
+        </div>
+
+        <div>
+          <label class="form-label">Data do Documento</label>
+          <input type="date" name="data_documento" class="form-control">
+        </div>
+
+        <div class="fg-span2">
+          <label class="form-label">Observações</label>
+          <input type="text" name="observacoes" class="form-control"
+                 placeholder="Informações adicionais (opcional)">
+        </div>
+
+        <div class="fg-full">
+          <label class="form-label">Arquivo <span class="req">*</span></label>
+          <div class="drop-zone" id="dropZone">
+            <input type="file" name="arquivo" id="fileInput" required
+                   accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.gif,.bmp,.webp,.doc,.docx,.odt,.rtf,.xls,.xlsx,.ods,.csv,.txt,.xml">
+            <div class="drop-zone-icon">📂</div>
+            <div class="drop-zone-text">
+              Clique ou arraste o arquivo aqui<br>
+              <small style="color:#94a3b8">PDF · TIFF · JPEG · PNG · DOC · DOCX · XLS · XLSX · CSV · TXT…</small>
+            </div>
+            <div class="drop-zone-name" id="fileNameDisplay"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-top:1rem;gap:.5rem">
+        <button type="reset" class="btn btn-secondary" onclick="resetDropzone()">Limpar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar Documento</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- Document list -->
+{% set ns = namespace(total=0) %}
+{% for _, dg in grupos.items() %}{% set ns.total = ns.total + dg|length %}{% endfor %}
+
+{% if grupos %}
+<div style="font-size:.82rem;color:#64748b;margin-bottom:-.5rem">
+  <strong>{{ ns.total }}</strong> documento(s) &nbsp;·&nbsp;
+  <button onclick="toggleTodos(true)"  style="background:none;border:none;color:#3b82f6;cursor:pointer;font-size:.82rem;padding:0">▼ Expandir</button> /
+  <button onclick="toggleTodos(false)" style="background:none;border:none;color:#3b82f6;cursor:pointer;font-size:.82rem;padding:0">▶ Recolher</button>
+</div>
+
+{% for tipo_val, docs_grupo in grupos.items() %}
+{% set tipo_nome = tipo_labels.get(tipo_val, tipo_val) %}
+<div class="doc-section">
+  <div class="doc-section-header" onclick="toggleSection(this)">
+    <span class="sec-toggle open">▶</span>
+    <span class="tipo-badge tipo-{{ tipo_val }}">{{ tipo_nome }}</span>
+    <span class="count-badge">{{ docs_grupo|length }}</span>
+  </div>
+  <div class="doc-section-body">
+    <table class="table table-hover" style="margin:0;font-size:.83rem">
+      <thead>
+        <tr>
+          <th style="width:50px">Formato</th>
+          <th>Título</th>
+          <th>Nome do arquivo</th>
+          <th>Data doc.</th>
+          <th>Enviado em</th>
+          <th>Por</th>
+          <th>Obs.</th>
+          <th style="width:110px">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for d in docs_grupo %}
+      {% set ext = d.arquivo.rsplit('.', 1)[1].lower() if '.' in d.arquivo else '' %}
+      {% if ext == 'pdf' %}{% set ec = 'ext-pdf' %}
+      {% elif ext in ('jpg','jpeg','png','gif','bmp','webp','tif','tiff') %}{% set ec = 'ext-img' %}
+      {% elif ext in ('xls','xlsx','ods','csv') %}{% set ec = 'ext-xls' %}
+      {% elif ext in ('doc','docx','odt','rtf') %}{% set ec = 'ext-doc' %}
+      {% elif ext in ('txt','xml') %}{% set ec = 'ext-txt' %}
+      {% else %}{% set ec = 'ext-other' %}{% endif %}
+      <tr>
+        <td><span class="ext-chip {{ ec }}">{{ ext or '?' }}</span></td>
+        <td><strong>{{ d.titulo }}</strong></td>
+        <td style="color:#475569;font-size:.78rem">{{ d.nome_original or '—' }}</td>
+        <td>{{ d.data_documento|br_date if d.data_documento else '—' }}</td>
+        <td style="white-space:nowrap">{{ d.criado_em|br_datetime }}</td>
+        <td>{{ d.enviado_nome or '—' }}</td>
+        <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+            title="{{ d.observacoes or '' }}">{{ d.observacoes or '—' }}</td>
+        <td style="white-space:nowrap">
+          <a href="{{ url_for('documentos.servir_arquivo', subfolder='equipamentos', filename=d.arquivo) }}"
+             target="_blank" class="btn btn-sm btn-outline" title="Visualizar">👁</a>
+          <a href="{{ url_for('documentos.download_arquivo', subfolder='equipamentos', filename=d.arquivo) }}"
+             class="btn btn-sm btn-outline" title="Download">⬇</a>
+          {% if session.get('user_papel') in ('admin','manutencao','lider','sgq') %}
+          <form method="POST" action="{{ url_for('documentos.excluir', did=d.id) }}"
+                style="display:inline" onsubmit="return confirm('Remover este documento?')">
+            <button type="submit" class="btn btn-sm btn-danger" title="Remover">✕</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="card">
+  <div class="card-body text-center" style="padding:2.5rem;color:#94a3b8">
+    Nenhum documento cadastrado para este equipamento.
+  </div>
+</div>
+{% endif %}
+
+</div><!-- doc-page -->
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dropZone    = document.getElementById('dropZone');
+const fileInput   = document.getElementById('fileInput');
+const nameDisplay = document.getElementById('fileNameDisplay');
+
+if (fileInput) {
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) showName(fileInput.files[0].name); });
+  dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      showName(e.dataTransfer.files[0].name);
+    }
+  });
+}
+
+function showName(name) {
+  nameDisplay.textContent = '📄 ' + name;
+  nameDisplay.style.display = 'block';
+  dropZone.querySelector('.drop-zone-text').style.opacity = '.4';
+}
+
+function resetDropzone() {
+  if (nameDisplay) { nameDisplay.style.display = 'none'; nameDisplay.textContent = ''; }
+  const txt = dropZone && dropZone.querySelector('.drop-zone-text');
+  if (txt) txt.style.opacity = '';
+}
+
+function toggleSection(header) {
+  const body = header.nextElementSibling;
+  body.classList.toggle('collapsed');
+  header.querySelector('.sec-toggle').classList.toggle('open', !body.classList.contains('collapsed'));
+}
+
+function toggleTodos(expandir) {
+  document.querySelectorAll('.doc-section-body').forEach(b => b.classList.toggle('collapsed', !expandir));
+  document.querySelectorAll('.sec-toggle').forEach(i => i.classList.toggle('open', expandir));
+}
+</script>
+{% endblock %}

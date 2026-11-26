@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>PDCA {{ pdca.numero }}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm 15mm 14mm 15mm; }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 9pt;
+      color: #111;
+      background: #fff;
+    }
+
+    /* ── Cabeçalho ── */
+    .header {
+      display: flex;
+      align-items: stretch;
+      border: 2px solid #1e3a8a;
+      border-radius: 4px 4px 0 0;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .header-logo {
+      width: 112px;
+      min-width: 112px;
+      border-right: 2px solid #1e3a8a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 10px;
+      background: #f0f4ff;
+    }
+    .header-logo img {
+      max-width: 88px;
+      max-height: 50px;
+      object-fit: contain;
+    }
+    .header-logo-text {
+      font-weight: 900;
+      color: #1e3a8a;
+      font-size: 11pt;
+      text-align: center;
+      line-height: 1.2;
+    }
+    .header-title {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      background: #1e3a8a;
+      color: #fff;
+      text-align: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .header-title strong {
+      font-size: 13.5pt;
+      font-weight: 900;
+      letter-spacing: .04em;
+      display: block;
+    }
+    .header-title small {
+      font-size: 7.5pt;
+      opacity: .75;
+      margin-top: 3px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .header-rev {
+      width: 76px;
+      min-width: 76px;
+      border-left: 2px solid #1e3a8a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 4px;
+      background: #f0f4ff;
+    }
+    .header-rev .rev-label {
+      font-size: 6.5pt;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .header-rev .rev-num {
+      font-size: 14pt;
+      font-weight: 900;
+      color: #1e3a8a;
+      line-height: 1;
+    }
+
+    /* ── Seções PDCA ── */
+    .section {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .stage-badge {
+      padding: 6px 12px;
+      font-size: 10pt;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: .05em;
+      min-width: 70px;
+      text-align: center;
+      background: #1e3a8a;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .stage-badge.plan { background: #1e3a8a; }
+    .stage-badge.do   { background: #166534; }
+    .stage-badge.chk  { background: #92400e; }
+    .stage-badge.act  { background: #7c3aed; }
+
+    .section-title {
+      flex: 1;
+      padding: 6px 12px;
+      font-size: 8pt;
+      font-weight: 700;
+      color: #374151;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      border-bottom: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .section-body {
+      padding: 9px 12px;
+    }
+
+    /* ── Campo info ── */
+    .info-grid {
+      display: grid;
+      gap: 6px 16px;
+      margin-bottom: 7px;
+    }
+    .info-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    .info-grid.cols-3 { grid-template-columns: auto auto 1fr; }
+
+    .info-field {
+      font-size: 8.5pt;
+    }
+    .info-label {
+      font-size: 7pt;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      margin-bottom: 2px;
+    }
+    .info-value {
+      border-bottom: 1px solid #94a3b8;
+      padding-bottom: 2px;
+      min-height: 15px;
+      font-size: 8.5pt;
+    }
+    .info-value.full-border {
+      border: 1px solid #94a3b8;
+      border-radius: 3px;
+      padding: 3px 6px;
+      min-height: 32px;
+    }
+
+    /* ── DO: tabela participantes ── */
+    .part-wrap {
+      overflow: hidden;
+    }
+    .part-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+    }
+    .part-table thead tr {
+      background: #e8edf5;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .part-table th {
+      padding: 4px 7px;
+      font-weight: 700;
+      border: 1px solid #94a3b8;
+      text-align: left;
+      font-size: 7.5pt;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      color: #374151;
+    }
+    .part-table td {
+      border: 1px solid #cbd5e1;
+      padding: 3px 7px;
+      height: 21px;
+      vertical-align: middle;
+      font-size: 8.5pt;
+    }
+    .part-table tr:nth-child(even) td {
+      background: #fafbfd;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .col-num  { width: 36px; text-align: center; }
+    .col-func { width: 165px; }
+    .col-sig  { width: 130px; }
+
+    .inst-sig {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      border-top: 1.5px solid #cbd5e1;
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #374151;
+    }
+    .sig-line {
+      flex: 1;
+      border-bottom: 1.5px solid #1e3a8a;
+      height: 18px;
+    }
+
+    /* ── CHECK: opções ── */
+    .chk-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px 16px;
+      margin: 6px 0 8px;
+    }
+    .chk-opt {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 8pt;
+    }
+    .chk-opt .box {
+      flex-shrink: 0;
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid #374151;
+      border-radius: 2px;
+    }
+    .chk-outros {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 8pt;
+      margin-top: 2px;
+    }
+    .chk-outros .sig-outros {
+      flex: 1;
+      border-bottom: 1px solid #374151;
+      height: 14px;
+    }
+
+    .eficaz-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin: 8px 0 6px;
+      padding: 6px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      background: #f8fafc;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .eficaz-label {
+      font-size: 9pt;
+      font-weight: 700;
+      color: #374151;
+      flex: 1;
+    }
+    .opt-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 9pt;
+      font-weight: 700;
+    }
+    .opt-pill .box {
+      width: 11px;
+      height: 11px;
+      border: 1.5px solid #374151;
+      border-radius: 2px;
+    }
+
+    .avaliador-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      font-size: 8.5pt;
+      font-weight: 700;
+    }
+    .avaliador-row .sig-line-inline {
+      flex: 1;
+      border-bottom: 1.5px solid #92400e;
+      height: 18px;
+    }
+
+    /* ── ACT: opções ── */
+    .act-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .act-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 4px;
+      font-size: 8.5pt;
+    }
+    .act-opt .box {
+      flex-shrink: 0;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #374151;
+      border-radius: 2px;
+    }
+
+    /* ── Rodapé ── */
+    .doc-footer {
+      margin-top: 8px;
+      padding: 6px 10px;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 4px;
+      font-size: 8pt;
+      font-weight: 700;
+      color: #374151;
+      text-align: center;
+      letter-spacing: .03em;
+    }
+
+    .print-footer {
+      margin-top: 8px;
+      font-size: 6.5pt;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 4px;
+    }
+
+    /* Data destaque */
+    .date-check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 9pt;
+      font-weight: 700;
+    }
+    .date-check-row .date-boxes {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10pt;
+      font-weight: 900;
+    }
+    .date-check-row .date-box {
+      width: 24px;
+      height: 22px;
+      border: 1.5px solid #92400e;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #92400e;
+      font-size: 11pt;
+    }
+    .date-sep { color: #92400e; font-size: 12pt; font-weight: 900; }
+
+    @media print {
+      body { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ CABEÇALHO ══════════════ -->
+<div class="header">
+  <div class="header-logo">
+    <img src="{{ url_for('static', filename='img/logo_screw.png') }}"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+    <div class="header-logo-text" style="display:none">SCREW<br>PERTENCES</div>
+  </div>
+  <div class="header-title">
+    <strong>PDCA DE TREINAMENTOS</strong>
+    <small>Sistema de Gestão de Manutenção</small>
+  </div>
+  <div class="header-rev">
+    <span class="rev-label">Revisão</span>
+    <span class="rev-num">00</span>
+  </div>
+</div>
+
+
+<!-- ══════════════ PLAN (P) ══════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="stage-badge plan">PLAN (P)</div>
+    <div class="section-title">Planejamento do Treinamento</div>
+  </div>
+  <div class="section-body">
+
+    <div class="info-grid cols-3" style="grid-template-columns:120px 1fr 1fr;margin-bottom:8px">
+      <div class="info-field">
+        <div class="info-label">Nº PDCA</div>
+        <div class="info-value" style="font-weight:900;font-size:11pt;color:#1e3a8a;border-bottom-color:#1e3a8a">
+          {{ pdca.numero }}
+        </div>
+      </div>
+      <div class="info-field">
+        <div class="info-label">Data do Treinamento</div>
+        <div class="info-value">{{ pdca.data_treinamento|br_date }}</div>
+      </div>
+      <div class="info-field">
+        <div class="info-label">Carga Horária</div>
+        <div class="info-value">{{ pdca.carga_horaria or '' }}</div>
+      </div>
+    </div>
+
+    <div class="info-grid cols-2" style="margin-bottom:8px">
+      <div class="info-field">
+        <div class="info-label">Instrutor(es)</div>
+        <div class="info-value">
+          {{ pdca.instrutor_nome }}{% if pdca.instrutor_cargo %} — {{ pdca.instrutor_cargo }}{% endif %}
+        </div>
+      </div>
+      <div class="info-field">
+        <div class="info-label">Revisão do Doc / Instrução</div>
+        <div class="info-value">{{ pdca.revisao_doc or '' }}</div>
+      </div>
+    </div>
+
+    {% if equipamentos_pdca %}
+    <div class="info-field" style="margin-bottom:8px">
+      <div class="info-label">Equipamentos Abordados</div>
+      <div class="info-value">
+        {% for eq in equipamentos_pdca %}
+          <span style="font-family:monospace;font-weight:700;color:#1e3a8a">{{ eq.codigo|cod_curto }}</span>
+          — {{ eq.nome }}{% if not loop.last %}&nbsp;&nbsp;·&nbsp;&nbsp;{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="info-field">
+      <div class="info-label">Descrição do Treinamento / Conteúdo Abordado</div>
+      <div class="info-value full-border">{{ pdca.observacoes or '' }}</div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ══════════════ DO (D) ══════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="stage-badge do">DO &nbsp;(D)</div>
+    <div class="section-title">Execução — Participantes e Assinaturas</div>
+  </div>
+
+  <div class="part-wrap">
+    <table class="part-table">
+      <thead>
+        <tr>
+          <th class="col-num">Nº</th>
+          <th>Nome do Participante</th>
+          <th class="col-func">Função / Cargo</th>
+          <th class="col-sig">Assinatura</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in treinados %}
+        <tr>
+          <td class="col-num" style="font-weight:700;color:#64748b">{{ loop.index }}</td>
+          <td>{{ t.nome }}</td>
+          <td class="col-func">{{ t.cargo or '' }}</td>
+          <td class="col-sig">
+            {% if t.assinou %}
+            <span style="font-size:7pt;color:#166534;font-weight:700">✓ {{ t.assinado_em|br_date }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% for i in range([0, 6 - treinados|length]|max) %}
+        <tr>
+          <td class="col-num" style="color:#cbd5e1">{{ treinados|length + loop.index }}</td>
+          <td></td><td class="col-func"></td><td class="col-sig"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="inst-sig">
+    <span>Assinatura do Instrutor(es):</span>
+    <div class="sig-line"></div>
+  </div>
+</div>
+
+
+<!-- ══════════════ CHECK (C) ══════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="stage-badge chk">CHECK (C)</div>
+    <div class="section-title">Verificação da Eficácia</div>
+  </div>
+  <div class="section-body">
+
+    <div class="date-check-row">
+      <span>Data para realização da verificação da eficácia:</span>
+      <div class="date-boxes">
+        <span class="date-box">&nbsp;</span>
+        <span class="date-box">&nbsp;</span>
+        <span class="date-sep">/</span>
+        <span class="date-box">&nbsp;</span>
+        <span class="date-box">&nbsp;</span>
+        <span class="date-sep">/</span>
+        <span class="date-box">&nbsp;</span>
+        <span class="date-box">&nbsp;</span>
+        <span class="date-box">&nbsp;</span>
+        <span class="date-box">&nbsp;</span>
+      </div>
+    </div>
+
+    <div style="font-size:8pt;font-weight:700;color:#374151;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">
+      Formas de Avaliação:
+    </div>
+
+    <div class="chk-grid">
+      <div class="chk-opt"><span class="box"></span> Avaliação de Competências</div>
+      <div class="chk-opt"><span class="box"></span> Auditoria Interna / Externa</div>
+      <div class="chk-opt"><span class="box"></span> Avaliação do Instrutor</div>
+      <div class="chk-opt"><span class="box"></span> Ausência de Reincidência de RNC, RAC ou RAP</div>
+      <div class="chk-opt"><span class="box"></span> Avaliação do Superior Imediato</div>
+      <div class="chk-opt"><span class="box"></span> Não Aplicável — não necessita de avaliação de eficácia</div>
+      <div class="chk-opt"><span class="box"></span> Avaliação do Dpto da Qualidade</div>
+    </div>
+
+    <div class="chk-outros">
+      <span class="box"></span>
+      <span style="font-weight:700">Outros:</span>
+      <div class="sig-outros"></div>
+    </div>
+
+    <div class="eficaz-row">
+      <span class="eficaz-label">Treinamento foi eficaz?</span>
+      <div class="opt-pill"><span class="box"></span> SIM</div>
+      <div class="opt-pill"><span class="box"></span> NÃO</div>
+    </div>
+
+    <div class="avaliador-row">
+      <span>Assinatura do Avaliador:</span>
+      <div class="sig-line-inline"></div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ══════════════ ACT (A) ══════════════ -->
+<div class="section">
+  <div class="section-header">
+    <div class="stage-badge act">ACT &nbsp;(A)</div>
+    <div class="section-title">Ação Corretiva / Encerramento</div>
+  </div>
+  <div class="section-body">
+    <div class="act-options">
+
+      <div class="act-opt" style="border-color:#166534">
+        <span class="box" style="border-color:#166534"></span>
+        <div>
+          <div style="font-weight:900;color:#166534;font-size:9pt">Treinamento EFICAZ</div>
+          <div style="font-size:8pt;color:#64748b">Arquivar e encerrar PDCA</div>
+        </div>
+      </div>
+
+      <div class="act-opt" style="border-color:#dc2626">
+        <span class="box" style="border-color:#dc2626"></span>
+        <div style="flex:1">
+          <div style="font-weight:900;color:#dc2626;font-size:9pt">Treinamento NÃO EFICAZ</div>
+          <div style="font-size:8pt;color:#64748b;display:flex;align-items:center;gap:4px">
+            Reabrir PDCA Nº
+            <span style="border-bottom:1px solid #374151;min-width:60px;display:inline-block">&nbsp;</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════ Nota de rodapé ══════════════ -->
+<div class="doc-footer">
+  ★ &nbsp;Conteúdo do treinamento conforme anexo&nbsp; ★
+</div>
+
+<div class="print-footer">
+  <span>SGM — Sistema de Gestão de Manutenção | Screw</span>
+  <span id="js-footer"></span>
+</div>
+
+<script>
+  document.getElementById('js-footer').textContent =
+    'PDCA {{ pdca.numero }} · Emitido em ' +
+    new Date().toLocaleDateString('pt-BR') + ' às ' +
+    new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  window.onload = function() { window.print(); };
+</script>
+
+</body>
+</html>

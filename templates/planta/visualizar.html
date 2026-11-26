@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}Planta — {{ fabrica }}{% endblock %}
+{% block head %}
+<style>
+@media print {
+  .sidebar, .topbar, .flash-container, .no-print { display: none !important; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .planta-container { page-break-inside: avoid; }
+  .print-header { display: block !important; margin-bottom: .5rem; }
+  @page { size: A4 landscape; margin: 1cm; }
+}
+.print-header { display: none; font-size: .9rem; color: #334155; }
+.print-header strong { font-size: 1.1rem; color: #1e3a8a; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="print-header">
+  <strong>Planta Baixa — {{ fabrica }}</strong><br>
+  Emissão: <script>document.write(new Date().toLocaleDateString('pt-BR'))</script>
+  &nbsp;|&nbsp; Total de equipamentos posicionados: {{ equipamentos|length }}
+</div>
+
+<div class="page-header no-print">
+  <h2>🗺 Planta Baixa — {{ fabrica }}</h2>
+  <div>
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF</button>
+    {% if g.current_user.papel == 'admin' %}
+    <a href="{{ url_for('planta.configurar', fabrica=fabrica) }}" class="btn btn-outline">⚙ Configurar</a>
+    {% endif %}
+    <a href="{{ url_for('planta.index') }}" class="btn btn-secondary">← Voltar</a>
+  </div>
+</div>
+
+<div class="legenda-planta">
+  <span class="marker-legend marker-ok">●</span> Normal
+  <span class="marker-legend marker-alerta">●</span> Chamado em Aberto
+  <span class="marker-legend marker-atraso">●</span> Chamado Atrasado
+</div>
+
+<div class="planta-container" id="plantaContainer">
+  <img src="{{ url_for('planta.img', filename=planta.arquivo) }}"
+       id="plantaImg" class="planta-img" alt="Planta {{ fabrica }}">
+
+  {% for eq in equipamentos %}
+  <div class="planta-marker
+    {% if eq.tem_atraso %}marker-atraso
+    {% elif eq.os_abertas > 0 %}marker-alerta
+    {% else %}marker-ok{% endif %}"
+    style="left:{{ eq.planta_x }}%;top:{{ eq.planta_y }}%;"
+    data-eq="{{ eq.id }}"
+    data-nome="{{ eq.codigo|cod_curto }} — {{ eq.nome }}"
+    data-setor="{{ eq.setor_nome or '' }}"
+    data-os="{{ eq.os_abertas }}"
+    onclick="abrirEquipamento({{ eq.id }})">
+    <div class="marker-dot"></div>
+    <div class="marker-tooltip">
+      <strong>{{ eq.codigo|cod_curto }}</strong><br>
+      {{ eq.nome }}<br>
+      {% if eq.os_abertas > 0 %}
+      <span style="color:#f59e0b">{{ eq.os_abertas }} chamado(s) em aberto</span>
+      {% else %}
+      <span style="color:#10b981">Sem chamados abertos</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function abrirEquipamento(id) {
+  window.location.href = '/equipamentos/' + id;
+}
+</script>
+{% endblock %}

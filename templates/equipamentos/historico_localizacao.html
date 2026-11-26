@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Histórico de Localização — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+.eq-card {
+  background:#fff; border-radius:10px; padding:1rem 1.4rem;
+  box-shadow:0 1px 4px rgba(0,0,0,.08);
+  display:flex; align-items:center; gap:1.2rem; flex-wrap:wrap;
+  margin-bottom:1.25rem;
+}
+.eq-card-code { font-family:monospace; font-size:1rem; font-weight:700; color:#1e3a8a; }
+.eq-card-name { font-size:1rem; font-weight:600; }
+.eq-card-meta { font-size:.82rem; color:#64748b; }
+
+.loc-arrow { color:#94a3b8; margin:0 .3rem; }
+.loc-val   { font-weight:600; color:#1e3a8a; }
+.loc-val.none { color:#cbd5e1; font-weight:400; font-style:italic; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>📍 Histórico de Localização</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.1rem">
+      <a href="{{ url_for('equipamentos.lista') }}" style="color:#3b82f6">Equipamentos</a>
+      › <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" style="color:#3b82f6">{{ eq.codigo|cod_curto }}</a>
+      › Histórico de Localização
+    </div>
+  </div>
+  <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-outline">← Equipamento</a>
+</div>
+
+<!-- Equipamento -->
+<div class="eq-card">
+  <span class="eq-card-code">{{ eq.codigo|cod_curto }}</span>
+  <span class="eq-card-name">{{ eq.nome }}</span>
+  <span class="eq-card-meta">
+    Localização atual:
+    <strong>{{ eq.setor_nome or '—' }}</strong>
+    {% if eq.local_setor %} / {{ eq.local_setor }}{% endif %}
+  </span>
+  {% if session.get('user_papel') in ('admin','manutencao','sgq') %}
+  <div style="margin-left:auto">
+    <button type="button" class="btn btn-primary btn-sm"
+            onclick="document.getElementById('modalAlt').style.display='flex'">
+      ✏ Alterar Localização
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Tabela de histórico -->
+<div class="card">
+  <div style="padding:.7rem 1.1rem;border-bottom:1px solid #e2e8f0;
+              display:flex;align-items:center;justify-content:space-between">
+    <strong style="font-size:.9rem">Histórico de alterações</strong>
+    <span style="font-size:.78rem;color:#64748b">{{ historico|length }} registro(s)</span>
+  </div>
+
+  {% if historico %}
+  <table class="table" style="margin:0;font-size:.84rem">
+    <thead>
+      <tr>
+        <th style="width:130px">Data / Hora</th>
+        <th style="width:150px">Alterado por</th>
+        <th>De</th>
+        <th style="width:30px;text-align:center;color:#94a3b8">→</th>
+        <th>Para</th>
+        <th>Motivo</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for h in historico %}
+    <tr>
+      <td style="color:#475569;white-space:nowrap">{{ h.criado_em|br_datetime }}</td>
+      <td>{{ h.usuario_nome or '—' }}</td>
+      <td>
+        {% if h.setor_ant_nome or h.local_setor_anterior %}
+          <span class="loc-val">{{ h.setor_ant_nome or '—' }}</span>
+          {% if h.local_setor_anterior %}
+          <br><small style="color:#64748b">{{ h.local_setor_anterior }}</small>
+          {% endif %}
+        {% else %}
+          <span class="loc-val none">sem localização</span>
+        {% endif %}
+      </td>
+      <td style="text-align:center;color:#94a3b8">→</td>
+      <td>
+        {% if h.setor_nov_nome or h.local_setor_novo %}
+          <span class="loc-val">{{ h.setor_nov_nome or '—' }}</span>
+          {% if h.local_setor_novo %}
+          <br><small style="color:#64748b">{{ h.local_setor_novo }}</small>
+          {% endif %}
+        {% else %}
+          <span class="loc-val none">sem localização</span>
+        {% endif %}
+      </td>
+      <td style="color:#475569;font-style:{{ 'normal' if h.motivo else 'italic' }}">
+        {{ h.motivo or '—' }}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="text-align:center;padding:2.5rem;color:#94a3b8">
+    Nenhuma alteração de localização registrada ainda.<br>
+    <small>As alterações futuras feitas pela lista de equipamentos ou por aqui serão registradas.</small>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal alterar localização -->
+{% if session.get('user_papel') in ('admin','manutencao','sgq') %}
+<div id="modalAlt" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);
+     z-index:1000;align-items:center;justify-content:center"
+     onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff;border-radius:12px;padding:1.5rem 1.75rem;
+              box-shadow:0 8px 32px rgba(0,0,0,.18);width:100%;max-width:440px">
+    <h3 style="margin:0 0 .3rem;font-size:1rem;color:#1e3a8a">📍 Alterar Localização</h3>
+    <div style="font-size:.8rem;color:#64748b;margin-bottom:1.1rem">
+      {{ eq.codigo|cod_curto }} — {{ eq.nome }}
+    </div>
+    <form method="POST" action="{{ url_for('equipamentos.alterar_localizacao', eid=eq.id) }}">
+      <input type="hidden" name="redirect_to" value="detalhe">
+      <div style="margin-bottom:.85rem">
+        <label style="font-size:.8rem;font-weight:600;color:#475569;display:block;margin-bottom:3px">Setor</label>
+        <select name="setor_id" class="form-control">
+          <option value="">— Sem setor —</option>
+          {% for s in setores %}
+          <option value="{{ s.id }}" {% if s.id == eq.setor_id %}selected{% endif %}>
+            {{ s.nome }} ({{ s.fabrica }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="margin-bottom:.85rem">
+        <label style="font-size:.8rem;font-weight:600;color:#475569;display:block;margin-bottom:3px">Local / Posição</label>
+        <input type="text" name="local_setor" class="form-control"
+               value="{{ eq.local_setor or '' }}"
+               placeholder="Ex: Linha 3, Cabine A, Área de solda...">
+      </div>
+      <div style="margin-bottom:1.1rem">
+        <label style="font-size:.8rem;font-weight:600;color:#475569;display:block;margin-bottom:3px">Motivo (opcional)</label>
+        <input type="text" name="motivo" class="form-control"
+               placeholder="Ex: Remanejamento de linha, reforma...">
+      </div>
+      <div style="display:flex;gap:.6rem;justify-content:flex-end">
+        <button type="button" class="btn btn-secondary"
+                onclick="document.getElementById('modalAlt').style.display='none'">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

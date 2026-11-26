@@ -1,0 +1,701 @@
+{% extends 'base.html' %}
+{% block title %}Cadastro de Máquinas{% endblock %}
+
+{% block head %}
+<style>
+/* ── Filtros ── */
+.filter-bar { padding: .75rem 1rem; overflow: visible; }
+.filter-row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: .4rem; }
+.filter-row:last-child { margin-bottom: 0; }
+.filter-lbl { font-size:.75rem; font-weight:600; color:#475569; display:block; margin-bottom:2px }
+
+/* ── Multi-select ── */
+.ms-wrap { position: relative; min-width: 180px; flex: 1; }
+.ms-trigger {
+  min-height: 34px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 28px 2px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+  background: #fff;
+  user-select: none;
+  position: relative;
+}
+.ms-trigger::after { content:'▾'; position:absolute; right:8px; top:50%; transform:translateY(-50%); color:#9ca3af; font-size:.7rem; pointer-events:none; }
+.ms-trigger:hover { border-color: #94a3b8; }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.ms-chip {
+  background: #dbeafe; color: #1e40af;
+  border-radius: 4px; padding: 1px 5px;
+  font-size: .72rem; display: inline-flex; align-items: center; gap: 3px;
+  max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ms-chip-x { cursor: pointer; font-weight: 800; opacity:.6; flex-shrink:0; }
+.ms-chip-x:hover { opacity:1; color:#dc2626; }
+.ms-ph { color: #9ca3af; font-size: .85rem; }
+.ms-panel {
+  display: none; position: absolute;
+  top: calc(100% + 3px); left: 0; z-index: 500;
+  background: #fff; border: 1px solid #94a3b8; border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.13); min-width: 240px; max-width: 360px;
+}
+.ms-panel.open { display: block; }
+.ms-search {
+  width: 100%; border: none; border-bottom: 1px solid #e2e8f0;
+  padding: 7px 10px; font-size: .85rem; outline: none; border-radius: 6px 6px 0 0; box-sizing: border-box;
+}
+.ms-opts { max-height: 220px; overflow-y: auto; padding: 3px 0; }
+.ms-opt {
+  padding: 5px 10px; cursor: pointer; font-size: .85rem;
+  display: flex; align-items: center; gap: 7px;
+}
+.ms-opt:hover { background: #f0f9ff; }
+.ms-opt input[type=checkbox] { flex-shrink: 0; width: .9rem; height: .9rem; cursor: pointer; }
+.ms-opt-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-selall {
+  font-size:.75rem; color:#2563eb; cursor:pointer; padding:4px 10px;
+  border-bottom:1px solid #f1f5f9; display:flex; align-items:center; gap:4px;
+}
+.ms-selall:hover { background:#f0f9ff; }
+
+/* ── Searchable select simples ── */
+.sel-wrap { position: relative; }
+.sel-dropdown {
+  display: none; position: absolute; z-index: 200;
+  background: #fff; border: 1px solid #94a3b8; border-radius: 6px;
+  max-height: 220px; overflow-y: auto; width: 100%;
+  top: calc(100% + 2px); left: 0; box-shadow: 0 4px 12px rgba(0,0,0,.12);
+}
+.sel-dropdown.open { display: block; }
+.sel-option { padding: 6px 10px; cursor: pointer; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-option:hover, .sel-option.active { background: #eff6ff; color: #1d4ed8; }
+.sel-option.hidden { display: none; }
+
+/* ── Modal localização ── */
+.loc-modal-bg {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,.45);
+  z-index:1000; align-items:center; justify-content:center;
+}
+.loc-modal-bg.open { display:flex; }
+.loc-modal {
+  background:#fff; border-radius:12px; padding:1.5rem 1.75rem;
+  box-shadow:0 8px 32px rgba(0,0,0,.18); width:100%; max-width:440px;
+  animation:locSlide .18s ease;
+}
+@keyframes locSlide { from{transform:translateY(-12px);opacity:0} to{transform:translateY(0);opacity:1} }
+.loc-modal h3 { margin:0 0 .3rem; font-size:1rem; color:#1e3a8a; }
+.loc-modal .eq-sub { font-size:.8rem; color:#64748b; margin-bottom:1.1rem; }
+.loc-btn {
+  background:none; border:none; cursor:pointer; padding:2px 5px;
+  color:#94a3b8; font-size:.85rem; line-height:1; border-radius:4px;
+  opacity:0; transition:opacity .15s;
+}
+tr:hover .loc-btn { opacity:1; }
+.loc-btn:hover { color:#2563eb; background:#eff6ff; }
+
+/* ── Tabela ── */
+.sortable-th { cursor: pointer; user-select: none; white-space: nowrap; }
+.sortable-th:hover { background: #f1f5f9; }
+.sort-icon { font-size: .7rem; color: #94a3b8; margin-left: 3px; }
+.sortable-th.asc  .sort-icon::after { content: ' ▲'; color: #2563eb; }
+.sortable-th.desc .sort-icon::after { content: ' ▼'; color: #2563eb; }
+.sortable-th:not(.asc):not(.desc) .sort-icon::after { content: ' ⇅'; }
+#eq-count { font-size: .82rem; color: #64748b; margin-bottom: .4rem; padding: 0 .25rem; }
+.sector-header td {
+  background: #f1f5f9; padding: .35rem .75rem;
+  font-weight: 700; font-size: .78rem; color: #334155;
+  border-top: 2px solid #cbd5e1; letter-spacing: .02em;
+}
+</style>
+<style>
+.mf-search-wrap{position:relative;max-width:620px;margin-bottom:.8rem}
+.mf-search-wrap input{height:38px}
+.mf-suggestions{display:none;position:absolute;z-index:50;top:100%;left:0;right:0;max-height:280px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:0 0 7px 7px;box-shadow:0 8px 18px rgba(15,23,42,.14)}
+.mf-suggestions.open{display:block}
+.mf-suggestions a{display:none;padding:.65rem .8rem;color:#334155;text-decoration:none;border-bottom:1px solid #eef2f7}
+.mf-suggestions a.visible{display:block}
+.mf-suggestions a:hover{background:#eff6ff}
+.machine-create-card{border:1px solid #dbe3ed}.machine-create-card .card-body{padding:1rem 1.15rem}.machine-create-grid{display:grid;grid-template-columns:1fr 2.2fr 1.3fr 1.3fr;gap:.8rem}.machine-create-grid .wide{grid-column:span 2}.machine-create-grid label{display:block;font-size:.77rem;font-weight:700;color:#475569;margin-bottom:.25rem}.mf-code-field{display:flex}.mf-code-field span{display:flex;align-items:center;padding:0 .7rem;background:#e8eef5;border:1px solid #cbd5e1;border-right:0;border-radius:6px 0 0 6px;font-weight:800}.mf-code-field input{border-radius:0 6px 6px 0}.machine-create-actions{display:flex;gap:.55rem;align-items:end}.machine-create-card .form-section-title{margin-bottom:.8rem}@media(max-width:900px){.machine-create-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.machine-create-grid{grid-template-columns:1fr}.machine-create-grid .wide{grid-column:span 1}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>🏭 Cadastro de Máquinas</h2>
+  <div class="page-actions">
+    <a href="{{ url_for('equipamentos.maquinas_criticas') }}" class="btn btn-primary">⚠ Máquinas críticas</a>
+  </div>
+</div>
+
+<div class="card machine-create-card">
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('equipamentos.novo') }}">
+      <input type="hidden" name="return_to" value="lista">
+      <div class="form-section-title">Cadastrar nova máquina</div>
+      <div class="machine-create-grid">
+        <div><label>Número da MF *</label><div class="mf-code-field"><span>MF</span><input type="number" name="valor_mf" class="form-control" min="1" step="1" value="{{ proximo_codigo|upper|replace('MF','')|replace(' ','') }}" required></div></div>
+        <div><label>Nome da Máquina *</label><input type="text" name="nome" class="form-control" required></div>
+        <div><label>Fabricante</label><input type="text" name="fabricante" class="form-control"></div>
+        <div><label>Modelo</label><input type="text" name="modelo" class="form-control"></div>
+        <div class="wide"><label>Setor</label><select name="setor_id" id="setorSelect" class="form-control"><option value="">— Sem setor —</option>{% for s in setores %}<option value="{{ s.id }}">{{ s.fabrica }} — {{ s.nome }}</option>{% endfor %}</select></div>
+        <div><label>Valor da MF (R$)</label><input type="text" name="valor_aquisicao" class="form-control" inputmode="decimal" placeholder="0,00"></div>
+        <div><label>Data de instalação</label><input type="date" name="data_instalacao" class="form-control"></div>
+        <div class="machine-create-actions"><button type="submit" class="btn btn-primary">Salvar Máquina</button><button type="reset" class="btn btn-secondary">Limpar</button></div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if false %}
+<!-- ── Barra de filtros ── -->
+<div class="card filter-bar">
+  <form method="GET" id="filterForm">
+    <div class="mf-search-wrap">
+      <label class="filter-lbl">MF</label>
+      <input type="text" name="busca" id="mfSearch" class="form-control"
+             value="{{ busca }}" placeholder="Digite a MF..." autocomplete="off">
+      <div id="mfSuggestions" class="mf-suggestions">
+        {% for e in equipamentos %}
+        <a href="{{ url_for('equipamentos.detalhe', eid=e.id) }}"
+           data-search="{{ (e.codigo ~ ' ' ~ e.nome)|lower|replace(' ','') }}">
+          <strong>{{ e.codigo }}</strong> - {{ e.nome }}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Linha 1: Nome (cascata) | Setor (multi) | Tipo -->
+    <div class="filter-row" style="display:none">
+      <div class="ms-wrap" id="msNomeWrap" style="flex:2">
+        <label class="filter-lbl">Nome da Máquina</label>
+        <div class="ms-trigger" id="msNomeTrigger" onclick="msToggle('msNome')">
+          <div class="ms-chips" id="msNomeChips"></div>
+          <span class="ms-ph" id="msNomePh">Todos os equipamentos</span>
+        </div>
+        <div class="ms-panel" id="msNomePanel">
+          <input class="ms-search" type="text" placeholder="Buscar nome..." autocomplete="off"
+                 oninput="msFilter('msNome')">
+          <div class="ms-selall" onclick="msToggleAll('msNome')">☐ Selecionar/limpar visíveis</div>
+          <div class="ms-opts" id="msNomeOpts">
+            {% for n in todos_nomes %}
+            <label class="ms-opt" data-val="{{ n.nome }}" data-lbl="{{ n.nome }}" data-setor="{{ n.setor_ids or '' }}">
+              <input type="checkbox" value="{{ n.nome }}" {% if n.nome in nomes %}checked{% endif %} onchange="msCheck('msNome')">
+              <span class="ms-opt-lbl">{{ n.nome }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="ms-wrap" id="msSetorWrap" style="flex:2">
+        <label class="filter-lbl">Setor</label>
+        <div class="ms-trigger" id="msSetorTrigger" onclick="msToggle('msSetor')">
+          <div class="ms-chips" id="msSetorChips"></div>
+          <span class="ms-ph" id="msSetorPh">Todos os setores</span>
+        </div>
+        <div class="ms-panel" id="msSetorPanel">
+          <input class="ms-search" type="text" placeholder="Buscar setor..." autocomplete="off"
+                 oninput="msFilter('msSetor')">
+          <div class="ms-selall" onclick="msToggleAll('msSetor')">☐ Selecionar/limpar visíveis</div>
+          <div class="ms-opts" id="msSetorOpts">
+            {% for s in setores %}
+            <label class="ms-opt" data-val="{{ s.id }}" data-lbl="{{ s.nome }} ({{ s.fabrica }})">
+              <input type="checkbox" value="{{ s.id }}" {% if s.id|string in setor_ids %}checked{% endif %}
+                     onchange="cascadeNome()">
+              <span class="ms-opt-lbl">{{ s.nome }} <small style="color:#94a3b8">({{ s.fabrica }})</small></span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Tipo manutenção (searchable simples) -->
+      <div style="flex:1.2;min-width:140px">
+        <label class="filter-lbl">Tipo Manutenção</label>
+        <div class="sel-wrap" id="tipoWrap">
+          <input type="text" id="tipoSearch" class="form-control" autocomplete="off"
+                 placeholder="Tipo..." style="height:34px"
+                 value="{% if tipo %}{{ tipo|replace('_',' ')|title }}{% endif %}">
+          <input type="hidden" name="tipo" id="tipoId" value="{{ tipo }}">
+          <div class="sel-dropdown" id="tipoDropdown">
+            <div class="sel-option" data-val="">Todos os tipos</div>
+            {% for t in tipos_manutencao %}
+            <div class="sel-option" data-val="{{ t }}">{{ t|replace('_',' ')|title }}</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Linha 2: Busca geral | Fábrica | Status | Líder | Botões -->
+    <div class="filter-row">
+      <div style="display:none">
+        <label class="filter-lbl">Busca geral (TAG, fabricante, modelo)</label>
+        <input type="text" name="busca" id="inputBusca"
+               placeholder="TAG, fabricante, modelo..."
+               class="form-control" value="{{ busca }}" style="height:34px">
+      </div>
+
+      <div style="flex:1;min-width:100px">
+        <label class="filter-lbl">Ordem da MF</label>
+        <select name="ordem_mf" class="form-control" style="height:34px">
+          <option value="asc" {% if ordem_mf=='asc' %}selected{% endif %}>Crescente</option>
+          <option value="desc" {% if ordem_mf=='desc' %}selected{% endif %}>Decrescente</option>
+        </select>
+      </div>
+
+      <div style="display:none">
+        <label class="filter-lbl">Fábrica</label>
+        <select name="fabrica" class="form-control" style="height:34px">
+          <option value="">Todas</option>
+          <option value="Fab 1" {% if fabrica=='Fab 1' %}selected{% endif %}>Fábrica 1</option>
+          <option value="Fab 2" {% if fabrica=='Fab 2' %}selected{% endif %}>Fábrica 2</option>
+        </select>
+      </div>
+
+      <div style="display:none">
+        <label class="filter-lbl">Status</label>
+        <select name="status" class="form-control" style="height:34px">
+          <option value="ativo"       {% if status=='ativo' %}selected{% endif %}>Ativos</option>
+          <option value="inativo"     {% if status=='inativo' %}selected{% endif %}>Inativos</option>
+          <option value="fora_de_uso" {% if status=='fora_de_uso' %}selected{% endif %}>Fora de Uso</option>
+          <option value="sucateado"   {% if status=='sucateado' %}selected{% endif %}>Sucateados</option>
+          <option value=""            {% if status=='' %}selected{% endif %}>Todos</option>
+        </select>
+      </div>
+
+      {% if lideres %}
+      <div style="display:none">
+        <label class="filter-lbl">Líder do Setor</label>
+        <select name="lider_id" class="form-control" style="height:34px">
+          <option value="">Todos os líderes</option>
+          {% for l in lideres %}
+          <option value="{{ l.id }}" {% if lider_id == l.id|string %}selected{% endif %}>{{ l.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <div style="display:flex;gap:.4rem;align-items:flex-end">
+        <button type="submit" class="btn btn-primary" style="height:34px">Filtrar</button>
+        <a href="{{ url_for('equipamentos.lista') }}" class="btn btn-secondary" style="height:34px;line-height:1.6">Limpar</a>
+      </div>
+    </div>
+
+  </form>
+</div>
+
+<!-- Contagem -->
+<div id="eq-count">
+  Exibindo <strong id="visibleCount">{{ equipamentos|length }}</strong> de <strong>{{ equipamentos|length }}</strong> equipamentos
+  {% if busca or nomes or setor_ids or tipo or lider_id or status != 'ativo' %}
+  — <a href="{{ url_for('equipamentos.lista') }}" style="color:#2563eb">limpar filtros</a>
+  {% endif %}
+</div>
+
+<!-- ── Tabela ── -->
+<div class="card" style="overflow-x:auto">
+  <table class="table table-hover" id="equipTable" style="font-size:.84rem">
+    <thead>
+      <tr>
+        <th class="sortable-th" data-col="0">MF <span class="sort-icon"></span></th>
+        <th class="sortable-th" data-col="1">Descrição <span class="sort-icon"></span></th>
+        <th class="sortable-th" data-col="2">Modelo <span class="sort-icon"></span></th>
+        <th class="sortable-th" data-col="3">Setor <span class="sort-icon"></span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in equipamentos %}
+      <tr data-row="1">
+        <td data-val="{{ e.codigo|replace('MF','')|int }}">
+          <a href="{{ url_for('equipamentos.detalhe', eid=e.id) }}"><code>{{ e.codigo }}</code></a>
+        </td>
+        <td data-val="{{ e.nome|lower }}">{{ e.nome }}</td>
+        <td data-val="{{ (e.modelo or '')|lower }}">{{ e.modelo or '—' }}</td>
+        <td data-val="{{ (e.setor_nome or '')|lower }}">{{ e.setor_nome or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="text-center text-muted">Nenhum equipamento encontrado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<!-- ── Modal alterar localização ── -->
+{% if session.get('user_papel') in ('admin','manutencao') %}
+<div class="loc-modal-bg" id="locModalBg" onclick="if(event.target===this)fecharLocModal()">
+  <div class="loc-modal">
+    <h3>📍 Alterar Localização</h3>
+    <div class="eq-sub" id="locEqLabel"></div>
+    <form method="POST" id="locForm">
+      <input type="hidden" name="redirect_to" value="lista">
+      <input type="hidden" name="qs" id="locQs">
+      <div style="margin-bottom:.85rem">
+        <label style="font-size:.8rem;font-weight:600;color:#475569;display:block;margin-bottom:3px">Setor</label>
+        <select name="setor_id" id="locSetor" class="form-control">
+          <option value="">— Sem setor —</option>
+          {% for s in setores %}
+          <option value="{{ s.id }}">{{ s.nome }} ({{ s.fabrica }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="margin-bottom:.85rem">
+        <label style="font-size:.8rem;font-weight:600;color:#475569;display:block;margin-bottom:3px">Local / Posição</label>
+        <input type="text" name="local_setor" id="locLocal" class="form-control"
+               placeholder="Ex: Linha 3, Cabine A, Área de solda...">
+      </div>
+      <div style="margin-bottom:1.1rem">
+        <label style="font-size:.8rem;font-weight:600;color:#475569;display:block;margin-bottom:3px">Motivo (opcional)</label>
+        <input type="text" name="motivo" id="locMotivo" class="form-control"
+               placeholder="Ex: Remanejamento de linha, reforma...">
+      </div>
+      <div style="display:flex;gap:.6rem;justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="fecharLocModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if false %}
+<script>
+const mfSearch = document.getElementById('mfSearch');
+const mfSuggestions = document.getElementById('mfSuggestions');
+const mfItems = [...mfSuggestions.querySelectorAll('a')];
+mfSearch.addEventListener('input', () => {
+  const term = mfSearch.value.toLowerCase().replace(/\s+/g, '');
+  let shown = 0;
+  mfItems.forEach(item => {
+    const visible = term.length > 0 && item.dataset.search.includes(term) && shown < 10;
+    item.classList.toggle('visible', visible);
+    if (visible) shown++;
+  });
+  mfSuggestions.classList.toggle('open', shown > 0);
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('.mf-search-wrap')) mfSuggestions.classList.remove('open');
+});
+</script>
+<script>
+// ══════════════════════════════════════════════════════════
+// Multi-select component
+// ══════════════════════════════════════════════════════════
+const msState = {};
+
+function msInit(id) {
+  msState[id] = { selected: new Map() };
+  document.querySelectorAll(`#${id}Opts .ms-opt input:checked`).forEach(cb => {
+    const opt = cb.closest('.ms-opt');
+    msState[id].selected.set(cb.value, opt.dataset.lbl);
+  });
+  msRenderChips(id);
+}
+
+function msToggle(id) {
+  const panel = document.getElementById(id + 'Panel');
+  panel.classList.toggle('open');
+  if (panel.classList.contains('open')) {
+    const s = panel.querySelector('.ms-search');
+    if (s) setTimeout(() => s.focus(), 50);
+  }
+}
+
+function msCheck(id) {
+  const opts = document.querySelectorAll(`#${id}Opts .ms-opt`);
+  opts.forEach(opt => {
+    const cb = opt.querySelector('input[type=checkbox]');
+    if (cb.checked) {
+      msState[id].selected.set(cb.value, opt.dataset.lbl);
+    } else {
+      msState[id].selected.delete(cb.value);
+    }
+  });
+  msRenderChips(id);
+}
+
+function msDeselect(id, val) {
+  msState[id].selected.delete(val);
+  const cb = document.querySelector(`#${id}Opts .ms-opt input[value="${CSS.escape(val)}"]`);
+  if (cb) cb.checked = false;
+  msRenderChips(id);
+  if (id === 'msSetor') cascadeNome();
+}
+
+function msRenderChips(id) {
+  const chips = Array.from(msState[id].selected.entries())
+    .map(([val, lbl]) =>
+      `<span class="ms-chip" title="${lbl}">${lbl} <span class="ms-chip-x" onmousedown="event.stopPropagation();msDeselect('${id}','${val.replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">×</span></span>`)
+    .join('');
+  document.getElementById(id + 'Chips').innerHTML = chips;
+  const ph = document.getElementById(id + 'Ph');
+  if (ph) ph.style.display = msState[id].selected.size === 0 ? '' : 'none';
+}
+
+function msFilter(id) {
+  const search = document.querySelector(`#${id}Panel .ms-search`);
+  const q = search ? search.value.toLowerCase() : '';
+  const selSetores = id === 'msNome'
+    ? Array.from(msState['msSetor']?.selected.keys() || []).map(String)
+    : [];
+  document.querySelectorAll(`#${id}Opts .ms-opt`).forEach(opt => {
+    const matchTxt = !q || opt.dataset.lbl.toLowerCase().includes(q);
+    // data-setor pode ser "3,7,12" (GROUP_CONCAT) — basta 1 setor selecionado constar
+    const optSetores = (opt.dataset.setor || '').split(',').filter(Boolean);
+    const matchCascade = selSetores.length === 0
+      || selSetores.some(sid => optSetores.includes(sid));
+    opt.style.display = (matchTxt && matchCascade) ? '' : 'none';
+  });
+}
+
+function msToggleAll(id) {
+  const visOpts = Array.from(document.querySelectorAll(`#${id}Opts .ms-opt`))
+    .filter(o => o.style.display !== 'none');
+  const allChecked = visOpts.every(o => o.querySelector('input').checked);
+  visOpts.forEach(opt => {
+    const cb = opt.querySelector('input');
+    cb.checked = !allChecked;
+  });
+  msCheck(id);
+  if (id === 'msSetor') cascadeNome();
+}
+
+function cascadeNome() {
+  msCheck('msSetor');
+  msFilter('msNome');
+  // Desmarcar nomes que ficaram ocultos pela cascata
+  document.querySelectorAll('#msNomeOpts .ms-opt').forEach(opt => {
+    if (opt.style.display === 'none') {
+      const cb = opt.querySelector('input');
+      if (cb && cb.checked) { cb.checked = false; msState['msNome'].selected.delete(cb.value); }
+    }
+  });
+  msRenderChips('msNome');
+}
+
+// Fechar painéis ao clicar fora
+document.addEventListener('click', e => {
+  ['msNome','msSetor'].forEach(id => {
+    const wrap = document.getElementById(id + 'Wrap') || document.getElementById(id.replace('ms','ms') + 'Wrap');
+    const panel = document.getElementById(id + 'Panel');
+    if (wrap && panel && !wrap.contains(e.target)) panel.classList.remove('open');
+  });
+  // fechar searchable selects simples
+  document.querySelectorAll('.sel-wrap').forEach(w => {
+    if (!w.contains(e.target)) w.querySelector('.sel-dropdown')?.classList.remove('open');
+  });
+});
+
+// Serializar multi-selects no submit — lê checkboxes diretamente (fonte da verdade)
+document.getElementById('filterForm').addEventListener('submit', function(e) {
+  this.querySelectorAll('input[data-ms]').forEach(el => el.remove());
+  [['msNomeOpts','nome'],['msSetorOpts','setor_id']].forEach(([optsId, name]) => {
+    document.querySelectorAll(`#${optsId} input[type=checkbox]:checked`).forEach(cb => {
+      const inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = name; inp.value = cb.value; inp.dataset.ms = '1';
+      this.appendChild(inp);
+    });
+  });
+});
+
+// ══ Searchable select simples (Tipo) ══════════════════════
+function initSearchableSelect(searchId, dropdownId, hiddenId) {
+  const search   = document.getElementById(searchId);
+  const dropdown = document.getElementById(dropdownId);
+  const hidden   = document.getElementById(hiddenId);
+  if (!search) return;
+  const options = Array.from(dropdown.querySelectorAll('.sel-option'));
+  function filter(q) {
+    q = q.toLowerCase();
+    options.forEach(o => o.classList.toggle('hidden', q !== '' && !o.textContent.toLowerCase().includes(q)));
+  }
+  function select(opt) {
+    hidden.value = opt.dataset.val;
+    search.value = opt.dataset.val ? opt.childNodes[0].textContent.trim() : '';
+    dropdown.classList.remove('open');
+  }
+  search.addEventListener('focus', () => { filter(search.value); dropdown.classList.add('open'); });
+  search.addEventListener('input', () => filter(search.value));
+  search.addEventListener('keydown', e => {
+    if (e.key === 'Escape') dropdown.classList.remove('open');
+    if (e.key === 'Enter') { e.preventDefault(); const vis = options.filter(o => !o.classList.contains('hidden')); if (vis.length) select(vis[0]); }
+  });
+  options.forEach(opt => opt.addEventListener('mousedown', e => { e.preventDefault(); select(opt); }));
+}
+initSearchableSelect('tipoSearch', 'tipoDropdown', 'tipoId');
+
+// ══ Filtro rápido client-side (busca geral) ══════════════
+const inputBusca = document.getElementById('inputBusca');
+const tbody = document.querySelector('#equipTable tbody');
+const allRows = Array.from(tbody.querySelectorAll('tr[data-row]'));
+const countEl = document.getElementById('visibleCount');
+
+function updateSectorHeaders() {
+  const headers = Array.from(tbody.querySelectorAll('.sector-header'));
+  headers.forEach((header, i) => {
+    const nextHeader = headers[i + 1];
+    let sibling = header.nextElementSibling;
+    let hasVisible = false;
+    while (sibling && sibling !== nextHeader) {
+      if (sibling.dataset.row && sibling.style.display !== 'none') { hasVisible = true; break; }
+      sibling = sibling.nextElementSibling;
+    }
+    header.style.display = hasVisible ? '' : 'none';
+  });
+}
+
+function applyClientFilter() {
+  const q = inputBusca.value.toLowerCase();
+  let vis = 0;
+  allRows.forEach(row => {
+    const show = !q || row.textContent.toLowerCase().includes(q);
+    row.style.display = show ? '' : 'none';
+    if (show) vis++;
+  });
+  countEl.textContent = vis;
+  updateSectorHeaders();
+}
+inputBusca.addEventListener('input', applyClientFilter);
+
+// ══ Ordenação por coluna ══════════════════════════════════
+let sortCol = -1, sortDir = 'asc';
+document.querySelectorAll('.sortable-th').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = parseInt(th.dataset.col);
+    sortDir = sortCol === col ? (sortDir === 'asc' ? 'desc' : 'asc') : 'asc';
+    sortCol = col;
+    document.querySelectorAll('.sortable-th').forEach(h => h.classList.remove('asc','desc'));
+    th.classList.add(sortDir);
+    const rows = allRows.filter(r => r.style.display !== 'none');
+    rows.sort((a, b) => {
+      const av = (a.cells[col]?.dataset.val ?? a.cells[col]?.textContent ?? '').trim();
+      const bv = (b.cells[col]?.dataset.val ?? b.cells[col]?.textContent ?? '').trim();
+      const an = parseFloat(av), bn = parseFloat(bv);
+      if (!isNaN(an) && !isNaN(bn)) return sortDir === 'asc' ? an-bn : bn-an;
+      return sortDir === 'asc'
+        ? av.localeCompare(bv,'pt',{sensitivity:'base'})
+        : bv.localeCompare(av,'pt',{sensitivity:'base'});
+    });
+    rows.forEach(r => tbody.appendChild(r));
+    // Oculta cabeçalhos de setor ao ordenar (a ordem original não é garantida)
+    tbody.querySelectorAll('.sector-header').forEach(h => h.style.display = 'none');
+  });
+});
+
+// ══ Inicializar multi-selects ═════════════════════════════
+msInit('msNome');
+msInit('msSetor');
+
+// ══ Modal alterar localização ══════════════════════════════
+function abrirLocModal(eid, setorId, localAtual, codigo, nome) {
+  document.getElementById('locForm').action = `/equipamentos/${eid}/alterar-localizacao`;
+  document.getElementById('locEqLabel').textContent = `${codigo} — ${nome}`;
+  const sel = document.getElementById('locSetor');
+  if (sel) {
+    sel.value = setorId || '';
+  }
+  const locInput = document.getElementById('locLocal');
+  if (locInput) locInput.value = localAtual || '';
+  const motivo = document.getElementById('locMotivo');
+  if (motivo) motivo.value = '';
+  // preservar query string atual para retornar com os mesmos filtros
+  const qsInput = document.getElementById('locQs');
+  if (qsInput) qsInput.value = window.location.search.replace(/^\?/, '');
+  document.getElementById('locModalBg').classList.add('open');
+  setTimeout(() => { if (sel) sel.focus(); }, 80);
+}
+function fecharLocModal() {
+  document.getElementById('locModalBg').classList.remove('open');
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { fecharLocModal(); fecharModalFU(); fecharModalSuc(); }
+});
+
+// --- Modal Fora de Uso ---
+function abrirModalForaDeUso(eid, actionUrl) {
+  var today = new Date().toISOString().split('T')[0];
+  document.getElementById('fuData').value = today;
+  document.getElementById('fuObs').value = '';
+  document.getElementById('fuForm').action = actionUrl;
+  document.getElementById('modalForaDeUsoBg').style.display = 'flex';
+  setTimeout(() => document.getElementById('fuData').focus(), 80);
+}
+function fecharModalFU() {
+  document.getElementById('modalForaDeUsoBg').style.display = 'none';
+}
+document.getElementById('modalForaDeUsoBg').addEventListener('click', function(e) {
+  if (e.target === this) fecharModalFU();
+});
+
+// --- Modal Sucatear ---
+function abrirModalSucatear(eid, actionUrl) {
+  var today = new Date().toISOString().split('T')[0];
+  document.getElementById('sucData').value = today;
+  document.getElementById('sucJust').value = '';
+  document.getElementById('sucForm').action = actionUrl;
+  document.getElementById('modalSucatearBg').style.display = 'flex';
+  setTimeout(() => document.getElementById('sucData').focus(), 80);
+}
+function fecharModalSuc() {
+  document.getElementById('modalSucatearBg').style.display = 'none';
+}
+document.getElementById('modalSucatearBg').addEventListener('click', function(e) {
+  if (e.target === this) fecharModalSuc();
+});
+</script>
+
+<!-- Modal Sucatear -->
+<div id="modalSucatearBg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;padding:1.6rem 2rem;width:100%;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+    <h3 style="margin:0 0 1.2rem;font-size:1.05rem;color:#78716c">🗑 Sucatear Equipamento</h3>
+    <form id="sucForm" method="POST">
+      <div style="margin-bottom:1rem">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Data de sucateamento <span style="color:#dc2626">*</span></label>
+        <input type="date" id="sucData" name="data_sucateamento" required
+               style="width:100%;padding:.45rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.95rem">
+      </div>
+      <div style="margin-bottom:1.4rem">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Justificativa / Observação <span style="color:#94a3b8;font-weight:400">(opcional)</span></label>
+        <textarea id="sucJust" name="justificativa_sucateamento" rows="3"
+                  style="width:100%;padding:.45rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.9rem;resize:vertical"
+                  placeholder="Motivo do descarte, estado do equipamento..."></textarea>
+      </div>
+      <div style="display:flex;gap:.6rem;justify-content:flex-end">
+        <button type="button" onclick="fecharModalSuc()" class="btn btn-outline">Cancelar</button>
+        <button type="submit" class="btn" style="background:#78716c;color:#fff;border:none">Confirmar Sucateamento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Fora de Uso -->
+<div id="modalForaDeUsoBg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;padding:1.6rem 2rem;width:100%;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+    <h3 style="margin:0 0 1.2rem;font-size:1.05rem;color:#dc2626">Colocar Equipamento Fora de Uso</h3>
+    <form id="fuForm" method="POST">
+      <div style="margin-bottom:1rem">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Data de saída <span style="color:#dc2626">*</span></label>
+        <input type="date" id="fuData" name="data_fora_de_uso" required
+               style="width:100%;padding:.45rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.95rem">
+      </div>
+      <div style="margin-bottom:1.4rem">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem">Observação <span style="color:#94a3b8;font-weight:400">(opcional)</span></label>
+        <textarea id="fuObs" name="observacao_fora_de_uso" rows="3"
+                  style="width:100%;padding:.45rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.9rem;resize:vertical"
+                  placeholder="Motivo, defeito, destino..."></textarea>
+      </div>
+      <div style="display:flex;gap:.6rem;justify-content:flex-end">
+        <button type="button" onclick="fecharModalFU()" class="btn btn-outline">Cancelar</button>
+        <button type="submit" class="btn btn-danger">Confirmar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

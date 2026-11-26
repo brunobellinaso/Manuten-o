@@ -1,0 +1,294 @@
+{% extends 'base.html' %}
+{% block title %}Importar Histórico — {{ plano.nome }}{% endblock %}
+
+{% block head %}
+<style>
+.hist-table { width: 100%; border-collapse: collapse; }
+.hist-table th {
+  background: #f1f5f9; font-size: .78rem; font-weight: 700;
+  color: #475569; padding: .5rem .6rem; text-align: left;
+  border-bottom: 2px solid #e2e8f0;
+}
+.hist-table td { padding: .35rem .4rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.hist-table tr:hover td { background: #f8fafc; }
+.hist-row-num {
+  width: 28px; text-align: center; font-size: .75rem;
+  color: #94a3b8; font-weight: 700;
+}
+.btn-del-row {
+  background: none; border: none; color: #ef4444;
+  font-size: 1.1rem; cursor: pointer; padding: .1rem .3rem;
+  line-height: 1; border-radius: 4px;
+}
+.btn-del-row:hover { background: #fee2e2; }
+.add-row-btn {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .45rem 1rem; border: 1.5px dashed #94a3b8;
+  border-radius: 8px; background: #f8fafc; color: #475569;
+  font-size: .85rem; font-weight: 600; cursor: pointer;
+  margin-top: .5rem; transition: border-color .15s, color .15s;
+}
+.add-row-btn:hover { border-color: #2563eb; color: #2563eb; }
+.exec-ref { font-size: .78rem; color: #64748b; }
+.badge-hist { background: #dbeafe; color: #1e40af; border-radius: 4px;
+              padding: 1px 6px; font-size: .72rem; font-weight: 700; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>📋 Importar Histórico de Execuções</h2>
+  <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<!-- Info do plano -->
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="form-row">
+      <div class="form-group col-4">
+        <label>Equipamento</label>
+        <div><code>{{ plano.codigo|cod_curto }}</code> {{ plano.eq_nome }}</div>
+      </div>
+      <div class="form-group col-4">
+        <label>Plano</label>
+        <div><strong>{{ plano.nome }}</strong></div>
+      </div>
+      <div class="form-group col-4">
+        <label>Gatilho</label>
+        <div>
+          {% if plano.tipo_gatilho == 'tempo' %}Tempo · {{ plano.intervalo_dias }} dias
+          {% elif plano.tipo_gatilho == 'horimetro' %}Horímetro · {{ plano.intervalo_horas|int }}h
+          {% elif plano.tipo_gatilho == 'duplo' %}Duplo · {{ plano.intervalo_dias }}d / {{ plano.intervalo_horas|int }}h
+          {% else %}{{ plano.tipo_gatilho }}{% endif %}
+        </div>
+      </div>
+    </div>
+    <div style="background:#eff6ff;border-radius:8px;padding:.65rem .85rem;font-size:.83rem;color:#1e40af;margin-top:.25rem">
+      <strong>ℹ Como usar:</strong> preencha abaixo as datas das execuções feitas no papel.
+      Os registros entram diretamente como <em>validados</em> — sem passar pelo fluxo de aprovação.
+      Após salvar, a próxima execução é recalculada automaticamente com base na data mais recente.
+    </div>
+  </div>
+</div>
+
+<!-- Histórico já existente no sistema -->
+{% if exec_existentes %}
+<div class="card mb-3">
+  <div class="card-header">
+    Execuções já registradas no sistema
+    <span class="badge-hist" style="margin-left:.5rem">{{ exec_existentes|length }}</span>
+  </div>
+  <table class="table table-sm exec-ref">
+    <thead>
+      <tr>
+        <th>Data</th>
+        <th>Executor</th>
+        {% if plano.tipo_gatilho in ('horimetro','duplo') %}<th>Horímetro</th>{% endif %}
+        <th>Descrição</th>
+        <th>Status</th>
+        {% if session['user_papel'] == 'admin' %}<th></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in exec_existentes %}
+      <tr>
+        <td style="white-space:nowrap">{{ e.data_execucao|br_date }}</td>
+        <td style="white-space:nowrap">{{ e.executor_nome or '—' }}</td>
+        {% if plano.tipo_gatilho in ('horimetro','duplo') %}
+        <td style="white-space:nowrap">{{ ('%.1f'|format(e.leitura_horimetro) + 'h') if e.leitura_horimetro else '—' }}</td>
+        {% endif %}
+        <td style="color:#475569">{{ e.descricao or '—' }}</td>
+        <td>
+          {% if e.status == 'executada' %}<span style="font-size:.72rem;background:#fef9c3;color:#92400e;border-radius:3px;padding:1px 5px">Ag. Validação</span>
+          {% elif e.status == 'validada' %}<span style="font-size:.72rem;background:#dcfce7;color:#166534;border-radius:3px;padding:1px 5px">Validada</span>
+          {% elif e.status == 'reprovada' %}<span style="font-size:.72rem;background:#fee2e2;color:#991b1b;border-radius:3px;padding:1px 5px">Reprovada</span>
+          {% endif %}
+        </td>
+        {% if session['user_papel'] == 'admin' %}
+        <td style="white-space:nowrap">
+          <form method="POST" action="{{ url_for('preventiva.execucao_excluir', exec_id=e.id) }}"
+                style="display:inline"
+                onsubmit="return confirm('Excluir o registro de {{ e.data_execucao|br_date }}?\nEsta ação não pode ser desfeita.')">
+            <button type="submit" class="btn-del-row" title="Excluir este registro">🗑</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Formulário em lote -->
+<div class="card">
+  <div class="card-header">
+    Registros a importar
+    <span style="font-weight:400;font-size:.8rem;color:#64748b;margin-left:.5rem">
+      adicione uma linha por execução histórica
+    </span>
+  </div>
+  <div class="card-body" style="padding-bottom:.5rem">
+    <form method="POST" id="formHist">
+      <div style="overflow-x:auto">
+        <table class="hist-table" id="histTable">
+          <thead>
+            <tr>
+              <th class="hist-row-num">#</th>
+              <th style="min-width:140px">Data de Execução *</th>
+              {% if plano.tipo_gatilho in ('horimetro','duplo') %}
+              <th style="min-width:120px">Horímetro na execução</th>
+              {% endif %}
+              <th style="min-width:180px">Executor <span style="font-weight:400;color:#94a3b8">(opcional)</span></th>
+              <th style="min-width:220px">Descrição <span style="font-weight:400;color:#94a3b8">(opcional)</span></th>
+              <th style="width:36px"></th>
+            </tr>
+          </thead>
+          <tbody id="histBody">
+            {# 3 linhas iniciais em branco #}
+            {% for _ in range(3) %}
+            <tr class="hist-row">
+              <td class="hist-row-num row-num">{{ loop.index }}</td>
+              <td><input type="date" name="data_execucao[]" class="form-control form-control-sm" max="{{ hoje }}"></td>
+              {% if plano.tipo_gatilho in ('horimetro','duplo') %}
+              <td><input type="number" name="leitura_horimetro[]" class="form-control form-control-sm" min="0" step="0.1" placeholder="Ex: 19304"></td>
+              {% endif %}
+              <td>
+                <select name="executor_id[]" class="form-control form-control-sm">
+                  <option value="">— nenhum —</option>
+                  {% for c in colaboradores %}
+                  <option value="{{ c.id }}">{{ c.nome }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input type="text" name="descricao[]" class="form-control form-control-sm" placeholder="Descrição do que foi feito"></td>
+              <td><button type="button" class="btn-del-row" onclick="delRow(this)" title="Remover linha">✕</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <button type="button" class="add-row-btn" onclick="addRow()">
+        ＋ Adicionar linha
+      </button>
+
+      <div class="form-actions" style="margin-top:1.25rem">
+        <button type="submit" class="btn btn-primary" onclick="return confirmar()">
+          ✓ Importar Histórico
+        </button>
+        <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var temHorimetro = {{ 'true' if plano.tipo_gatilho in ('horimetro','duplo') else 'false' }};
+var colaboradores = [
+  {value: '', text: '— nenhum —'},
+  {% for c in colaboradores %}
+  {value: '{{ c.id }}', text: {{ c.nome | tojson }}},
+  {% endfor %}
+];
+var hoje = '{{ hoje }}';
+
+function atualizarNums() {
+  document.querySelectorAll('#histBody .row-num').forEach(function(el, i) {
+    el.textContent = i + 1;
+  });
+}
+
+function buildRow() {
+  var tr = document.createElement('tr');
+  tr.className = 'hist-row';
+
+  // Num
+  var tdNum = document.createElement('td');
+  tdNum.className = 'hist-row-num row-num';
+  tr.appendChild(tdNum);
+
+  // Data
+  var tdData = document.createElement('td');
+  var inpData = document.createElement('input');
+  inpData.type = 'date'; inpData.name = 'data_execucao[]';
+  inpData.className = 'form-control form-control-sm';
+  inpData.max = hoje;
+  tdData.appendChild(inpData);
+  tr.appendChild(tdData);
+
+  // Horímetro (condicional)
+  if (temHorimetro) {
+    var tdH = document.createElement('td');
+    var inpH = document.createElement('input');
+    inpH.type = 'number'; inpH.name = 'leitura_horimetro[]';
+    inpH.className = 'form-control form-control-sm';
+    inpH.min = 0; inpH.step = 0.1; inpH.placeholder = 'Ex: 19304';
+    tdH.appendChild(inpH);
+    tr.appendChild(tdH);
+  }
+
+  // Executor
+  var tdEx = document.createElement('td');
+  var sel = document.createElement('select');
+  sel.name = 'executor_id[]'; sel.className = 'form-control form-control-sm';
+  colaboradores.forEach(function(c) {
+    var opt = document.createElement('option');
+    opt.value = c.value; opt.textContent = c.text;
+    sel.appendChild(opt);
+  });
+  tdEx.appendChild(sel);
+  tr.appendChild(tdEx);
+
+  // Descrição
+  var tdDesc = document.createElement('td');
+  var inpDesc = document.createElement('input');
+  inpDesc.type = 'text'; inpDesc.name = 'descricao[]';
+  inpDesc.className = 'form-control form-control-sm';
+  inpDesc.placeholder = 'Descrição do que foi feito';
+  tdDesc.appendChild(inpDesc);
+  tr.appendChild(tdDesc);
+
+  // Remover
+  var tdDel = document.createElement('td');
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'btn-del-row';
+  btn.title = 'Remover linha'; btn.textContent = '✕';
+  btn.onclick = function() { delRow(btn); };
+  tdDel.appendChild(btn);
+  tr.appendChild(tdDel);
+
+  return tr;
+}
+
+function addRow() {
+  document.getElementById('histBody').appendChild(buildRow());
+  atualizarNums();
+}
+
+function delRow(btn) {
+  var tr = btn.closest('tr');
+  if (document.querySelectorAll('#histBody .hist-row').length <= 1) {
+    alert('Deve haver pelo menos uma linha.');
+    return;
+  }
+  tr.remove();
+  atualizarNums();
+}
+
+function confirmar() {
+  var datas = document.querySelectorAll('input[name="data_execucao[]"]');
+  var preenchidas = Array.from(datas).filter(function(i) { return i.value; });
+  if (preenchidas.length === 0) {
+    alert('Preencha pelo menos uma data de execução.');
+    return false;
+  }
+  return confirm(
+    preenchidas.length + ' execução(ões) serão importadas como VALIDADAS.\n' +
+    'A data da última execução e a próxima serão recalculadas.\n\nConfirmar?'
+  );
+}
+</script>
+{% endblock %}

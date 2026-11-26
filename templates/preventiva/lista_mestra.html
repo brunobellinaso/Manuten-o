@@ -1,0 +1,478 @@
+{% extends 'base.html' %}
+{% block title %}Lista Mestra — Planos de Manutenção{% endblock %}
+
+{% block head %}
+<style>
+.lm-stats { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+.lm-stat  { background:#fff; border-radius:8px; padding:.6rem 1.1rem;
+             box-shadow:0 1px 3px rgba(0,0,0,.07); font-size:.82rem; color:#475569; }
+.lm-stat strong { display:block; font-size:1.2rem; color:#1e3a8a; font-weight:700; }
+.lm-stat.warn strong { color:#b45309; }
+.lm-stat-btn { text-decoration:none; color:inherit; border:2px solid #fdba74; cursor:pointer; }
+.lm-stat-btn strong { color:#c2410c; }
+.lm-stat-btn:hover { background:#fff7ed; }
+.lm-stat-btn.active { background:#ea580c; border-color:#ea580c; color:#fff; }
+.lm-stat-btn.active strong { color:#fff; }
+
+.rev-badge {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:2.2rem; height:1.6rem; border-radius:6px;
+  font-size:.78rem; font-weight:700; letter-spacing:.04em; padding:0 .4rem;
+}
+.rev-ok   { background:#dcfce7; color:#166534; }
+.rev-none { background:#fef3c7; color:#92400e; }
+
+.row-none { background:#fffbeb !important; }
+
+.filter-bar { overflow:visible !important; }
+.fab-select { min-width:130px; }
+.lm-multi-filter{position:relative;width:var(--lm-filter-width,160px)}
+.lm-multi-filter summary{height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155;cursor:pointer;list-style:none;font-size:.88rem}
+.lm-multi-filter summary::-webkit-details-marker{display:none}
+.lm-multi-filter summary::after{content:'⌄';font-size:.8rem;color:#64748b}
+.lm-multi-filter[open] summary{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+.lm-multi-filter.has-selection summary{border-color:#2563eb;background:#eff6ff;color:#0f2f6d}
+.lm-multi-menu{position:absolute;left:0;top:42px;z-index:40;width:min(340px,80vw);max-height:320px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 18px 40px rgba(15,23,42,.16);padding:6px}
+.lm-multi-menu-head{position:sticky;top:0;background:#fff;padding:2px 0 6px;z-index:1}
+.lm-multi-search{width:100%;height:34px;border:1px solid #cbd5e1;border-radius:6px;padding:0 9px;margin-bottom:6px;font-size:.86rem;outline:none}
+.lm-multi-search:focus{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+.lm-multi-actions{display:none}
+.lm-multi-action{border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px;padding:4px 8px;font-size:.75rem;font-weight:800;color:#1e3a8a;cursor:pointer}
+.lm-multi-action:hover{background:#eff6ff;border-color:#93c5fd}
+.lm-multi-option{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;font-size:.88rem;color:#0f172a;cursor:pointer}
+.lm-multi-option[hidden]{display:none!important}
+.lm-multi-option:hover{background:#eff6ff}
+.lm-multi-option input{width:15px;height:15px;accent-color:#2563eb}
+.lm-multi-count{font-size:.74rem;font-weight:800;color:#2563eb;background:#eff6ff;border-radius:999px;padding:2px 7px}
+.lm-multi-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-multi-inline-search{min-width:0;flex:1;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;outline:0}
+.lm-multi-inline-search::placeholder{color:#334155;opacity:1}
+.lm-multi-empty{display:none;padding:9px;color:#64748b;font-size:.82rem;text-align:center}
+.lm-multi-filter.no-results .lm-multi-empty{display:block}
+.lm-table { min-width:1900px; }
+.lm-table th, .lm-table td { white-space:nowrap; vertical-align:middle; }
+.lm-table .lm-name { white-space:normal; min-width:210px; }
+.status-badge { display:inline-block; border-radius:999px; padding:.22rem .55rem; font-size:.72rem; font-weight:700; }
+.status-ativo { background:#dcfce7; color:#166534; }
+.status-inativo { background:#fef3c7; color:#92400e; }
+.status-excluido, .status-fora_de_uso, .status-sucateado { background:#fee2e2; color:#991b1b; }
+.lm-pagination{display:flex;align-items:center;justify-content:center;gap:.8rem;margin:1rem 0;color:#475569}.lm-pagination span{font-size:.82rem;color:#64748b}.lm-pagination .disabled{opacity:.45;pointer-events:none}
+.lm-sort-head{display:flex;align-items:center;gap:.38rem}.lm-sort-actions{display:inline-flex;gap:.18rem}.lm-sort-btn{display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid #9fb0c7;border-radius:5px;background:#fff;color:#334155;text-decoration:none;font-size:.8rem;font-weight:900;line-height:1}.lm-sort-btn:hover{border-color:#2563eb;background:#eff6ff;color:#2563eb}.lm-sort-btn.active{border-color:#2563eb;background:#2563eb;color:#fff;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.lm-order-control{display:flex;align-items:center;justify-content:flex-end;gap:.45rem;margin:0 0 .65rem}.lm-order-control label{font-size:.78rem;font-weight:700;color:#475569}.lm-order-control select{width:180px}.lm-order-control .lm-sort-btn{width:32px;height:32px;font-size:1rem;cursor:pointer}
+
+/* Modal */
+.modal-overlay {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,.5); z-index:9999;
+  align-items:center; justify-content:center;
+}
+.modal-box {
+  background:#fff; border-radius:12px; padding:1.75rem 2rem;
+  max-width:460px; width:92%;
+  box-shadow:0 8px 32px rgba(0,0,0,.18);
+}
+.modal-title { font-size:1rem; font-weight:700; color:#1e3a8a; margin-bottom:1.1rem; }
+.modal-footer { display:flex; justify-content:flex-end; gap:.5rem; margin-top:1.25rem; }
+@media print {
+  .sidebar,.topbar,.page-header a,.filter-bar,.form-actions,.btn { display:none !important; }
+  .main-content { margin:0 !important; padding:0 !important; }
+  .card { box-shadow:none !important; border:0 !important; }
+  body { background:#fff !important; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set portal_permissions = session.get('portal_permissions', []) %}
+{% set can_manage_master = session.get('user_papel') != 'operador' and (session.get('portal_admin') or 'manutencao_equipamentos' in portal_permissions or 'manutencao_planos' in portal_permissions) or ('portal_permissions' not in session and session.get('user_papel') in ('admin', 'manutencao', 'sgq')) %}
+<div class="page-header">
+  <div>
+    <h2>📋 Lista Mestra — Planos de Manutenção</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.15rem">
+      Documento de controle de revisões por equipamento
+    </div>
+  </div>
+  <div>
+    <button type="button" class="btn btn-primary" onclick="window.print()">🖨 Imprimir</button>
+  </div>
+</div>
+
+<!-- Estatísticas -->
+<div class="lm-stats">
+  <div class="lm-stat">
+    <strong>{{ total_registros }}</strong>
+    Equipamentos
+  </div>
+  <div class="lm-stat">
+    <strong>{{ totais.ativos }}</strong>
+    Ativos
+  </div>
+  <div class="lm-stat warn">
+    <strong>{{ totais.inativos }}</strong>
+    Inativos
+  </div>
+  <div class="lm-stat">
+    <strong>{{ totais.excluidos }}</strong>
+    Excluídos
+  </div>
+  <a class="lm-stat lm-stat-btn {{ 'active' if filtro_sem_familia else '' }}" href="{{ link_sem_familia }}"
+     title="{{ 'Clique para mostrar todos de novo' if filtro_sem_familia else 'Mostrar somente os MFs que ainda não têm família' }}">
+    <strong>{{ sem_familia_total }}</strong>
+    MFs sem família{% if filtro_sem_familia %} ✕{% endif %}
+  </a>
+</div>
+
+<!-- Filtros -->
+{% macro multi_filter(name, label, options, selected, width='160px') -%}
+{% set selected_list = selected or [] %}
+<details class="lm-multi-filter {{ 'has-selection' if selected_list|length else '' }}" data-filter-name="{{ name }}" style="--lm-filter-width:{{ width }}">
+  <summary>
+    <input type="search" class="lm-multi-inline-search" data-default-label="{{ label }}" placeholder="{% if selected_list|length == 1 %}{{ selected_list[0]|replace('_',' ') if name == 'status' else selected_list[0] }}{% elif selected_list|length > 1 %}{{ label }}{% else %}{{ label }}{% endif %}" autocomplete="off">
+    <span class="lm-multi-count" {% if not selected_list|length %}hidden{% endif %}>{{ selected_list|length }}</span>
+  </summary>
+  <div class="lm-multi-menu">
+    <div class="lm-multi-menu-head">
+      <input type="search" class="lm-multi-search" placeholder="Pesquisar {{ label|lower }}..." autocomplete="off">
+    </div>
+    {% for opt in options %}
+    <label class="lm-multi-option">
+      <input type="checkbox" name="{{ name }}" value="{{ opt }}" {% if opt in selected_list %}checked{% endif %}>
+      <span>{{ opt|replace('_',' ') if name == 'status' else opt }}</span>
+    </label>
+    {% endfor %}
+    <div class="lm-multi-empty">Nenhuma opção encontrada.</div>
+  </div>
+</details>
+{%- endmacro %}
+<div class="card filter-bar">
+  <form method="GET" class="filter-form">
+    {{ multi_filter('mf', 'MF', filter_options.mf, filtro_mf_lista, '150px') }}
+    {{ multi_filter('equipamento', 'Equipamento', filter_options.equipamento, filtro_equipamento_lista, '210px') }}
+    {{ multi_filter('setor', 'Setor / fábrica', filter_options.setor, filtro_setor_lista, '170px') }}
+    {{ multi_filter('modelo', 'Modelo', filter_options.modelo, filtro_modelo_lista, '150px') }}
+    {{ multi_filter('fabricante', 'Fabricante', filter_options.fabricante, filtro_fabricante_lista, '160px') }}
+    {{ multi_filter('status', 'Status', filter_options.status, filtro_status_lista, '135px') }}
+    {{ multi_filter('area_responsavel', 'Área responsável', filter_options.area_responsavel, filtro_area_responsavel_lista, '175px') }}
+    {{ multi_filter('familia', 'Família', filter_options.familia, filtro_familia_lista, '150px') }}
+    {{ multi_filter('grupo', 'Grupo', filter_options.grupo, filtro_grupo_lista, '150px') }}
+    {% if filtro_sem_familia %}<input type="hidden" name="sem_familia" value="1">{% endif %}
+    <button type="submit" class="btn btn-primary">Buscar</button>
+    {% if filtro_sem_familia or busca or filtro_mf_lista or filtro_equipamento_lista or filtro_setor_lista or filtro_modelo_lista or filtro_fabricante_lista or filtro_status_lista or filtro_area_responsavel_lista or filtro_familia_lista or filtro_grupo_lista %}
+    <a href="{{ url_for('preventiva.lista_mestra') }}" class="btn btn-secondary">Limpar</a>
+    {% endif %}
+  </form>
+</div>
+
+<!-- Tabela -->
+<form method="GET" class="lm-order-control">
+  {% for valor in filtro_mf_lista %}<input type="hidden" name="mf" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_equipamento_lista %}<input type="hidden" name="equipamento" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_setor_lista %}<input type="hidden" name="setor" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_modelo_lista %}<input type="hidden" name="modelo" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_fabricante_lista %}<input type="hidden" name="fabricante" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_status_lista %}<input type="hidden" name="status" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_area_responsavel_lista %}<input type="hidden" name="area_responsavel" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_familia_lista %}<input type="hidden" name="familia" value="{{ valor }}">{% endfor %}
+  {% for valor in filtro_grupo_lista %}<input type="hidden" name="grupo" value="{{ valor }}">{% endfor %}
+  <input type="hidden" name="planos" value="{{ filtro_planos }}">
+  {% if filtro_sem_familia %}<input type="hidden" name="sem_familia" value="1">{% endif %}
+  <label for="ordenarLista">Ordenar por</label>
+  <select id="ordenarLista" name="ordenar" class="form-control">
+    <option value="mf" {% if ordenar == 'mf' %}selected{% endif %}>MF</option>
+    <option value="descricao" {% if ordenar == 'descricao' %}selected{% endif %}>Descrição</option>
+    <option value="modelo" {% if ordenar == 'modelo' %}selected{% endif %}>Modelo</option>
+    <option value="fabricante" {% if ordenar == 'fabricante' %}selected{% endif %}>Fabricante</option>
+    <option value="setor" {% if ordenar == 'setor' %}selected{% endif %}>Setor</option>
+    <option value="data_instalacao" {% if ordenar == 'data_instalacao' %}selected{% endif %}>Data de instalação</option>
+    <option value="valor_mf" {% if ordenar == 'valor_mf' %}selected{% endif %}>Valor da MF</option>
+    <option value="familia" {% if ordenar == 'familia' %}selected{% endif %}>Família</option>
+    <option value="grupo" {% if ordenar == 'grupo' %}selected{% endif %}>Grupo</option>
+    <option value="status" {% if ordenar == 'status' %}selected{% endif %}>Status</option>
+    <option value="area_responsavel" {% if ordenar == 'area_responsavel' %}selected{% endif %}>Área responsável</option>
+    {% if can_manage_master %}
+    <option value="revisao" {% if ordenar == 'revisao' %}selected{% endif %}>Rev. vigente</option>
+    <option value="planos" {% if ordenar == 'planos' %}selected{% endif %}>Planos</option>
+    <option value="ultima_revisao" {% if ordenar == 'ultima_revisao' %}selected{% endif %}>Última revisão</option>
+    {% endif %}
+  </select>
+  <button class="lm-sort-btn {{ 'active' if ordenar and direcao == 'asc' }}" type="submit" name="direcao" value="asc" title="Ordem crescente">↑</button>
+  <button class="lm-sort-btn {{ 'active' if ordenar and direcao == 'desc' }}" type="submit" name="direcao" value="desc" title="Ordem decrescente">↓</button>
+</form>
+<div class="card" style="overflow-x:auto">
+  <table class="table table-hover lm-table" style="font-size:.83rem">
+    <thead>
+      <tr>
+        <th>MF</th>
+        <th>Descrição</th>
+        <th>Modelo</th>
+        <th>Fabricante</th>
+        <th>Setor</th>
+        <th>Data de instalação</th>
+        <th>Valor da MF</th>
+        <th>Família</th>
+        <th>Grupo</th>
+        <th>Status</th>
+        <th>Área responsável</th>
+        {% if can_manage_master %}
+        <th style="text-align:center">Rev. vigente</th>
+        <th style="text-align:center">Planos</th>
+        <th>Última revisão</th>
+        <th style="width:140px">Ações</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in equipamentos %}
+    {% set sem_rev = not e.tem_revisao %}
+    <tr class="lm-row {{ 'row-none' if sem_rev else '' }}"
+        data-mf="{{ e.codigo|lower }}"
+        data-equipamento="{{ e.nome|lower }}"
+        data-setor="{{ ((e.setor_nome or '') ~ ' ' ~ (e.fabrica or ''))|lower }}"
+        data-familia="{{ (e.familia or '')|lower }}"
+        data-grupo="{{ (e.grupo or '')|lower }}"
+        data-revisao="{{ e.revisao_planos or 0 }}"
+        data-planos="{{ e.qtd_planos }}"
+        data-promovida="{{ (e.ultima_rev_por or '')|lower }}">
+      <td><code style="font-size:.8rem;color:#1e3a8a">{{ e.codigo|cod_curto }}</code></td>
+      <td class="lm-name">
+        {% if can_manage_master %}<a href="{{ url_for('equipamentos.detalhe', eid=e.id) }}"
+           style="color:#1e3a8a;font-weight:600;text-decoration:none">{{ e.nome }}</a>{% else %}<span style="color:#1e3a8a;font-weight:600">{{ e.nome }}</span>{% endif %}
+      </td>
+      <td>{{ e.modelo or '—' }}</td>
+      <td>{{ e.fabricante or '—' }}</td>
+      <td style="color:#64748b">{{ e.setor_nome or '—' }}</td>
+      <td style="color:#475569">{{ e.data_instalacao|br_date if e.data_instalacao else '—' }}</td>
+      <td style="text-align:right">{{ ('R$ %.2f'|format(e.valor_aquisicao))|replace('.', ',') if e.valor_aquisicao is not none else '—' }}</td>
+      <td>{{ e.familia or '—' }}</td>
+      <td>{{ e.grupo or '—' }}</td>
+      <td><span class="status-badge status-{{ e.status }}">{{ (e.status or '—')|replace('_', ' ')|upper }}</span></td>
+      <td>{{ e.area_responsavel or '—' }}</td>
+      {% if can_manage_master %}<td style="text-align:center">
+        {% if sem_rev %}
+        <span class="rev-badge rev-none">— —</span>
+        {% else %}
+        <span class="rev-badge rev-ok">Rev. {{ '%02d'|format(e.revisao_planos) }}</span>
+        {% endif %}
+      </td>
+      <td style="text-align:center;color:#475569">{{ e.qtd_planos }}</td>
+      <td style="color:#475569">
+        {% if e.ultima_rev_em %}
+        {{ e.ultima_rev_em|br_date }}
+        {% if e.ultima_rev_motivo %}
+        <br><small style="color:#94a3b8" title="{{ e.ultima_rev_motivo }}">
+          {{ e.ultima_rev_motivo[:45] }}{% if e.ultima_rev_motivo|length > 45 %}…{% endif %}
+        </small>
+        {% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td style="white-space:nowrap">
+        <a href="{{ url_for('equipamentos.editar', eid=e.id) }}"
+           class="btn btn-sm btn-outline" title="Editar os dados desta linha">
+          ✏ Editar
+        </a>
+        {% if can_manage_master %}
+        <button type="button" class="btn btn-sm btn-primary"
+                onclick="abrirModal({{ e.id }}, '{{ e.codigo|e }}', '{{ e.nome|e }}', {{ e.revisao_planos or 0 }})"
+                title="Definir / promover revisão">✏ Rev.</button>
+        <a href="{{ url_for('documentos.lista', eid=e.id) }}"
+           class="btn btn-sm btn-outline" title="Adicionar ou consultar anexos">📎 Anexo</a>
+        <form method="POST" action="{{ url_for('equipamentos.excluir', eid=e.id) }}"
+              style="display:inline" onsubmit="return confirm('Excluir definitivamente a MF {{ e.codigo|e }} e todos os seus vínculos? Esta ação não pode ser desfeita.');">
+          <input type="hidden" name="origem" value="lista_mestra">
+          <input type="hidden" name="retorno" value="{{ request.full_path }}">
+          <button type="submit" class="btn btn-sm btn-danger" title="Excluir toda a MF">🗑 Excluir</button>
+        </form>
+        {% endif %}
+      </td>{% endif %}
+    </tr>
+    {% else %}
+    <tr>
+      <td colspan="{{ 15 if can_manage_master else 11 }}" style="text-align:center;padding:2.5rem;color:#94a3b8">
+        Nenhum equipamento encontrado.
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if total_paginas > 1 %}
+<nav class="lm-pagination" aria-label="Paginação da Lista Mestra">
+  <a class="btn btn-outline {% if pagina <= 1 %}disabled{% endif %}" {% if pagina > 1 %}href="{{ url_for('preventiva.lista_mestra', pagina=pagina-1, mf=filtro_mf, equipamento=filtro_equipamento, setor=filtro_setor, modelo=filtro_modelo, fabricante=filtro_fabricante, status=filtro_status, area_responsavel=filtro_area_responsavel, familia=filtro_familia, grupo=filtro_grupo, ordenar=ordenar, direcao=direcao, sem_familia=(1 if filtro_sem_familia else None)) }}"{% endif %}>← Anterior</a>
+  <strong>Página {{ pagina }} de {{ total_paginas }}</strong>
+  <span>{{ total_registros }} equipamentos</span>
+  <a class="btn btn-outline {% if pagina >= total_paginas %}disabled{% endif %}" {% if pagina < total_paginas %}href="{{ url_for('preventiva.lista_mestra', pagina=pagina+1, mf=filtro_mf, equipamento=filtro_equipamento, setor=filtro_setor, modelo=filtro_modelo, fabricante=filtro_fabricante, status=filtro_status, area_responsavel=filtro_area_responsavel, familia=filtro_familia, grupo=filtro_grupo, ordenar=ordenar, direcao=direcao, sem_familia=(1 if filtro_sem_familia else None)) }}"{% endif %}>Próxima →</a>
+</nav>
+{% endif %}
+
+<script>
+(function(){
+  const normalize = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const onlyDigits = (text) => normalize(text).replace(/\D+/g, '');
+
+  document.querySelectorAll('.lm-multi-filter').forEach((filter) => {
+    const inlineSearch = filter.querySelector('.lm-multi-inline-search');
+    const countEl = filter.querySelector('.lm-multi-count');
+    const search = filter.querySelector('.lm-multi-search');
+    const defaultLabel = inlineSearch?.dataset.defaultLabel || '';
+    const options = Array.from(filter.querySelectorAll('.lm-multi-option'));
+    const checkboxes = Array.from(filter.querySelectorAll('input[type="checkbox"]'));
+
+    function updateSummary(){
+      const checked = checkboxes.filter(cb => cb.checked);
+      filter.classList.toggle('has-selection', checked.length > 0);
+      if (countEl) {
+        countEl.hidden = checked.length === 0;
+        countEl.textContent = checked.length;
+      }
+      if (inlineSearch) {
+        inlineSearch.placeholder = checked.length === 1
+          ? (checked[0].closest('.lm-multi-option')?.querySelector('span')?.textContent.trim() || checked[0].value)
+          : defaultLabel;
+        if (document.activeElement !== inlineSearch && document.activeElement !== search) {
+          inlineSearch.value = '';
+        }
+      }
+    }
+
+    function currentSearchTerm(){
+      return normalize((document.activeElement === inlineSearch ? inlineSearch?.value : search?.value) || search?.value || inlineSearch?.value || '');
+    }
+
+    function applySearch(){
+      const term = currentSearchTerm();
+      let visible = 0;
+      options.forEach((opt) => {
+        const numericTerm = onlyDigits(term);
+        const ok = !term
+          || normalize(opt.textContent).includes(term)
+          || (numericTerm && onlyDigits(opt.textContent).includes(numericTerm));
+        opt.hidden = !ok;
+        if (ok) visible += 1;
+      });
+      filter.classList.toggle('no-results', visible === 0);
+    }
+
+    search?.addEventListener('input', () => {
+      if (inlineSearch) inlineSearch.value = search.value;
+      applySearch();
+    });
+    search?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') event.preventDefault();
+    });
+    inlineSearch?.addEventListener('focus', () => {
+      filter.open = true;
+      if (search && inlineSearch.value) search.value = inlineSearch.value;
+      applySearch();
+    });
+    inlineSearch?.addEventListener('input', () => {
+      filter.open = true;
+      if (search) search.value = inlineSearch.value;
+      applySearch();
+    });
+    inlineSearch?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const firstVisible = options.find(opt => !opt.hidden);
+        const checkbox = firstVisible?.querySelector('input[type="checkbox"]');
+        if (checkbox) {
+          checkbox.checked = true;
+          updateSummary();
+          filter.closest('form')?.requestSubmit();
+        }
+      }
+    });
+
+    filter.querySelector('[data-action="select-visible"]')?.addEventListener('click', () => {
+      options.filter(opt => !opt.hidden).forEach((opt) => {
+        const checkbox = opt.querySelector('input[type="checkbox"]');
+        if (checkbox) checkbox.checked = true;
+      });
+      updateSummary();
+    });
+
+    filter.querySelector('[data-action="clear"]')?.addEventListener('click', () => {
+      checkboxes.forEach(cb => cb.checked = false);
+      if (search) search.value = '';
+      if (inlineSearch) inlineSearch.value = '';
+      applySearch();
+      updateSummary();
+    });
+
+    checkboxes.forEach(cb => cb.addEventListener('change', updateSummary));
+    filter.addEventListener('toggle', () => {
+      if (filter.open) {
+        if (search && inlineSearch?.value) search.value = inlineSearch.value;
+        applySearch();
+      }
+    });
+
+    updateSummary();
+    applySearch();
+  });
+
+  document.addEventListener('click', (event) => {
+    document.querySelectorAll('.lm-multi-filter[open]').forEach((filter) => {
+      if (!filter.contains(event.target)) filter.removeAttribute('open');
+    });
+  });
+})();
+</script>
+
+<!-- Modal Definir Revisão -->
+{% if session.get('user_papel') in ('admin', 'manutencao', 'sgq') %}
+<div class="modal-overlay" id="modalDefinir"
+     onclick="if(event.target===this)fecharModal()">
+  <div class="modal-box">
+    <div class="modal-title">✏ Definir / Promover Revisão</div>
+    <div style="font-size:.85rem;color:#475569;margin-bottom:1rem">
+      <strong id="modalEquipNome"></strong><br>
+      <span style="color:#94a3b8">Revisão atual:
+        <strong id="modalRevAtual" style="color:#1e3a8a"></strong>
+      </span>
+    </div>
+    <form method="POST" id="formDefinirRev">
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:.75rem">
+        <div>
+          <label style="font-size:.78rem;font-weight:600;color:#475569;display:block;margin-bottom:.25rem">
+            Nº da Revisão *
+          </label>
+          <input type="number" name="revisao" id="inputNovaRev"
+                 class="form-control" min="0" max="99" required
+                 style="font-size:1.1rem;font-weight:700;text-align:center">
+        </div>
+        <div>
+          <label style="font-size:.78rem;font-weight:600;color:#475569;display:block;margin-bottom:.25rem">
+            Motivo / Descrição da alteração
+          </label>
+          <input type="text" name="motivo" class="form-control"
+                 placeholder="Ex.: Inclusão preventiva semestral, NR-12, ...">
+        </div>
+      </div>
+      <div style="font-size:.75rem;color:#94a3b8;margin-top:.5rem">
+        Um snapshot completo de todos os planos deste equipamento será salvo automaticamente.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar Revisão</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirModal(eid, codigo, nome, revAtual) {
+  document.getElementById('modalEquipNome').textContent = codigo + ' — ' + nome;
+  document.getElementById('modalRevAtual').textContent  = revAtual ? 'Rev. ' + String(revAtual).padStart(2,'0') : '— (sem revisão)';
+  document.getElementById('inputNovaRev').value = revAtual > 0 ? revAtual + 1 : 0;
+  document.getElementById('formDefinirRev').action = '/preventiva/lista-mestra/' + eid + '/definir-revisao';
+  document.getElementById('modalDefinir').style.display = 'flex';
+  setTimeout(() => document.getElementById('inputNovaRev').focus(), 80);
+}
+function fecharModal() {
+  document.getElementById('modalDefinir').style.display = 'none';
+}
+</script>
+{% endblock %}

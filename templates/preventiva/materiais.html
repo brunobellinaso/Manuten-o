@@ -1,0 +1,168 @@
+﻿{% extends 'base.html' %}
+{% block title %}Materiais para preventiva{% endblock %}
+
+{% block content %}
+<style>
+.mp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}.mp-head h2{margin:0;color:#17345f}.mp-head p{margin:.25rem 0 0;color:#64748b}.mp-sync-badge{display:inline-flex;align-items:center;gap:.45rem;margin-top:.65rem;border:1px solid #b9d0f5;background:#f3f8ff;color:#1e3a8a;border-radius:999px;padding:.34rem .7rem;font-size:.78rem;font-weight:900}.mp-sync-icon{width:18px;height:18px;border:2px solid #9fc0f4;border-top-color:#1d4ed8;border-radius:50%;display:inline-block;animation:mp-spin .8s linear infinite}.mp-sync-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.45);animation:mp-pulse 1.5s ease-out infinite}@keyframes mp-spin{to{transform:rotate(360deg)}}@keyframes mp-pulse{70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}.mp-filter{background:#fff;border:1px solid #d7e0ec;border-radius:8px;padding:1rem;margin-bottom:1rem}.mp-filter form{display:grid;grid-template-columns:minmax(240px,1.5fr) minmax(170px,.8fr) minmax(150px,.7fr) minmax(180px,.8fr) auto auto;gap:.65rem;align-items:end}.mp-filter label{display:grid;gap:.25rem;font-size:.76rem;font-weight:800;color:#43546c}.mp-check{display:grid;gap:.25rem;font-size:.76rem;font-weight:800;color:#43546c}.mp-check details{position:relative}.mp-check summary{height:38px;display:flex;align-items:center;justify-content:space-between;gap:.5rem;list-style:none;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172b4d;padding:0 .7rem;cursor:pointer;font-weight:700}.mp-check summary::-webkit-details-marker{display:none}.mp-check-menu{position:absolute;z-index:20;left:0;top:42px;min-width:230px;max-height:260px;overflow:auto;background:#fff;border:1px solid #bfccdc;border-radius:8px;box-shadow:0 12px 28px #10264b2b;padding:.45rem}.mp-check-menu label{display:flex;grid-template-columns:none;align-items:center;gap:.45rem;padding:.34rem .35rem;font-size:.78rem;font-weight:700;color:#263b58;border-radius:5px}.mp-check-menu label:hover{background:#f1f6ff}.mp-check-menu input{width:16px;height:16px}.mp-card{background:#fff;border:1px solid #d7e0ec;border-radius:8px;overflow:auto}.mp-table{width:100%;border-collapse:collapse;font-size:.88rem}.mp-table th{background:#123773;color:#fff;text-align:left;padding:.68rem .75rem;white-space:nowrap;position:sticky;top:0}.mp-table td{padding:.62rem .75rem;border-bottom:1px solid #e5ebf3;vertical-align:middle}.mp-table tr:hover td{background:#f8fbff}.mp-code{font-family:Consolas,monospace;font-weight:900;color:#17345f}.mp-muted{color:#64748b;font-size:.82rem}.mp-status{display:inline-block;border-radius:999px;padding:.22rem .55rem;font-weight:700;font-size:.72rem;background:#e7eef8;color:#294566}.mp-status.status-ativo{background:#dcfce7;color:#166534}.mp-status.status-inativo{background:#fef3c7;color:#92400e}.mp-status.status-excluido,.mp-status.status-fora_de_uso,.mp-status.status-sucateado{background:#fee2e2;color:#991b1b}.mp-count{display:inline-flex;align-items:center;justify-content:center;min-width:32px;border-radius:999px;background:#eef4ff;color:#1d4ed8;font-weight:900;padding:.18rem .5rem}.mp-actions{white-space:nowrap;text-align:right;display:flex;justify-content:flex-end;gap:.35rem}.mp-empty{padding:2rem;text-align:center;color:#64748b}.mp-toolbar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.materials-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;display:none;align-items:center;justify-content:center;padding:1rem}.materials-modal.open{display:flex}.materials-dialog{background:#fff;border-radius:8px;border:1px solid #cbd5e1;box-shadow:0 22px 60px rgba(15,23,42,.28);width:min(1120px,96vw);max-height:92vh;display:flex;flex-direction:column}.materials-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;padding:1rem;border-bottom:1px solid #e2e8f0}.materials-head h3{margin:0;color:#17345f}.materials-head p{margin:.2rem 0 0;color:#64748b;font-size:.86rem}.materials-actions{display:flex;gap:.5rem;align-items:center}.materials-body{padding:1rem;overflow:auto}.materials-print-title{display:none}.materials-table{width:100%;border-collapse:collapse;font-size:.82rem}.materials-table th{background:#123773;color:#fff;text-align:left;padding:.5rem}.materials-table td{border-bottom:1px solid #e2e8f0;padding:.48rem;vertical-align:middle}.materials-barcode{display:flex;align-items:center;gap:.45rem;min-width:210px}.materials-barcode svg{width:150px;height:38px}.materials-barcode code{font-size:.76rem;color:#17345f;font-weight:900}.materials-local{font-weight:800;color:#334155}.materials-empty{padding:2rem;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px}@media(max-width:980px){.mp-filter form{grid-template-columns:1fr 1fr}.mp-actions{white-space:normal}}@media(max-width:680px){.mp-filter form{grid-template-columns:1fr}.mp-table{font-size:.82rem}}@media print{body *{visibility:hidden!important}.materials-modal,.materials-modal *{visibility:visible!important}.materials-modal{position:absolute!important;inset:0!important;display:block!important;background:#fff!important;padding:0!important}.materials-dialog{width:100%!important;max-height:none!important;border:0!important;box-shadow:none!important}.materials-head,.materials-actions{display:none!important}.materials-body{padding:0!important;overflow:visible!important}.materials-print-title{display:block!important;margin:0 0 12px;color:#111827}.materials-table th{background:#e5e7eb!important;color:#111827!important}.materials-table td,.materials-table th{border:1px solid #d1d5db!important}.materials-barcode svg{width:140px;height:36px}}
+</style>
+<style>
+.materials-barcode{min-width:330px}
+.materials-barcode svg{width:240px;height:62px;fill:#000}
+@page{size:A4 portrait;margin:10mm}
+@media print{
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .materials-modal,.materials-modal *{color:#000!important;background:#fff!important;box-shadow:none!important;text-shadow:none!important}
+  .materials-print-title{font-size:16pt!important;margin-bottom:10mm!important}
+  .materials-table{font-size:10.5pt!important;width:100%!important}
+  .materials-table th{background:#fff!important;color:#000!important;font-weight:900!important}
+  .materials-table td,.materials-table th{border:1px solid #000!important;padding:6px!important}
+  .materials-barcode{min-width:360px!important;gap:8px!important}
+  .materials-barcode svg{width:275px!important;height:76px!important;fill:#000!important}
+  .materials-barcode code{font-size:10pt!important;color:#000!important}
+  .materials-local{color:#000!important}
+}
+</style>
+<style>
+.mp-filter form{display:block}
+.mp-filter-grid{display:grid;grid-template-columns:minmax(260px,1.2fr) repeat(3,minmax(190px,1fr));gap:.75rem;align-items:start}
+.mp-filter-search label,.mp-filter-group-title{display:block;margin-bottom:.3rem;font-size:.76rem;font-weight:900;color:#43546c}
+.mp-filter-group{min-width:0}
+.mp-options{border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:138px;overflow:auto;padding:.35rem}
+.mp-option{display:flex;align-items:center;gap:.45rem;padding:.28rem .25rem;border-radius:4px;font-size:.8rem;font-weight:700;color:#263b58;line-height:1.2;cursor:pointer}
+.mp-option:hover{background:#f1f6ff}
+.mp-option input{width:15px;height:15px;flex:0 0 auto}
+.mp-filter-actions{display:flex;gap:.5rem;justify-content:flex-end;align-items:center;margin-top:.85rem;flex-wrap:wrap}
+.mp-filter-summary{margin-right:auto;color:#64748b;font-size:.82rem;font-weight:700}
+@media(max-width:1100px){.mp-filter-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.mp-filter-grid{grid-template-columns:1fr}.mp-filter-actions{justify-content:flex-start}.mp-filter-summary{width:100%}}
+</style>
+
+<div class="mp-head">
+  <div>
+    <h2>Materiais para preventiva</h2>
+    <p>MFs com planos preventivos ativos e materiais vinculados para cada máquina.</p>
+    <div class="mp-sync-badge" title="O estoque é sincronizado automaticamente com o almoxarifado a cada 5 segundos">
+      <span class="mp-sync-icon" aria-hidden="true"></span>
+      <span>Atualizando estoque a cada 5s</span>
+      <span class="mp-sync-dot" aria-hidden="true"></span>
+    </div>
+  </div>
+  <div class="mp-toolbar">
+    <a class="btn btn-secondary" href="{{ url_for('preventiva.lista') }}">Voltar para preventiva</a>
+    <a class="btn btn-outline" href="{{ url_for('pecas.lista') }}">Cadastro de materiais</a>
+  </div>
+</div>
+
+<div class="mp-filter">
+  <form method="get">
+    <div class="mp-filter-grid">
+      <div class="mp-filter-search">
+        <label for="mp-q">Pesquisar</label>
+        <input id="mp-q" class="form-control" type="search" name="q" value="{{ busca }}" placeholder="MF, descrição, setor, fábrica ou área">
+      </div>
+      <div class="mp-filter-group">
+        <span class="mp-filter-group-title">Setor</span>
+        <div class="mp-options">
+          {% for item in setores %}
+          <label class="mp-option"><input type="checkbox" name="setor" value="{{ item }}" {% if item in setores_selecionados %}checked{% endif %}>{{ item }}</label>
+          {% else %}
+          <span class="mp-muted">Sem setores</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="mp-filter-group">
+        <span class="mp-filter-group-title">Status</span>
+        <div class="mp-options">
+          {% for item in statuses %}
+          <label class="mp-option"><input type="checkbox" name="status" value="{{ item }}" {% if item in statuses_selecionados %}checked{% endif %}>{{ item|replace('_',' ')|upper }}</label>
+          {% else %}
+          <span class="mp-muted">Sem status</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="mp-filter-group">
+        <span class="mp-filter-group-title">Área responsável</span>
+        <div class="mp-options">
+          {% for item in areas %}
+          <label class="mp-option"><input type="checkbox" name="area" value="{{ item }}" {% if item in areas_selecionadas %}checked{% endif %}>{{ item }}</label>
+          {% else %}
+          <span class="mp-muted">Sem áreas</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="mp-filter-actions">
+      <span class="mp-filter-summary">{{ maquinas|length }} MF(s) exibida(s)</span>
+      <button class="btn btn-primary" type="submit">Pesquisar</button>
+      <a class="btn btn-secondary" href="{{ url_for('preventiva.materiais') }}">Limpar</a>
+    </div>
+  </form>
+</div>
+
+<div class="mp-card">
+  {% if maquinas %}
+  <table class="mp-table">
+    <thead>
+      <tr>
+        <th>MF</th>
+        <th>Descrição</th>
+        <th>Setor</th>
+        <th>Status</th>
+        <th>Área responsável</th>
+        <th>Planos</th>
+        <th>Materiais</th>
+        <th style="text-align:right">Ação</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in maquinas %}
+      <tr>
+        <td><span class="mp-code">{{ m.codigo|cod_curto }}</span><br><span class="mp-muted">{{ m.fabrica or '-' }}</span></td>
+        <td><strong>{{ m.nome }}</strong></td>
+        <td>{{ m.setor_nome or '-' }}</td>
+        <td><span class="mp-status status-{{ (m.status or '')|lower|replace(' ', '_') }}">{{ (m.status or '-')|replace('_',' ')|upper }}</span></td>
+        <td>{{ m.area_responsavel or '-' }}</td>
+        <td><span class="mp-count">{{ m.total_planos }}</span></td>
+        <td><span class="mp-count">{{ m.total_materiais }}</span></td>
+        <td class="mp-actions">{% if m.id %}<button type="button" class="btn btn-sm btn-outline js-materials" data-url="{{ url_for('preventiva.materiais_lista_json', eid=m.id) }}">Materiais</button><a class="btn btn-sm btn-primary" href="{{ url_for('preventiva.materiais_selecionar', eid=m.id) }}">Selecionar materiais</a>{% else %}<span class="mp-muted">MF sem cadastro</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="mp-empty">Nenhuma MF com preventiva encontrada.</div>
+  {% endif %}
+</div>
+
+<div class="materials-modal" id="materialsModal" aria-hidden="true">
+  <div class="materials-dialog" role="dialog" aria-modal="true" aria-labelledby="materialsTitle">
+    <div class="materials-head">
+      <div>
+        <h3 id="materialsTitle">Materiais da MF</h3>
+        <p id="materialsSubtitle"></p>
+      </div>
+      <div class="materials-actions">
+        <button type="button" class="btn btn-primary" id="printMaterials">Imprimir</button>
+        <button type="button" class="btn btn-secondary" id="closeMaterials">Fechar</button>
+      </div>
+    </div>
+    <div class="materials-body">
+      <h3 class="materials-print-title" id="materialsPrintTitle">Materiais da MF</h3>
+      <div id="materialsList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const modal=document.getElementById('materialsModal'),materialsList=document.getElementById('materialsList'),materialsTitle=document.getElementById('materialsTitle'),materialsSubtitle=document.getElementById('materialsSubtitle'),materialsPrintTitle=document.getElementById('materialsPrintTitle');
+const code39={'0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn','A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn','F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn','K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn','P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn','U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn','Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','$':'nwnwnwnnn','/':'nwnwnnnwn','+':'nwnnnwnwn','%':'nnnwnwnwn','*':'nwnnwnwnn'};
+function barcodeSvg(value){const raw=String(value||'').toUpperCase().replace(/\s+/g,' ').trim(),safe=raw.replace(/[^0-9A-Z.\- $/+%]/g,'-'),full='*'+safe+'*';let x=0,parts=[];for(const ch of full){const pat=code39[ch]||code39['-'];for(let i=0;i<pat.length;i++){const w=pat[i]==='w'?3:1;if(i%2===0)parts.push(`<rect x="${x}" y="0" width="${w}" height="34"></rect>`);x+=w}x+=1}return `<svg viewBox="0 0 ${x} 34" preserveAspectRatio="none" aria-label="Código de barras ${safe}">${parts.join('')}</svg>`}
+function formatQty(value){const n=Number(value||0);return Number.isInteger(n)?String(n):n.toLocaleString('pt-BR',{maximumFractionDigits:2})}
+function renderMaterials(data){const eq=data.equipamento||{};materialsTitle.textContent=`Materiais da MF ${eq.codigo||''}`;materialsSubtitle.textContent=`${eq.nome||''} · ${eq.setor||''}`;materialsPrintTitle.textContent=`Materiais da MF ${eq.codigo||''} - ${eq.nome||''}`;const materiais=data.materiais||[];if(!materiais.length){materialsList.innerHTML='<div class="materials-empty">Nenhum material selecionado para esta MF.</div>';return}materialsList.innerHTML=`<table class="materials-table"><thead><tr><th>Código / barras</th><th>Descrição</th><th>Qtd.</th><th>Local</th></tr></thead><tbody>${materiais.map(item=>`<tr><td><div class="materials-barcode">${barcodeSvg(item.codigo)}<code>${item.codigo}</code></div></td><td><strong>${item.nome||''}</strong></td><td>${formatQty(item.quantidade)} ${item.unidade||'un'}</td><td><span class="materials-local">${item.local||'-'}</span></td></tr>`).join('')}</tbody></table>`}
+document.querySelectorAll('.js-materials').forEach(button=>button.addEventListener('click',async()=>{modal.classList.add('open');modal.setAttribute('aria-hidden','false');materialsList.innerHTML='<div class="materials-empty">Carregando materiais...</div>';try{const resp=await fetch(button.dataset.url,{headers:{'Accept':'application/json'}});const data=await resp.json();if(!resp.ok||!data.ok)throw new Error(data.erro||'Erro ao carregar');renderMaterials(data)}catch(err){materialsList.innerHTML=`<div class="materials-empty">${err.message}</div>`}}));
+document.getElementById('closeMaterials')?.addEventListener('click',()=>{modal.classList.remove('open');modal.setAttribute('aria-hidden','true')});
+document.getElementById('printMaterials')?.addEventListener('click',()=>window.print());
+modal?.addEventListener('click',event=>{if(event.target===modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}});
+</script>
+{% endblock %}
+

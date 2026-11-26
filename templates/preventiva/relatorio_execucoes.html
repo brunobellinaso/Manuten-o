@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+{% block title %}Relatório de Execuções Preventivas{% endblock %}
+{% block content %}
+<style>
+@media print {
+  .no-print { display: none !important; }
+  nav.sidebar, header.topbar { display: none !important; }
+  main.main-content { margin-left: 0 !important; padding: .5rem !important; }
+  .print-header { display: block !important; }
+  table { font-size: 10px; }
+  th, td { padding: .2rem .4rem !important; }
+}
+.print-header { display: none; }
+</style>
+
+<!-- Cabeçalho de impressão -->
+<div class="print-header" style="margin-bottom:1rem;padding-bottom:.75rem;border-bottom:2px solid #1e3a5f">
+  <h2 style="margin:0;color:#1e3a5f;font-size:1.1rem">Relatório de Execuções Preventivas</h2>
+  <p style="margin:.25rem 0 0;font-size:.85rem;color:#6b7280">
+    Período: {{ data_ini | br_date }} a {{ data_fim | br_date }}
+    {% if setor_id %} &nbsp;|&nbsp; Setor filtrado{% endif %}
+    {% if fabrica %} &nbsp;|&nbsp; Fábrica: {{ fabrica }}{% endif %}
+  </p>
+</div>
+
+<!-- Título + botão imprimir -->
+<div class="no-print" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:.75rem">
+  <h2 style="margin:0;font-size:1.2rem">📊 Relatório de Execuções Preventivas</h2>
+  <button onclick="window.print()"
+    style="background:#1e3a5f;color:#fff;border:none;padding:.45rem 1.1rem;border-radius:.35rem;font-size:.88rem;cursor:pointer">
+    🖨️ Imprimir / PDF
+  </button>
+</div>
+
+<!-- FILTROS -->
+<div class="card no-print" style="padding:1rem;margin-bottom:1.25rem">
+  <form method="get" style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end">
+    <div>
+      <label style="display:block;font-size:.8rem;color:#6b7280;margin-bottom:.25rem">Data inicial</label>
+      <input type="date" name="data_ini" value="{{ data_ini }}"
+        style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:.35rem;font-size:.9rem">
+    </div>
+    <div>
+      <label style="display:block;font-size:.8rem;color:#6b7280;margin-bottom:.25rem">Data final</label>
+      <input type="date" name="data_fim" value="{{ data_fim }}"
+        style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:.35rem;font-size:.9rem">
+    </div>
+    <div>
+      <label style="display:block;font-size:.8rem;color:#6b7280;margin-bottom:.25rem">Setor</label>
+      <select name="setor_id" style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:.35rem;font-size:.9rem;min-width:160px">
+        <option value="">Todos os setores</option>
+        {% for s in setores_lista %}
+        <option value="{{ s.id }}" {% if setor_id == s.id|string %}selected{% endif %}>{{ s.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:.8rem;color:#6b7280;margin-bottom:.25rem">Fábrica</label>
+      <select name="fabrica" style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:.35rem;font-size:.9rem;min-width:130px">
+        <option value="">Todas</option>
+        {% for f in fabricas_lista %}
+        <option value="{{ f.fabrica }}" {% if fabrica == f.fabrica %}selected{% endif %}>{{ f.fabrica }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:.8rem;color:#6b7280;margin-bottom:.25rem">Status</label>
+      <select name="status" style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:.35rem;font-size:.9rem;min-width:160px">
+        <option value="">Todos</option>
+        <option value="validada" {% if status_f == 'validada' %}selected{% endif %}>Validada</option>
+        <option value="executada" {% if status_f == 'executada' %}selected{% endif %}>Ag. Validação</option>
+        <option value="reprovada" {% if status_f == 'reprovada' %}selected{% endif %}>Reprovada</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:.5rem">
+      <button type="submit"
+        style="background:#1e3a5f;color:#fff;border:none;padding:.45rem 1rem;border-radius:.35rem;font-size:.88rem;cursor:pointer;font-weight:600">
+        🔍 Filtrar
+      </button>
+      <a href="{{ url_for('preventiva.relatorio_execucoes') }}"
+        style="background:#f3f4f6;color:#374151;border:1px solid #d1d5db;padding:.45rem .85rem;border-radius:.35rem;font-size:.88rem;text-decoration:none;display:inline-flex;align-items:center">
+        Limpar
+      </a>
+    </div>
+  </form>
+</div>
+
+<!-- KPIs -->
+{% set total = execucoes | length %}
+{% set validadas = execucoes | selectattr('status', 'eq', 'validada') | list | length %}
+{% set aguardando = execucoes | selectattr('status', 'eq', 'executada') | list | length %}
+{% set reprovadas = execucoes | selectattr('status', 'eq', 'reprovada') | list | length %}
+
+<div class="kpi-row no-print" style="margin-bottom:1.25rem">
+  <div class="kpi-card" style="background:#eff6ff">
+    <div class="kpi-val" style="color:#1e40af">{{ total }}</div>
+    <div class="kpi-label">Total no Período</div>
+  </div>
+  <div class="kpi-card kpi-success">
+    <div class="kpi-val">{{ validadas }}</div>
+    <div class="kpi-label">Validadas</div>
+  </div>
+  <div class="kpi-card" style="background:#fef3c7">
+    <div class="kpi-val" style="color:#92400e">{{ aguardando }}</div>
+    <div class="kpi-label">Ag. Validação</div>
+  </div>
+  {% if reprovadas > 0 %}
+  <div class="kpi-card kpi-danger">
+    <div class="kpi-val">{{ reprovadas }}</div>
+    <div class="kpi-label">Reprovadas</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- TABELA DE RESULTADOS -->
+{% if execucoes %}
+<div class="card">
+  <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+    <span>{{ total }} execução{{ 'ões' if total != 1 else '' }} registrada{{ 's' if total != 1 else '' }}</span>
+    <small style="color:#6b7280">{{ data_ini | br_date }} → {{ data_fim | br_date }}</small>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          <th style="white-space:nowrap">Data</th>
+          <th>Setor</th>
+          <th>Equipamento</th>
+          <th>O que foi feito</th>
+          <th>Executor</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ex in execucoes %}
+        <tr>
+          <td style="white-space:nowrap;font-weight:600;font-size:.9rem">
+            {{ ex.data_execucao | br_date }}
+            {% if ex.hora_inicio %}
+            <br><span style="font-weight:400;font-size:.78rem;color:#6b7280">{{ ex.hora_inicio }}{% if ex.hora_fim %} – {{ ex.hora_fim }}{% endif %}</span>
+            {% endif %}
+          </td>
+          <td style="font-size:.85rem;color:#6b7280;white-space:nowrap">{{ ex.setor_nome or '—' }}</td>
+          <td>
+            <span style="background:#e0e7ff;color:#3730a3;padding:.1rem .4rem;border-radius:.2rem;font-size:.78rem;font-family:monospace;white-space:nowrap">{{ ex.eq_codigo|cod_curto }}</span>
+            <span style="font-size:.88rem;display:block;margin-top:.15rem">{{ ex.eq_nome }}</span>
+          </td>
+          <td>
+            <div style="font-weight:600;font-size:.9rem">{{ ex.plano_nome }}</div>
+            {% if ex.obs_execucao and ex.obs_execucao not in ('None', '') %}
+            <div style="font-size:.8rem;color:#6b7280;margin-top:.2rem;font-style:italic">
+              {{ ex.obs_execucao[:150] }}{% if ex.obs_execucao | length > 150 %}…{% endif %}
+            </div>
+            {% endif %}
+          </td>
+          <td style="font-size:.88rem;white-space:nowrap">{{ ex.executor_nome or '—' }}</td>
+          <td>
+            {% if ex.status == 'validada' %}
+            <span style="background:#d1fae5;color:#065f46;padding:.15rem .5rem;border-radius:.25rem;font-size:.78rem;font-weight:600;white-space:nowrap">✅ Validada</span>
+            {% elif ex.status == 'executada' %}
+            <span style="background:#fef3c7;color:#92400e;padding:.15rem .5rem;border-radius:.25rem;font-size:.78rem;font-weight:600;white-space:nowrap">⏳ Ag. Validação</span>
+            {% elif ex.status == 'reprovada' %}
+            <span style="background:#fee2e2;color:#991b1b;padding:.15rem .5rem;border-radius:.25rem;font-size:.78rem;font-weight:600;white-space:nowrap">❌ Reprovada</span>
+            {% else %}
+            <span style="font-size:.8rem;color:#6b7280">{{ ex.status }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:3rem 1rem;color:#6b7280;background:#f9fafb">
+  <div style="font-size:2.5rem;margin-bottom:.75rem">📋</div>
+  <strong>Nenhuma execução encontrada no período selecionado.</strong><br>
+  <small style="margin-top:.5rem;display:inline-block">Ajuste as datas ou filtros acima e tente novamente.</small>
+</div>
+{% endif %}
+{% endblock %}

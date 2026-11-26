@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% block title %}Acompanhamento de Chamados Corretivos{% endblock %}
+{% macro checkbox_filter(titulo, nome, opcoes, selecionados, vazio='Sem opcoes disponiveis') %}
+<details class="checkbox-filter">
+  <summary><span>{{ titulo }}</span><b>{{ selecionados|length if selecionados else 'Todos' }}</b></summary>
+  <div class="checkbox-filter-menu">
+    <input class="checkbox-filter-search" type="search" placeholder="Pesquisar {{ titulo|lower }}" autocomplete="off">
+    {% for opcao in opcoes %}
+    <label class="checkbox-option">
+      <input type="checkbox" name="{{ nome }}" value="{{ opcao.valor }}" {% if opcao.valor in selecionados %}checked{% endif %}>
+      <span>{{ opcao.rotulo }}</span><em>{{ opcao.total }}</em>
+    </label>
+    {% else %}<div class="checkbox-empty">{{ vazio }}</div>{% endfor %}
+  </div>
+</details>
+{% endmacro %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Acompanhamento de Chamados</h2>
+    <small>Relatorio de manutencoes corretivas</small>
+  </div>
+  <div>
+    <button onclick="window.print()" class="btn btn-secondary no-print">Imprimir</button>
+  </div>
+</div>
+<div class="print-filtros" id="printFiltros"></div>
+
+<div class="card report-filters no-print">
+  <form method="GET" class="period-filter-form">
+    <strong class="period-filter-title">Periodo</strong>
+    <label class="date-filter">Inicio<input type="date" name="data_inicio" class="form-control" value="{{ data_inicio }}"></label>
+    <label class="date-filter">Fim<input type="date" name="data_fim" class="form-control" value="{{ data_fim }}"></label>
+    <button type="submit" class="btn btn-primary">Filtrar relatorio</button>
+    <a href="{{ url_for('os.acompanhamento') }}" class="btn btn-secondary">Limpar</a>
+  </form>
+</div>
+
+<div class="report-summary">
+  <article><span>Corretivas no periodo</span><strong>{{ total_periodo }}</strong></article>
+  <article><span>Concluidas</span><strong>{{ concluidas_periodo }}</strong></article>
+  <article><span>Em acompanhamento</span><strong>{{ acompanhamento_periodo }}</strong></article>
+</div>
+
+<div class="card corrective-report">
+  <div class="card-header report-detail-header">
+    <span>Relatorio detalhado das corretivas</span>
+  </div>
+  <form method="GET" class="detail-filter-table-form">
+    <input type="hidden" name="data_inicio" value="{{ data_inicio }}">
+    <input type="hidden" name="data_fim" value="{{ data_fim }}">
+  <div class="report-scroll">
+    <table class="table" id="correctiveReportTable">
+      <thead>
+        <tr>
+          <th>N. O.S.</th>
+          <th>Responsavel pela abertura</th>
+          <th>Abertura</th>
+          <th>Setor</th>
+          <th>MF / Equipamento</th>
+          <th>Mecanico / Eletricista</th>
+          <th>Solicitado</th>
+          <th>O que foi feito</th>
+          <th>Conclusao</th>
+          <th>Tempo</th>
+          <th>Situacao</th>
+        </tr>
+        <tr class="column-filter-row no-print">
+          <th><input name="os_busca" value="{{ filtros.numero|first or '' }}" placeholder="buscar..." aria-label="Buscar O.S."></th>
+          <th><input name="responsavel_busca" value="{{ filtros.responsaveis|first or '' }}" placeholder="buscar..." aria-label="Buscar responsavel"></th>
+          <th><input name="abertura_busca" value="{{ filtros.aberturas|first or '' }}" placeholder="buscar..." aria-label="Buscar abertura"></th>
+          <th><input name="setor_busca" value="{{ filtros.setores|first or '' }}" placeholder="buscar..." aria-label="Buscar setor"></th>
+          <th><input name="mf_busca" value="{{ filtros.mfs|first or '' }}" placeholder="buscar..." aria-label="Buscar equipamento"></th>
+          <th><input name="profissional_busca" value="{{ filtros.profissionais|first or '' }}" placeholder="buscar..." aria-label="Buscar profissional"></th>
+          <th><input name="solicitado_busca" value="{{ filtros.solicitados|first or '' }}" placeholder="buscar..." aria-label="Buscar solicitado"></th>
+          <th><input name="executado_busca" value="{{ filtros.executados|first or '' }}" placeholder="buscar..." aria-label="Buscar o que foi feito"></th>
+          <th></th><th></th>
+          <th><input name="status_busca" value="{{ filtros.status|first or '' }}" placeholder="buscar..." aria-label="Buscar situacao"></th>
+        </tr>      </thead>
+      <tbody>
+      {% for os in chamados %}
+        {% set mins=os.tempo_minutos or 0 %}
+        <tr>
+          <td>
+            <a href="{{ url_for('os.detalhe',oid=os.id) }}"><b>{{ os.numero.rsplit('-',1)|last }}</b></a>
+            {% if os.scan_drive_url %}
+            <a class="row-btn icon-action no-print" target="_blank" rel="noopener" href="{{ os.scan_drive_url }}" title="Abrir O.S. no Drive: {{ os.scan_drive_nome }}" aria-label="Abrir O.S. no Drive">PDF</a>
+            {% else %}
+            <span class="row-btn icon-action scan-unavailable no-print" title="O.S. escaneada nao encontrada no Drive" aria-label="O.S. escaneada nao encontrada no Drive">PDF</span>
+            {% endif %}
+          </td>
+          <td>{{ os.responsavel }}</td>
+          <td>{{ os.criado_em|br_datetime }}</td>
+          <td>{{ os.setor_nome or os.fabrica or '-' }}</td>
+          <td><b>{{ os.eq_codigo }}</b><br><small>{{ os.eq_nome }}</small></td>
+          <td><b>{{ os.equipe|replace('_',' ')|title if os.equipe else '-' }}</b><br><small>{{ os.tecnico_responsavel or 'Nao definido' }}</small></td>
+          <td class="long-text">{{ os.descricao }}</td>
+          <td class="long-text executed">{{ os.descricao_execucao or 'Ainda nao informado' }}</td>
+          <td>{{ os.concluido_em|br_datetime if os.concluido_em else '-' }}</td>
+          <td>{% if os.tempo_minutos is not none %}<b>{{ mins//60 }}h {{ mins%60 }}min</b>{% else %}Em andamento{% endif %}</td>
+          <td><span class="badge badge-os-{{ os.status }}">{{ status_labels.get(os.status,os.status) }}</span></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="text-center text-muted">Nenhuma corretiva encontrada com os filtros selecionados.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="detail-filter-actions no-print">
+    <button type="submit" class="btn btn-primary">Filtrar relatorio</button>
+    <a href="{{ url_for('os.acompanhamento', data_inicio=data_inicio, data_fim=data_fim) }}" class="btn btn-secondary">Limpar filtros</a>
+  </div>
+</form>
+<script>
+  (function(){
+    var filterInputs = Array.from(document.querySelectorAll('.column-filter-row input'));
+    var columnIndexes = [0, 1, 2, 3, 4, 5, 6, 7, 10];
+    var rows = Array.from(document.querySelectorAll('#correctiveReportTable tbody tr')).filter(function(row){ return row.children.length > 1; });
+    var selected = filterInputs.map(function(){ return new Set(); });
+    var selectedLabels = filterInputs.map(function(){ return {}; });
+    var menus = [];
+    function text(value){ return String(value || '').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); }
+    // A linha passa em todos os filtros (menos o da coluna "ignorar", usado para montar a lista dela).
+    function rowMatches(row, ignorar){
+      var cells = Array.from(row.children);
+      return filterInputs.every(function(input, index){
+        if(index === ignorar) return true;
+        var term = text(input.value);
+        var cell = cells[columnIndexes[index]];
+        var value = text(cell && cell.textContent);
+        var choices = selected[index];
+        if(choices.size && !choices.has(value)) return false;
+        return !term || value.includes(term);
+      });
+    }
+    function applyInlineFilters(){
+      rows.forEach(function(row){ row.hidden = !rowMatches(row, -1); });
+    }
+    function renderMenu(index){
+      var menu = menus[index];
+      if(!menu) return;
+      var term = text(filterInputs[index].value);
+      var values = Array.from(new Set(rows.filter(function(row){ return rowMatches(row, index); }).map(function(row){
+        var cell = row.children[columnIndexes[index]];
+        return String(cell ? cell.textContent : '').replace(/\s+/g,' ').trim();
+      }).filter(Boolean))).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
+      menu.innerHTML = '';
+      values.filter(function(value){ return !term || text(value).includes(term); }).forEach(function(value){
+        var label=document.createElement('label'); label.className='inline-filter-option';
+        var checkbox=document.createElement('input'); checkbox.type='checkbox'; checkbox.checked=selected[index].has(text(value));
+        checkbox.addEventListener('change',function(){
+          if(checkbox.checked){ selected[index].add(text(value)); selectedLabels[index][text(value)] = value; } else selected[index].delete(text(value));
+          applyInlineFilters();
+        });
+        var span=document.createElement('span'); span.textContent=value;
+        label.appendChild(checkbox); label.appendChild(span); menu.appendChild(label);
+      });
+      if(!menu.children.length){ var empty=document.createElement('div'); empty.className='inline-filter-empty'; empty.textContent='Nenhum resultado disponível'; menu.appendChild(empty); }
+    }
+    filterInputs.forEach(function(input,index){
+      var wrapper=document.createElement('div'); wrapper.className='inline-filter-wrap';
+      input.parentNode.insertBefore(wrapper,input); wrapper.appendChild(input);
+      var menu=document.createElement('div'); menu.className='inline-filter-menu'; menu.hidden=true; wrapper.appendChild(menu); menus[index]=menu;
+      input.addEventListener('focus',function(){ renderMenu(index); menu.hidden=false; });
+      input.addEventListener('click',function(){ renderMenu(index); menu.hidden=false; });
+      input.addEventListener('input',function(){ renderMenu(index); menu.hidden=false; applyInlineFilters(); });
+      input.addEventListener('keydown',function(event){ if(event.key === 'Enter'){ event.preventDefault(); applyInlineFilters(); } });
+    });
+    document.addEventListener('click',function(event){ menus.forEach(function(menu){ if(!menu.parentElement.contains(event.target)) menu.hidden=true; }); });
+    applyInlineFilters();
+    // Impressão: cabeçalho com o período e tudo o que está filtrado na tela.
+    var headers = Array.from(document.querySelectorAll('#correctiveReportTable thead tr:first-child th'));
+    function brDate(value){ var p = String(value || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (value || '-'); }
+    function fillPrintFilters(){
+      var box = document.getElementById('printFiltros');
+      if(!box) return;
+      var inicio = document.querySelector('.period-filter-form [name="data_inicio"]');
+      var fim = document.querySelector('.period-filter-form [name="data_fim"]');
+      var setorIndex = columnIndexes.indexOf(3);
+      var items = [['Período', brDate(inicio && inicio.value) + ' a ' + brDate(fim && fim.value)]];
+      filterInputs.forEach(function(input, index){
+        var parts = [];
+        if(input.value.trim()) parts.push('contém "' + input.value.trim() + '"');
+        if(selected[index].size) parts.push(Array.from(selected[index]).map(function(key){ return selectedLabels[index][key] || key; }).join('; '));
+        if(index === setorIndex && !parts.length) parts.push('Todos');
+        if(parts.length) items.push([headers[columnIndexes[index]].textContent.trim(), parts.join(' | ')]);
+      });
+      var visiveis = rows.filter(function(row){ return !row.hidden; }).length;
+      items.push(['Registros impressos', visiveis + ' de ' + rows.length]);
+      box.innerHTML = '';
+      items.forEach(function(item){
+        var line = document.createElement('div');
+        var label = document.createElement('b'); label.textContent = item[0] + ': ';
+        line.appendChild(label); line.appendChild(document.createTextNode(item[1]));
+        box.appendChild(line);
+      });
+    }
+    window.addEventListener('beforeprint', fillPrintFilters);
+    fillPrintFilters();
+  })();
+</script>
+</div>
+
+<style>
+.report-filters form,.detail-filter-table-form{display:block}.period-filter-title{grid-column:1/-1;color:#1e3f8f}.report-filters .date-filter{display:grid;gap:5px;font-size:.82rem;font-weight:700;color:#475569}.report-filters .btn,.detail-filter-actions .btn{min-height:42px}.detail-filter-table-form{margin:0}.detail-filter-table-form th{vertical-align:top;padding:7px 6px}.column-filter-row th{background:#f8fafc!important;padding:5px!important}.column-filter-row input{width:100%;height:31px;border:1px solid #cbd5e1;border-radius:5px;padding:4px 7px;background:#fff;color:#334155;font-size:11px}.column-filter-row input:focus{outline:2px solid #93c5fd;outline-offset:-1px}.inline-filter-wrap{position:relative}.inline-filter-menu{position:absolute;z-index:100;top:36px;left:0;width:min(320px,38vw);max-height:260px;overflow:auto;padding:6px;background:#fff;border:1px solid #b8c8dc;border-radius:7px;box-shadow:0 12px 28px rgba(15,23,42,.22)}.inline-filter-option{display:flex;align-items:center;gap:8px;padding:7px 8px;color:#243b5a;font-size:12px;font-weight:600;cursor:pointer}.inline-filter-option:hover{background:#eef5ff}.inline-filter-option input{width:16px!important;height:16px!important}.inline-filter-empty{padding:10px;color:#64748b;font-size:12px}.detail-filter-table-form .checkbox-filter summary{min-height:32px;padding:7px 8px;font-size:.72rem;white-space:normal}.detail-filter-table-form .checkbox-filter summary b{padding:3px 7px}.detail-filter-actions{display:flex;gap:10px;padding:14px;border-top:1px solid #dbe3ed;background:#f8fafc}.checkbox-filter{position:relative}.checkbox-filter summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:11px 13px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font-size:.86rem;font-weight:800;cursor:pointer;list-style:none}.checkbox-filter summary::-webkit-details-marker{display:none}.checkbox-filter summary b{padding:4px 10px;border-radius:999px;background:#e8f1ff;color:#1769e8;font-size:.76rem}.checkbox-filter-menu{position:absolute;z-index:40;top:54px;left:0;width:min(560px,92vw);min-width:420px;max-height:460px;overflow:auto;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;box-shadow:0 18px 45px rgba(15,23,42,.24)}.checkbox-filter-search{width:100%;min-height:40px;margin:0 0 9px;padding:9px 11px;border:1px solid #b9c7d8;border-radius:8px}.checkbox-option{display:grid;grid-template-columns:22px 1fr auto;gap:10px;padding:10px;border-radius:7px}.checkbox-option:hover{background:#f1f5f9}.checkbox-option input{width:17px;height:17px}.checkbox-option em{font-style:normal;color:#64748b;font-size:.78rem}.checkbox-empty{padding:18px;text-align:center;color:#64748b}.report-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}.report-summary article{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border:1px solid #dbe3ed;border-radius:9px;background:#fff;color:#64748b}.report-summary strong{font-size:22px;color:#1769e8}.report-scroll{overflow:auto}.corrective-report table{min-width:1650px;font-size:.78rem}.corrective-report table thead th{white-space:nowrap;background:#173f88!important;color:#fff!important;border-color:#31599d!important;font-weight:800}.long-text{min-width:260px;white-space:normal}.executed{background:#f0fdf4}.corrective-report small{color:#64748b}.row-btn{display:inline-block;text-decoration:none;border-radius:5px;padding:3px 6px;font-weight:800}.icon-action{border:1px solid #cbd5e1;background:#fff;color:#334155;margin-left:3px}.scan-unavailable{opacity:.3;cursor:not-allowed}@media(max-width:700px){.report-filters form,.report-summary{grid-template-columns:1fr}.checkbox-filter-menu{position:static;width:100%;min-width:0}}@media print{.no-print,.sidebar,.topbar{display:none!important}.main-content{margin:0!important;padding:0!important}.card{box-shadow:none}}
+/* Lista de opções do filtro: texto completo, quebrando linha. */
+.inline-filter-menu{width:min(460px,80vw);white-space:normal}.inline-filter-option{align-items:flex-start;line-height:1.35}.inline-filter-option input{flex:0 0 auto;margin-top:2px}.inline-filter-option span{white-space:normal;overflow-wrap:anywhere}
+/* Impressão: retrato ou paisagem à escolha (o style.css geral força A4 retrato). */
+.print-filtros{display:none}
+@media print{
+  @page{size:auto;margin:1cm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-filtros{display:block;margin:0 0 10px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:10px;line-height:1.5;color:#1e293b}
+  .report-summary{margin:6px 0}.report-summary article{padding:6px 10px}.report-summary strong{font-size:14px}
+  .report-scroll{overflow:visible}
+  .corrective-report table{min-width:0!important;width:100%;font-size:8.5px;table-layout:auto}
+  .corrective-report table thead th{white-space:normal}
+  .corrective-report td,.corrective-report th{padding:3px 4px!important}
+  .long-text{min-width:0}
+  .corrective-report tr{break-inside:avoid}
+  .corrective-report thead{display:table-header-group}
+}
+</style>
+{% endblock %}

@@ -1,0 +1,574 @@
+﻿{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if plano else 'Novo' }} Plano Preventivo{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔧 {{ 'Editar' if plano else 'Novo' }} Plano Preventivo</h2>
+  <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">
+    {% if plano and session.get('user_papel') in ('admin', 'manutencao', 'sgq') %}
+    <form method="POST" action="{{ url_for('preventiva.desativar', pid=plano.id) }}"
+          onsubmit="return confirm('Desativar este plano?\n\nEle deixará de aparecer nas listas, mas o histórico de execuções será preservado.')">
+      <button type="submit" class="btn btn-warning" style="font-size:.85rem">⊘ Desativar</button>
+    </form>
+    {% endif %}
+    {% if plano and session.get('user_papel') in ('admin', 'sgq') %}
+    <button type="button" class="btn btn-danger" style="font-size:.85rem"
+            onclick="document.getElementById('modalExcluir').style.display='flex'">🗑 Excluir</button>
+    {% endif %}
+    <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">← Voltar</a>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group col-8">
+          <label>Equipamento principal *</label>
+          {% if plano %}
+            {# Modo edição: exibe apenas o nome do equipamento, não permite troca #}
+            {% set eq_atual = equipamentos | selectattr('id', 'equalto', plano.equipamento_id) | first %}
+            <input type="text" class="form-control" disabled
+                   value="{% if eq_atual %}{{ eq_atual.codigo }} — {{ eq_atual.nome }} ({{ eq_atual.setor_nome or eq_atual.fabrica }}){% else %}Equipamento #{{ plano.equipamento_id }}{% endif %}">
+            <input type="hidden" name="equipamento_id" value="{{ plano.equipamento_id }}">
+          {% else %}
+            {# Modo criação: campo de busca com dropdown #}
+            <div style="position:relative" id="eqSearchWrap">
+              <input type="text" id="eqSearchInput" class="form-control" autocomplete="off"
+                     placeholder="Digite o código ou nome do equipamento...">
+              <input type="hidden" name="equipamento_id" id="eqHidden">
+              <div id="eqDropdown" style="display:none;position:absolute;z-index:9999;
+                background:#fff;border:1px solid #94a3b8;border-radius:6px;
+                box-shadow:0 6px 20px rgba(0,0,0,.18);
+                max-height:260px;overflow-y:auto;width:100%;top:calc(100% + 2px);left:0">
+              </div>
+            </div>
+          {% endif %}
+        </div>
+        <div class="form-group col-4">
+          <label>Tipo de Gatilho *</label>
+          <select name="tipo_gatilho" class="form-control" id="tipoGatilho" required>
+            <option value="tempo" {% if not plano or plano.tipo_gatilho=='tempo' %}selected{% endif %}>Tempo (dias)</option>
+            <option value="horimetro" {% if plano and plano.tipo_gatilho=='horimetro' %}selected{% endif %}>Horímetro (horas)</option>
+            <option value="duplo" {% if plano and plano.tipo_gatilho=='duplo' %}selected{% endif %}>Duplo — dias ou horas (o que vier primeiro)</option>
+            <option value="quando_necessario" {% if plano and plano.tipo_gatilho=='quando_necessario' %}selected{% endif %}>Quando Necessário</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Equipamentos adicionais que compartilham este plano -->
+      <div class="form-group">
+        <label>Outros equipamentos que compartilham este plano
+          <span id="extraEqCount" style="font-weight:400;color:#64748b;font-size:.8rem;margin-left:.5rem"></span>
+        </label>
+        <input type="text" id="extraEqSearch" class="form-control" placeholder="Buscar equipamento..."
+               style="margin-bottom:.4rem" autocomplete="off">
+        <div style="max-height:180px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:6px;padding:.5rem .75rem;background:#fafafa">
+          {% for e in equipamentos %}
+          {% if not plano or e.id != plano.equipamento_id %}
+          <label class="extra-eq-item" style="display:flex;align-items:center;gap:.5rem;padding:.2rem 0;cursor:pointer;font-weight:normal">
+            <input type="checkbox" name="equipamento_ids_extra[]" value="{{ e.id }}"
+                   {% if e.id in (eq_extras_sel or []) %}checked{% endif %}
+                   onchange="atualizarContExtraEq()"
+                   style="width:1rem;height:1rem;flex-shrink:0">
+            <span class="extra-eq-nome">
+              <code style="font-size:.78rem;color:#475569">{{ e.codigo }}</code>
+              {{ e.nome }}
+              <small style="color:#94a3b8">({{ e.setor_nome or e.fabrica }})</small>
+            </span>
+          </label>
+          {% endif %}
+          {% endfor %}
+        </div>
+        <small class="text-muted">Selecione apenas se este mesmo plano se aplica a múltiplos equipamentos. O equipamento principal já está incluído automaticamente.</small>
+      </div>
+      <div class="form-group">
+        <label>Nome do Plano *</label>
+        <input type="text" name="nome" class="form-control" value="{{ plano.nome if plano else '' }}" required placeholder="Ex: Preventiva Mensal Motor Principal">
+      </div>
+      <div class="form-group">
+        <label>Descrição</label>
+        <textarea name="descricao" class="form-control" rows="2">{{ plano.descricao if plano else '' }}</textarea>
+      </div>
+
+      <!-- Manutenção Externa -->
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;font-weight:600">
+          <input type="checkbox" name="manutencao_externa" value="1" id="cbManutExt"
+                 {% if plano and plano.manutencao_externa %}checked{% endif %}
+                 onchange="toggleFornecedor(this.checked)"
+                 style="width:1rem;height:1rem;flex-shrink:0">
+          Manutenção Externa
+          <span style="background:#fef3c7;color:#92400e;font-size:.75rem;font-weight:600;
+                       padding:.15rem .55rem;border-radius:9999px">
+            Contratada / Terceirizada
+          </span>
+        </label>
+        <div id="divFornecedor" style="margin-top:.5rem;display:{{ 'block' if plano and plano.manutencao_externa else 'none' }}">
+          <label style="font-size:.82rem;color:#475569;font-weight:600;margin-bottom:.2rem;display:block">
+            Fornecedor / Empresa executante
+          </label>
+          <input type="text" name="fornecedor" class="form-control"
+                 value="{{ plano.fornecedor if plano and plano.fornecedor else '' }}"
+                 placeholder="Ex: Empresa XYZ Serviços Técnicos">
+        </div>
+      </div>
+
+      <!-- Plano Sazonal -->
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:.6rem;cursor:pointer;font-weight:600">
+          <input type="checkbox" name="sazonal" value="1" id="cbSazonal"
+                 {% if plano and plano.meses_ativos %}checked{% endif %}
+                 onchange="toggleSazonal(this.checked)"
+                 style="width:1rem;height:1rem;flex-shrink:0">
+          Plano Sazonal
+          <span style="background:#e0f2fe;color:#0369a1;font-size:.75rem;font-weight:600;
+                       padding:.15rem .55rem;border-radius:9999px">
+            Ativo apenas em certos meses
+          </span>
+        </label>
+        <div id="divMesesAtivos"
+             style="margin-top:.6rem;display:{{ 'block' if plano and plano.meses_ativos else 'none' }}">
+          <div style="font-size:.82rem;color:#475569;margin-bottom:.4rem;font-weight:600">
+            Meses em que o plano está ativo:
+          </div>
+          {% set meses_nomes = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] %}
+          {% set meses_sel = (plano.meses_ativos or '').split(',') if plano and plano.meses_ativos else [] %}
+          <div style="display:flex;flex-wrap:wrap;gap:.4rem">
+            {% for i in range(1, 13) %}
+            <label class="mes-label" data-mes="{{ i }}"
+                   style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .65rem;
+                          border:1.5px solid #cbd5e1;border-radius:.4rem;cursor:pointer;
+                          font-weight:normal;font-size:.88rem;user-select:none;
+                          {% if (i|string) in meses_sel %}background:#e0f2fe;border-color:#0369a1;color:#0369a1;font-weight:600{% else %}background:#f8fafc{% endif %}">
+              <input type="checkbox" name="meses_ativos[]" value="{{ i }}"
+                     {% if (i|string) in meses_sel %}checked{% endif %}
+                     onchange="atualizarMesLabel(this)"
+                     style="width:.9rem;height:.9rem;flex-shrink:0;accent-color:#0369a1">
+              {{ meses_nomes[i-1] }}
+            </label>
+            {% endfor %}
+          </div>
+          <small class="text-muted" style="margin-top:.4rem;display:block">
+            Nos meses não selecionados o plano será ignorado — não aparecerá como pendente ou vencido.
+          </small>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Executores Responsáveis
+          <span id="execCount" style="font-weight:400;color:#64748b;font-size:.8rem;margin-left:.5rem"></span>
+        </label>
+        <input type="text" id="execSearch" class="form-control" placeholder="Buscar colaborador..."
+               style="margin-bottom:.4rem" autocomplete="off">
+        <div style="max-height:200px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:6px;padding:.5rem .75rem;background:#fafafa">
+          {% for c in colaboradores %}
+          <label class="exec-item" style="display:flex;align-items:center;gap:.5rem;padding:.2rem 0;cursor:pointer;font-weight:normal">
+            <input type="checkbox" name="executor_ids[]" value="{{ c.id }}"
+                   {% if c.id in executor_ids_sel %}checked{% endif %}
+                   onchange="atualizarContExec()"
+                   style="width:1rem;height:1rem;flex-shrink:0">
+            <span class="exec-nome">{{ c.nome }}{% if c.cargo %} <small style="color:#94a3b8">({{ c.cargo }})</small>{% endif %}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <small class="text-muted">Selecione um ou mais executores. O primeiro selecionado é o responsável principal.</small>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-4" id="campo-dias">
+          <label>Intervalo (dias) *</label>
+          <input type="number" name="intervalo_dias" class="form-control" min="1"
+                 value="{{ plano.intervalo_dias if plano else '' }}" placeholder="Ex: 30">
+        </div>
+        <div class="form-group col-4" id="campo-horas" style="display:none">
+          <label>Intervalo (horas de uso) *</label>
+          <input type="number" name="intervalo_horas" class="form-control" min="1" step="0.5"
+                 value="{{ plano.intervalo_horas if plano else '' }}" placeholder="Ex: 250">
+        </div>
+        <div class="form-group col-4">
+          <label>Data da Última Execução</label>
+          <div style="display:flex;gap:.3rem;align-items:center">
+            <input type="date" name="ultima_execucao_data" class="form-control" id="inputUltimaData"
+                   value="{{ plano.ultima_execucao_data[:10] if plano and plano.ultima_execucao_data else '' }}">
+            <button type="button" class="btn btn-outline" style="flex-shrink:0;padding:0 .6rem;font-size:1rem;line-height:1"
+                    onclick="document.getElementById('inputUltimaData').value=''"
+                    title="Limpar data">×</button>
+          </div>
+          {% if plano and plano.proxima_execucao_data %}
+          <small style="color:#3b82f6">Próxima (dias): {{ plano.proxima_execucao_data|br_date }}</small>
+          {% else %}
+          <small class="text-muted">Deixe em branco para calcular a partir de hoje.</small>
+          {% endif %}
+        </div>
+        <div class="form-group col-4" id="campo-ultima-horas" style="display:none">
+          <label>Horímetro na última execução</label>
+          <div style="display:flex;gap:.3rem;align-items:center">
+            <input type="number" name="ultima_execucao_horas" class="form-control" min="0" step="0.1"
+                   id="inputUltimaHoras"
+                   value="{{ plano.ultima_execucao_horas if plano and plano.ultima_execucao_horas else '' }}"
+                   placeholder="Ex: 1.250">
+            <span style="white-space:nowrap;font-size:.85rem;color:#64748b">h</span>
+          </div>
+          {% if plano and plano.proxima_execucao_horas %}
+          <small style="color:#3b82f6">Próxima execução em: {{ '%.0f'|format(plano.proxima_execucao_horas) }} h</small>
+          {% else %}
+          <small class="text-muted">Leitura registrada na data acima.</small>
+          {% endif %}
+        </div>
+        <div class="form-group col-4">
+          <label>Tempo Estimado <small class="text-muted">(minutos, opcional)</small></label>
+          <input type="number" name="tempo_estimado_min" class="form-control" min="1" step="1"
+                 value="{{ plano.tempo_estimado_min if plano and plano.tempo_estimado_min else '' }}"
+                 placeholder="Ex: 30">
+          <small class="text-muted">Duração prevista para realizar esta manutenção.</small>
+        </div>
+      </div>
+
+      <!-- Checklist -->
+      <div class="form-section-title">Checklist de Itens</div>
+      <div id="checklist-lista">
+        {% if checklist %}
+          {% for item in checklist %}
+          <div class="checklist-row">
+            <input type="text" name="checklist[]" class="form-control" value="{{ item.item }}" placeholder="Descreva o item do checklist...">
+            <button type="button" class="btn btn-sm btn-danger" onclick="removeCheck(this)">×</button>
+          </div>
+          {% endfor %}
+        {% else %}
+        <div class="checklist-row">
+          <input type="text" name="checklist[]" class="form-control" placeholder="Ex: Verificar nível de óleo">
+          <button type="button" class="btn btn-sm btn-danger" onclick="removeCheck(this)">×</button>
+        </div>
+        {% endif %}
+      </div>
+      <button type="button" class="btn btn-sm btn-outline" onclick="addCheck()">+ Adicionar item</button>
+
+      <!-- ══ CONTROLE DE REVISÃO — nível equipamento (somente ao editar) ══ -->
+      {% if plano and eq_info %}
+      <div style="border:2px solid #dbeafe;border-radius:.5rem;margin-top:1.5rem;overflow:hidden">
+        <div style="background:#eff6ff;color:#1e3a8a;padding:.6rem 1rem;font-weight:600;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+          🔖 Revisão dos Planos do Equipamento
+          <span style="background:#1e3a8a;color:#fff;padding:.15rem .7rem;border-radius:9999px;font-size:.8rem;font-weight:700">
+            Rev. {{ "%02d"|format(eq_info.revisao_planos or 0) }}
+          </span>
+          <span style="font-weight:400;font-size:.82rem;color:#3b82f6">
+            — <code>{{ eq_info.codigo }}</code> {{ eq_info.nome }}
+          </span>
+          <span style="font-weight:400;font-size:.78rem;color:#64748b;margin-left:.25rem">
+            (alterações neste plano podem gerar nova revisão do documento)
+          </span>
+          <a href="{{ url_for('preventiva.historico_revisoes', eid=eq_info.id) }}"
+             style="margin-left:auto;font-size:.78rem;color:#2563eb;font-weight:400;white-space:nowrap"
+             title="Ver conteúdo de revisões anteriores">
+            📋 Ver revisões anteriores
+          </a>
+        </div>
+        <div style="padding:1rem">
+          <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-weight:normal;margin-bottom:.6rem">
+            <input type="checkbox" name="nova_revisao" value="1" id="cb_nova_revisao"
+                   onchange="toggleMotivoRevisao(this.checked)"
+                   style="width:1rem;height:1rem;flex-shrink:0">
+            <span>Promover revisão do documento ao salvar</span>
+            <span style="background:#e0e7ff;color:#3730a3;padding:.1rem .6rem;border-radius:4px;font-size:.78rem;font-weight:700">
+              → Rev. {{ "%02d"|format((eq_info.revisao_planos or 0) + 1) }}
+            </span>
+          </label>
+          <div id="div_motivo_revisao" style="display:none;margin-top:.4rem">
+            <input type="text" name="motivo_revisao" class="form-control"
+                   placeholder="Motivo (opcional) — ex: Atualização do checklist conforme NR-12"
+                   style="font-size:.9rem">
+          </div>
+
+          {% if eq_revisoes %}
+          <div style="margin-top:1rem;border-top:1px solid #dbeafe;padding-top:.75rem">
+            <div style="font-size:.78rem;color:#64748b;font-weight:600;margin-bottom:.4rem">Histórico de revisões do documento:</div>
+            <table style="width:100%;font-size:.78rem;border-collapse:collapse">
+              <thead>
+                <tr style="background:#f1f5f9">
+                  <th style="padding:4px 8px;text-align:left;width:90px">Revisão</th>
+                  <th style="padding:4px 8px;text-align:left;width:110px">Data</th>
+                  <th style="padding:4px 8px;text-align:left;width:140px">Usuário</th>
+                  <th style="padding:4px 8px;text-align:left">Motivo</th>
+                  <th style="padding:4px 8px;width:60px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in eq_revisoes %}
+                <tr style="border-bottom:1px solid #e2e8f0">
+                  <td style="padding:4px 8px;font-weight:700;color:#1e3a8a">Rev. {{ "%02d"|format(r.revisao) }}</td>
+                  <td style="padding:4px 8px">{{ r.criado_em[:10]|br_date }}</td>
+                  <td style="padding:4px 8px">{{ r.usuario_nome or '—' }}</td>
+                  <td style="padding:4px 8px;color:#64748b;font-style:italic">{{ r.motivo or '—' }}</td>
+                  <td style="padding:4px 8px">
+                    {% if r.conteudo_snapshot %}
+                    <a href="{{ url_for('preventiva.ver_snapshot', rev_id=r.id) }}"
+                       class="btn btn-xs btn-outline" target="_blank"
+                       title="Ver conteúdo dos planos nesta revisão">📄 Ver</a>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div style="margin-top:.5rem;font-size:.78rem;color:#94a3b8">
+            Nenhuma revisão registrada ainda. Ao marcar o checkbox acima e salvar, a Rev. 01 será criada.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-actions" style="margin-top:1.5rem">
+        <button type="submit" class="btn btn-primary">Salvar Plano</button>
+        <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if plano and session.get('user_papel') in ('admin', 'sgq') %}
+<div id="modalExcluir"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;
+            align-items:center;justify-content:center"
+     onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff;border-radius:12px;padding:1.75rem 2rem;max-width:440px;width:92%;
+              box-shadow:0 8px 32px rgba(0,0,0,.2)">
+    <div style="color:#dc2626;font-size:1.05rem;font-weight:700;margin-bottom:.75rem">
+      🗑 Excluir Plano Definitivamente
+    </div>
+    <div style="color:#475569;font-size:.9rem;line-height:1.55;margin-bottom:1.25rem">
+      <strong>{{ plano.nome }}</strong><br>
+      Esta ação é <strong>irreversível</strong>. O plano e todos os seus dados
+      (checklist, executores, vínculos de equipamento) serão removidos.<br>
+      <span style="color:#94a3b8;font-size:.82rem">
+        Planos com execuções registradas não podem ser excluídos — use "Desativar" para preservar o histórico.
+      </span>
+    </div>
+    <div style="display:flex;gap:.5rem;justify-content:flex-end">
+      <button onclick="document.getElementById('modalExcluir').style.display='none'"
+              class="btn btn-secondary">Cancelar</button>
+      <form method="POST" action="{{ url_for('preventiva.excluir', pid=plano.id) }}" style="margin:0">
+        <button type="submit" class="btn btn-danger">Excluir Definitivamente</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleMotivoRevisao(checked) {
+  const div = document.getElementById('div_motivo_revisao');
+  if (div) div.style.display = checked ? '' : 'none';
+}
+function toggleFornecedor(checked) {
+  const div = document.getElementById('divFornecedor');
+  if (div) div.style.display = checked ? 'block' : 'none';
+}
+function toggleSazonal(checked) {
+  const div = document.getElementById('divMesesAtivos');
+  if (div) div.style.display = checked ? 'block' : 'none';
+  if (!checked) {
+    document.querySelectorAll('[name="meses_ativos[]"]').forEach(cb => {
+      cb.checked = false;
+      atualizarMesLabel(cb);
+    });
+  }
+}
+function atualizarMesLabel(cb) {
+  const label = cb.closest('.mes-label');
+  if (!label) return;
+  if (cb.checked) {
+    label.style.borderColor = '#0369a1';
+    label.style.background  = '#e0f2fe';
+    label.style.color       = '#0369a1';
+    label.style.fontWeight  = '600';
+  } else {
+    label.style.borderColor = '#cbd5e1';
+    label.style.background  = '#f8fafc';
+    label.style.color       = '';
+    label.style.fontWeight  = 'normal';
+  }
+}
+
+function toggleGatilho() {
+  const v = document.getElementById('tipoGatilho').value;
+  const showDias  = v === 'tempo'     || v === 'duplo';
+  const showHoras = v === 'horimetro' || v === 'duplo';
+  document.getElementById('campo-dias').style.display       = showDias  ? '' : 'none';
+  document.getElementById('campo-horas').style.display      = showHoras ? '' : 'none';
+  document.getElementById('campo-ultima-horas').style.display = showHoras ? '' : 'none';
+  document.getElementById('campo-dias').querySelector('input').required  = showDias;
+  document.getElementById('campo-horas').querySelector('input').required = showHoras;
+}
+document.getElementById('tipoGatilho').addEventListener('change', toggleGatilho);
+toggleGatilho();
+
+// ── Busca de executores ──
+document.getElementById('execSearch').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('.exec-item').forEach(item => {
+    const nome = item.querySelector('.exec-nome').textContent.toLowerCase();
+    item.style.display = !q || nome.includes(q) ? '' : 'none';
+  });
+});
+
+function atualizarContExec() {
+  const n = document.querySelectorAll('input[name="executor_ids[]"]:checked').length;
+  document.getElementById('execCount').textContent = n ? `(${n} selecionado${n > 1 ? 's' : ''})` : '';
+}
+atualizarContExec();
+
+// ── Busca de equipamentos extras ──
+document.getElementById('extraEqSearch').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('.extra-eq-item').forEach(item => {
+    const txt = item.querySelector('.extra-eq-nome').textContent.toLowerCase();
+    item.style.display = !q || txt.includes(q) ? '' : 'none';
+  });
+});
+
+function atualizarContExtraEq() {
+  const n = document.querySelectorAll('input[name="equipamento_ids_extra[]"]:checked').length;
+  const el = document.getElementById('extraEqCount');
+  el.textContent = n ? `(${n} equipamento${n > 1 ? 's' : ''} adicional${n > 1 ? 'is' : ''})` : '';
+}
+atualizarContExtraEq();
+
+function addCheck() {
+  const row = document.createElement('div');
+  row.className = 'checklist-row';
+  row.innerHTML = '<input type="text" name="checklist[]" class="form-control" placeholder="Descreva o item..."><button type="button" class="btn btn-sm btn-danger" onclick="removeCheck(this)">×</button>';
+  document.getElementById('checklist-lista').appendChild(row);
+}
+function removeCheck(btn) {
+  const rows = document.querySelectorAll('.checklist-row');
+  if (rows.length > 1) btn.closest('.checklist-row').remove();
+}
+
+// ── Busca de equipamento principal ──
+{% if not plano and eq_list is defined %}
+(function() {
+  var EQ_LIST = {{ eq_list|tojson }};
+  var input    = document.getElementById('eqSearchInput');
+  var hidden   = document.getElementById('eqHidden');
+  var dropdown = document.getElementById('eqDropdown');
+  if (!input || !hidden || !dropdown) return;
+  var activeIdx = -1;
+  var filtered  = [];
+
+  function norm(s) {
+    return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  }
+
+  function render(items) {
+    dropdown.innerHTML = '';
+    activeIdx = -1;
+    filtered = items;
+    if (!items.length) {
+      var msg = document.createElement('div');
+      msg.style.cssText = 'padding:.55rem .9rem;color:#94a3b8;font-size:.83rem';
+      msg.textContent = 'Nenhum equipamento encontrado';
+      dropdown.appendChild(msg);
+    } else {
+      items.forEach(function(eq, i) {
+        var d = document.createElement('div');
+        d.style.cssText = 'padding:.45rem .9rem;cursor:pointer;font-size:.85rem;border-bottom:1px solid #f1f5f9';
+        var s1 = document.createElement('div');
+        s1.style.cssText = 'font-weight:600;color:#1e3a8a';
+        s1.textContent = eq.label;
+        var s2 = document.createElement('div');
+        s2.style.cssText = 'font-size:.76rem;color:#64748b';
+        s2.textContent = eq.sub;
+        d.appendChild(s1);
+        d.appendChild(s2);
+        d.addEventListener('mouseenter', function() { hilite(i); });
+        d.addEventListener('mousedown', function(ev) { ev.preventDefault(); pick(eq); });
+        dropdown.appendChild(d);
+      });
+    }
+    dropdown.style.display = 'block';
+  }
+
+  function hilite(i) {
+    activeIdx = i;
+    var divs = dropdown.children;
+    for (var j = 0; j < divs.length; j++) {
+      divs[j].style.background = j === i ? '#eff6ff' : '';
+    }
+    if (divs[i]) divs[i].scrollIntoView({ block: 'nearest' });
+  }
+
+  function pick(eq) {
+    hidden.value = eq.id;
+    input.value = eq.label + ' (' + eq.sub + ')';
+    dropdown.style.display = 'none';
+  }
+
+  function search(q) {
+    var n = norm(q);
+    return EQ_LIST.filter(function(e) {
+      return norm(e.label).indexOf(n) !== -1 || norm(e.sub).indexOf(n) !== -1;
+    }).slice(0, 100);
+  }
+
+  input.addEventListener('input', function() {
+    hidden.value = '';
+    var q = this.value.trim();
+    if (!q) { dropdown.style.display = 'none'; return; }
+    render(search(q));
+  });
+
+  input.addEventListener('focus', function() {
+    var q = this.value.trim();
+    if (q) render(search(q));
+  });
+
+  input.addEventListener('keydown', function(ev) {
+    if (dropdown.style.display === 'none') return;
+    var n = dropdown.children.length;
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault(); hilite(Math.min(activeIdx + 1, n - 1));
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault(); hilite(Math.max(activeIdx - 1, 0));
+    } else if (ev.key === 'Enter' && activeIdx >= 0) {
+      ev.preventDefault();
+      if (filtered[activeIdx]) pick(filtered[activeIdx]);
+    } else if (ev.key === 'Escape') {
+      dropdown.style.display = 'none';
+    }
+  });
+
+  document.addEventListener('click', function(ev) {
+    var wrap = document.getElementById('eqSearchWrap');
+    if (wrap && !wrap.contains(ev.target)) dropdown.style.display = 'none';
+  });
+
+  // Validação no submit: equipamento deve ter sido selecionado da lista
+  var form = input.closest('form');
+  if (form) {
+    form.addEventListener('submit', function(ev) {
+      if (!hidden.value) {
+        ev.preventDefault();
+        input.focus();
+        input.style.borderColor = '#dc2626';
+        var warn = document.getElementById('eqWarn');
+        if (!warn) {
+          warn = document.createElement('small');
+          warn.id = 'eqWarn';
+          warn.style.cssText = 'color:#dc2626;display:block;margin-top:3px';
+          warn.textContent = 'Selecione um equipamento da lista.';
+          input.parentNode.insertBefore(warn, input.nextSibling);
+        }
+      } else {
+        input.style.borderColor = '';
+      }
+    });
+  }
+})();
+{% endif %}
+</script>
+<style>.checklist-row { display: flex; gap: .5rem; margin-bottom: .5rem; }</style>
+{% endblock %}
+

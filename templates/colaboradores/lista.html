@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Colaboradores{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>👥 Colaboradores</h2>
+  <div>
+    <a href="{{ url_for('colaboradores.importar') }}" class="btn btn-outline">↑ Importar CIGAM</a>
+    <a href="{{ url_for('colaboradores.exportar') }}" class="btn btn-outline">↓ Exportar Excel</a>
+    <a href="{{ url_for('colaboradores.novo') }}" class="btn btn-primary">+ Novo</a>
+  </div>
+</div>
+
+<!-- Filtros -->
+<div class="card filter-bar">
+  <form method="GET" class="filter-form">
+    <input type="text" name="busca" placeholder="Buscar nome, código, cargo..." class="form-control" value="{{ busca }}">
+    <select name="setor_id" class="form-control">
+      <option value="">Todos os setores</option>
+      {% for s in setores %}
+      <option value="{{ s.id }}" {% if setor_id|string==s.id|string %}selected{% endif %}>{{ s.fabrica }} — {{ s.nome }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="form-control">
+      <option value="todos" {% if status=='todos' %}selected{% endif %}>Todos</option>
+      <option value="ativo" {% if status=='ativo' %}selected{% endif %}>Ativos</option>
+      <option value="inativo" {% if status=='inativo' %}selected{% endif %}>Inativos</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('colaboradores.lista') }}" class="btn btn-secondary">Limpar</a>
+  </form>
+</div>
+
+<div class="card">
+  <table class="table">
+    <thead>
+      <tr><th>Código CIGAM</th><th>Nome</th><th>Cargo</th><th>Setor</th><th>Fábrica</th><th>Status</th><th>Ações</th></tr>
+    </thead>
+    <tbody>
+      {% for c in colaboradores %}
+      <tr>
+        <td><code>{{ c.codigo_cigam or '—' }}</code></td>
+        <td>{{ c.nome }}</td>
+        <td>{{ c.cargo or '—' }}</td>
+        <td>{{ c.setor_nome or '—' }}</td>
+        <td>{{ c.fabrica or '—' }}</td>
+        <td>
+          {% if c.ativo %}
+          <span class="badge badge-success">Ativo</span>
+          {% else %}
+          <span class="badge badge-danger">Inativo</span>
+          {% endif %}
+        </td>
+        <td>
+          <a href="{{ url_for('colaboradores.editar', cid=c.id) }}" class="btn btn-sm btn-outline">Editar</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-center text-muted">Nenhum colaborador encontrado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

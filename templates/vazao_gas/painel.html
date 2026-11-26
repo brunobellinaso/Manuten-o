@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Painel — Vazão de Gás de Solda{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔵 Vazão de Gás de Solda</h2>
+  <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+    <span style="font-size:.85rem;color:#64748b">Referência: {{ ref_min }}–{{ ref_max }} L/min &nbsp;|&nbsp; Instrumento: Fluxômetro</span>
+    <a href="{{ url_for('vazao_gas.painel_pdf') }}" target="_blank" class="btn btn-outline btn-sm">🖨 Relatório PDF</a>
+  </div>
+</div>
+
+{% if not equipamentos %}
+<p class="text-muted">Nenhum equipamento configurado para vazão de gás.</p>
+{% endif %}
+
+{% set ns = namespace(setor_atual='__nenhum__', local_atual='__nenhum__') %}
+{% for e in equipamentos %}
+
+  {# ── Cabeçalho de setor ── #}
+  {% if e.setor_nome != ns.setor_atual %}
+    {% if not loop.first %}</div>{% endif %}
+    {% set ns.setor_atual = e.setor_nome %}
+    {% set ns.local_atual = '__nenhum__' %}
+    <div style="margin-bottom:1.5rem">
+    <div style="background:#1e3a8a;color:#fff;padding:.5rem 1rem;border-radius:.4rem .4rem 0 0;font-weight:700;font-size:1rem;margin-bottom:0">
+      {{ e.setor_nome or 'Sem setor' }}
+    </div>
+  {% endif %}
+
+  {# ── Cabeçalho de local ── #}
+  {% set local_label = e.local_setor or '—' %}
+  {% if local_label != ns.local_atual %}
+    {% set ns.local_atual = local_label %}
+    <div style="background:#eff6ff;color:#1e40af;padding:.3rem 1rem;font-size:.82rem;font-weight:600;border-bottom:1px solid #dbeafe">
+      📍 {{ local_label }}
+    </div>
+    <table class="table table-sm" style="margin-bottom:0">
+      <thead>
+        <tr style="background:#f8fafc">
+          <th>TAG</th>
+          <th>Equipamento</th>
+          <th>Última leitura</th>
+          <th>M (manômetro)</th>
+          <th>T (tocha)</th>
+          <th>Status</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+  {% endif %}
+
+  {# ── Linha do equipamento ── #}
+  {% set m_ok = e.ultimo_m is not none and ref_min <= e.ultimo_m <= ref_max %}
+  {% set t_ok = e.ultimo_t is not none and ref_min <= e.ultimo_t <= ref_max %}
+  {% set fora = (e.ultimo_m is not none and (e.ultimo_m < ref_min or e.ultimo_m > ref_max)) or
+                (e.ultimo_t is not none and (e.ultimo_t < ref_min or e.ultimo_t > ref_max)) %}
+  <tr {% if fora %}style="background:#fff5f5"{% endif %}>
+    <td><code>{{ e.codigo.split('-')[0] }}</code><br><small class="text-muted" title="{{ e.codigo }}">{{ e.codigo }}</small></td>
+    <td>{{ e.nome }}</td>
+    <td>{{ e.ultima_data|br_date if e.ultima_data else '—' }}</td>
+    <td>
+      {% if e.ultimo_m is not none %}
+        <span style="font-weight:700;color:{% if m_ok %}#16a34a{% else %}#dc2626{% endif %}">
+          {{ '%.1f'|format(e.ultimo_m) }} L/min
+        </span>
+      {% else %}—{% endif %}
+    </td>
+    <td>
+      {% if e.ultimo_t is not none %}
+        <span style="font-weight:700;color:{% if t_ok %}#16a34a{% else %}#dc2626{% endif %}">
+          {{ '%.1f'|format(e.ultimo_t) }} L/min
+        </span>
+      {% else %}—{% endif %}
+    </td>
+    <td>
+      {% if not e.ultima_data %}
+        <span class="badge" style="background:#94a3b8;color:#fff">Sem leitura</span>
+      {% elif fora %}
+        <span class="badge badge-danger">Fora da faixa</span>
+      {% else %}
+        <span class="badge badge-success">OK</span>
+      {% endif %}
+    </td>
+    <td style="white-space:nowrap">
+      <a href="{{ url_for('vazao_gas.registrar', eid=e.id) }}" class="btn btn-sm btn-primary">+ Medir</a>
+      <a href="{{ url_for('vazao_gas.historico', eid=e.id) }}" class="btn btn-sm btn-outline">Histórico</a>
+    </td>
+  </tr>
+
+  {# Fecha tbody/table ao mudar local ou no último item #}
+  {% set proximo_local = equipamentos[loop.index].local_setor if not loop.last else None %}
+  {% set proximo_setor = equipamentos[loop.index].setor_nome if not loop.last else None %}
+  {% if loop.last or proximo_local != e.local_setor or proximo_setor != e.setor_nome %}
+      </tbody>
+    </table>
+  {% endif %}
+
+{% endfor %}
+{% if equipamentos %}</div>{% endif %}
+
+{% endblock %}

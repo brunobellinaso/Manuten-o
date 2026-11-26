@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Importar Máquinas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>↑ Importar Máquinas</h2>
+  <a href="{{ url_for('equipamentos.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+<div class="card" style="max-width:600px">
+  <div class="card-body">
+    <div class="info-box mb-3">
+      <strong>Colunas aceitas (CSV ou Excel):</strong> codigo/tag, nome/equipamento, fabricante, modelo, fabrica/fábrica, setor.<br>
+      Equipamentos com mesmo código serão <strong>atualizados</strong>; novos serão <strong>inseridos</strong>.
+    </div>
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label>Arquivo (CSV ou XLSX)</label>
+        <input type="file" name="arquivo" class="form-control" accept=".csv,.xlsx" required>
+      </div>
+      <button type="submit" class="btn btn-primary">↑ Importar</button>
+    </form>
+    {% if resultado %}
+    <div class="result-box mt-3">
+      <h4>Resultado</h4>
+      <div class="kpi-row">
+        <div class="kpi-card kpi-success"><div class="kpi-val">{{ resultado.inseridos }}</div><div class="kpi-label">Inseridos</div></div>
+        <div class="kpi-card kpi-info"><div class="kpi-val">{{ resultado.atualizados }}</div><div class="kpi-label">Atualizados</div></div>
+        <div class="kpi-card kpi-danger"><div class="kpi-val">{{ resultado.erros }}</div><div class="kpi-label">Erros</div></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

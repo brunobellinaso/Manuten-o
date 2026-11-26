@@ -1,0 +1,768 @@
+{% extends 'base.html' %}
+{% block title %}Registrar — {{ plano.nome }}{% endblock %}
+
+{% block head %}
+<style>
+/* ═══════════════════════════════════════════
+   LAYOUT TABLET-FIRST
+   Alvo: tablet ~10", touch, uso em fábrica
+═══════════════════════════════════════════ */
+:root {
+  --touch: 56px;
+  --radius: 12px;
+  --gap: 1rem;
+  --navy: #1e3a8a;
+  --green: #16a34a;
+  --red: #dc2626;
+  --border: #e2e8f0;
+  --bg: #f8fafc;
+}
+
+/* Cabeçalho fixo compacto */
+.reg-header {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.reg-header-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--navy);
+  flex: 1;
+  min-width: 0;
+}
+
+/* Cards de seção */
+.reg-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+.reg-card-head {
+  background: var(--navy);
+  color: #fff;
+  padding: .65rem 1rem;
+  font-size: .88rem;
+  font-weight: 800;
+  letter-spacing: .03em;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.reg-card-body {
+  padding: 1rem;
+}
+
+/* Info do plano */
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+.info-item { display: flex; flex-direction: column; gap: .15rem; }
+.info-label { font-size: .72rem; font-weight: 700; text-transform: uppercase;
+              letter-spacing: .05em; color: #64748b; }
+.info-value { font-size: .95rem; font-weight: 600; color: #0f172a; }
+
+/* Senha compressor */
+.senha-banner {
+  display: flex; align-items: center; gap: .75rem;
+  background: #fef3c7; border: 2px solid #d97706; border-radius: 10px;
+  padding: .7rem 1rem; margin-top: .75rem;
+}
+.senha-banner-label { font-size: .85rem; font-weight: 700; color: #92400e; white-space: nowrap; }
+.senha-banner-valor { font-size: 1.6rem; font-weight: 900; color: #0f172a;
+                      letter-spacing: .12em; font-family: monospace; }
+
+/* Campos de formulário */
+.reg-field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
+.reg-field:last-child { margin-bottom: 0; }
+.reg-label {
+  font-size: .8rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .05em; color: #374151;
+  display: flex; align-items: center; gap: .35rem;
+}
+.reg-label .obrig { color: var(--red); }
+.reg-label .opcl  { font-weight: 400; text-transform: none; font-size: .78rem;
+                    letter-spacing: 0; color: #94a3b8; }
+
+/* Inputs grandes para touch */
+.reg-input {
+  min-height: var(--touch);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: .6rem .9rem;
+  font-size: 1rem;
+  color: #0f172a;
+  background: #fff;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color .15s;
+  -webkit-appearance: none;
+}
+.reg-input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
+.reg-input::placeholder { color: #94a3b8; }
+
+/* Grid de data/hora */
+.date-row {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: .65rem;
+  align-items: start;
+}
+.duracao-badge {
+  display: inline-flex; align-items: center; gap: .3rem;
+  background: #dcfce7; color: #15803d; border-radius: 6px;
+  padding: .25rem .65rem; font-size: .82rem; font-weight: 700;
+  margin-top: .3rem;
+}
+
+/* Horímetro */
+.hm-row { display: flex; align-items: center; gap: .5rem; }
+.hm-unit { font-size: 1rem; font-weight: 700; color: #64748b; }
+.hm-hint { font-size: .8rem; color: #3b82f6; margin-top: .3rem; display: block; }
+.hm-hint2 { font-size: .78rem; color: #94a3b8; margin-top: .15rem; display: block; }
+
+/* Executante — radio toggle grande */
+.exec-toggle {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .5rem;
+  margin-bottom: .75rem;
+}
+.exec-opt {
+  position: relative;
+}
+.exec-opt input[type=radio] { position: absolute; opacity: 0; width: 0; height: 0; }
+.exec-opt label {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: var(--touch); border: 2px solid var(--border);
+  border-radius: 10px; font-size: .95rem; font-weight: 700;
+  cursor: pointer; transition: all .15s; color: #475569;
+  background: var(--bg); padding: .5rem;
+}
+.exec-opt input[type=radio]:checked + label {
+  border-color: var(--navy); background: #eff6ff; color: var(--navy);
+}
+
+/* Aviso externo */
+.ext-notice {
+  background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+  padding: .6rem .85rem; font-size: .82rem; color: #1e40af;
+  margin-bottom: .6rem;
+}
+
+/* Checklist */
+.cl-list { display: flex; flex-direction: column; gap: .5rem; }
+.cl-row-t {
+  display: flex; align-items: center; gap: .75rem;
+  padding: .7rem .85rem;
+  background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px;
+  cursor: pointer; transition: background .12s;
+}
+.cl-row-t:has(input:checked) { background: #f0fdf4; border-color: #86efac; }
+.cl-cb {
+  width: 28px; height: 28px; flex-shrink: 0;
+  border: 2px solid #94a3b8; border-radius: 6px;
+  accent-color: var(--green); cursor: pointer;
+}
+.cl-text { flex: 1; font-size: .95rem; color: #0f172a; }
+.cl-text.has-foto { color: #2563eb; }
+.cl-foto-btn {
+  flex-shrink: 0; min-height: 40px; padding: .3rem .7rem;
+  border: 1.5px solid #93c5fd; border-radius: 8px;
+  background: #fff; color: #2563eb; font-size: .82rem;
+  font-weight: 700; cursor: pointer; white-space: nowrap;
+  transition: background .12s;
+}
+.cl-foto-btn:hover  { background: #eff6ff; }
+.cl-foto-btn.tem-foto { background: #dbeafe; }
+
+/* Textarea descrição */
+.reg-textarea {
+  min-height: 140px; border: 1.5px solid var(--border);
+  border-radius: 8px; padding: .75rem .9rem;
+  font-size: 1rem; color: #0f172a; resize: vertical;
+  width: 100%; box-sizing: border-box;
+  transition: border-color .15s;
+}
+.reg-textarea:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
+
+/* Botões de foto */
+.foto-btns { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+.foto-btn-big {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .35rem; min-height: 80px; border: 2px solid var(--border);
+  border-radius: 10px; background: var(--bg); font-size: .9rem; font-weight: 700;
+  color: #374151; cursor: pointer; transition: all .15s;
+}
+.foto-btn-big .ico { font-size: 1.8rem; line-height: 1; }
+.foto-btn-big:hover { background: #eff6ff; border-color: #93c5fd; }
+.foto-btn-big input[type=file] { display: none; }
+
+/* Preview fotos */
+#fotoPreview {
+  display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem;
+}
+.preview-item {
+  width: 96px; height: 96px; border-radius: 8px; overflow: hidden;
+  border: 1.5px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.1);
+}
+.preview-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#fotoCount { font-size: .82rem; color: #64748b; margin-top: .4rem; font-weight: 600; }
+
+/* Botão principal de submit */
+.btn-registrar {
+  display: flex; align-items: center; justify-content: center; gap: .6rem;
+  width: 100%; min-height: 68px;
+  background: var(--green); color: #fff;
+  border: none; border-radius: var(--radius);
+  font-size: 1.2rem; font-weight: 900;
+  cursor: pointer; transition: background .15s;
+  letter-spacing: .02em;
+}
+.btn-registrar:hover { background: #15803d; }
+.btn-registrar .ico { font-size: 1.6rem; }
+
+.btn-cancelar {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 52px; border: 1.5px solid var(--border);
+  border-radius: 8px; background: #fff; color: #64748b;
+  font-size: .95rem; font-weight: 700; cursor: pointer;
+  text-decoration: none; transition: background .12s;
+}
+.btn-cancelar:hover { background: var(--bg); }
+
+/* ── NR12 ── */
+.nr12-card {
+  background: #fff; border: 2px solid var(--navy);
+  border-radius: var(--radius); margin-bottom: 1rem; overflow: hidden;
+}
+.nr12-head {
+  background: var(--navy); color: #fff;
+  padding: .75rem 1rem;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem;
+}
+.nr12-head-title { font-size: 1rem; font-weight: 800; }
+.nr12-head-sub   { font-size: .75rem; opacity: .8; }
+.nr12-body { padding: 1rem; }
+
+.nr12-date-row {
+  display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap;
+}
+.nr12-date-label { font-size: .8rem; font-weight: 700; color: #475569; }
+.nr12-date-display {
+  padding: .4rem .75rem; background: var(--bg); border: 1.5px solid var(--border);
+  border-radius: 6px; font-size: .9rem; font-weight: 600; color: #0f172a;
+  min-width: 110px;
+}
+
+.nr12-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+.nr12-row { border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+.nr12-row-head {
+  background: var(--bg); padding: .5rem .85rem;
+  font-size: .7rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .05em; color: #475569;
+}
+.nr12-row-body { padding: .7rem .85rem; display: flex; flex-direction: column; gap: .5rem; }
+.nr12-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.nr12conf-btn {
+  display: flex; align-items: center; justify-content: center; gap: .3rem;
+  min-height: 52px; border: 2px solid; border-radius: 8px;
+  font-size: 1rem; font-weight: 800; cursor: pointer; transition: all .12s;
+  user-select: none;
+}
+.nr12conf-btn-ok  { border-color: var(--green); color: var(--green); background: #f0fdf4; }
+.nr12conf-btn-ok.sel  { background: var(--green); color: #fff; }
+.nr12conf-btn-nok { border-color: var(--red); color: var(--red); background: #fff; }
+.nr12conf-btn-nok.sel { background: var(--red); color: #fff; }
+.nr12-obs-label { font-size: .72rem; font-weight: 700; color: var(--red); margin-bottom: .2rem; }
+
+.btn-nr12 {
+  display: flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 62px; background: var(--navy); color: #fff;
+  border: none; border-radius: 10px; font-size: 1.05rem; font-weight: 800;
+  cursor: pointer; width: 100%; transition: background .12s;
+}
+.btn-nr12:hover { background: #1e40af; }
+
+/* Modal foto referência checklist */
+#modalFotoRef {
+  display: none; position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,.65); align-items: center; justify-content: center; padding: 1rem;
+}
+#modalFotoRef.open { display: flex; }
+.mfr-inner {
+  background: #fff; border-radius: 14px; width: 100%; max-width: 460px;
+  overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.35); max-height: 90vh;
+  display: flex; flex-direction: column;
+}
+.mfr-header {
+  padding: .85rem 1rem; background: var(--navy); color: #fff;
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+}
+.mfr-header-titulo { font-size: .9rem; font-weight: 700; flex: 1; overflow: hidden;
+                     text-overflow: ellipsis; white-space: nowrap; }
+.mfr-header button { background: none; border: none; color: #fff; font-size: 1.6rem;
+                     cursor: pointer; line-height: 1; padding: .1rem .3rem; }
+.mfr-body { flex: 1; overflow-y: auto; padding: 1rem; }
+.mfr-footer { padding: .85rem 1rem; border-top: 1px solid var(--border);
+              display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.mfr-upload-btn {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .55rem 1.1rem; background: var(--navy); color: #fff;
+  border-radius: 8px; cursor: pointer; font-size: .9rem; font-weight: 700;
+  transition: background .12s; min-height: 48px;
+}
+.mfr-upload-btn:hover { background: #1e40af; }
+.mfr-upload-btn input[type=file] { display: none; }
+
+@media (max-width: 600px) {
+  .date-row { grid-template-columns: 1fr 1fr; }
+  .date-row .date-col-wide { grid-column: 1 / -1; }
+  .info-grid { grid-template-columns: 1fr; }
+  .nr12-grid { grid-template-columns: 1fr; }
+  .foto-btns { grid-template-columns: 1fr 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Cabeçalho ── -->
+<div class="reg-header">
+  <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary" style="flex-shrink:0">← Voltar</a>
+  <div class="reg-header-title">✅ Registrar Manutenção</div>
+</div>
+
+<!-- ── 1. Informações do Plano ── -->
+<div class="reg-card">
+  <div class="reg-card-head">🔧 {{ plano.eq_nome }}</div>
+  <div class="reg-card-body">
+    <div class="info-grid">
+      <div class="info-item">
+        <span class="info-label">Equipamento</span>
+        <span class="info-value"><code style="background:#eff6ff;padding:.1rem .4rem;border-radius:4px;font-size:.85rem">{{ plano.codigo|cod_curto }}</code></span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Setor</span>
+        <span class="info-value">{{ plano.setor_nome or '—' }}</span>
+      </div>
+      <div class="info-item" style="grid-column:1/-1">
+        <span class="info-label">Plano</span>
+        <span class="info-value" style="font-size:1.05rem">{{ plano.nome }}</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Executor Designado</span>
+        <span class="info-value">{{ plano.executor_nome or '—' }}</span>
+      </div>
+      {% if plano.proxima_execucao_data %}
+      <div class="info-item">
+        <span class="info-label">Próxima Execução</span>
+        <span class="info-value">{{ plano.proxima_execucao_data|br_date }}</span>
+      </div>
+      {% endif %}
+    </div>
+    {% if 'ompressor' in (plano.eq_nome or '')|lower and plano.senha_acesso %}
+    <div class="senha-banner">
+      <span class="senha-banner-label">🔑 Senha de acesso:</span>
+      <span class="senha-banner-valor">{{ plano.senha_acesso }}</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── 2. Formulário principal ── -->
+<form method="POST" enctype="multipart/form-data">
+
+  <!-- Data e Horário -->
+  <div class="reg-card">
+    <div class="reg-card-head">📅 Data e Horário</div>
+    <div class="reg-card-body">
+      <div class="date-row">
+        <div class="reg-field date-col-wide">
+          <label class="reg-label">Data de Execução <span class="obrig">*</span></label>
+          <input type="date" name="data_execucao" class="reg-input" value="{{ hoje }}" required>
+        </div>
+        <div class="reg-field">
+          <label class="reg-label">Início <span class="opcl">(opcional)</span></label>
+          <input type="time" name="hora_inicio" class="reg-input" id="hora_inicio">
+        </div>
+        <div class="reg-field">
+          <label class="reg-label">Término <span class="opcl">(opcional)</span></label>
+          <input type="time" name="hora_fim" class="reg-input" id="hora_fim" oninput="calcularDuracao()">
+          <span id="duracao_label" style="display:none" class="duracao-badge"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Executante -->
+  <div class="reg-card">
+    <div class="reg-card-head">👷 Quem Executou</div>
+    <div class="reg-card-body">
+      {% if plano.manutencao_externa %}
+      <div class="ext-notice">
+        🏭 Este plano está marcado como <strong>manutenção externa</strong>. Se nesta ocasião foi realizado internamente, selecione "Funcionário Interno".
+      </div>
+      {% endif %}
+      <div class="exec-toggle">
+        <div class="exec-opt">
+          <input type="radio" name="tipo_executante" value="interno" id="rb_interno"
+                 {% if not plano.manutencao_externa %}checked{% endif %}
+                 onchange="toggleExecutante(this.value)">
+          <label for="rb_interno">👤 Funcionário<br>Interno</label>
+        </div>
+        <div class="exec-opt">
+          <input type="radio" name="tipo_executante" value="externo" id="rb_externo"
+                 {% if plano.manutencao_externa %}checked{% endif %}
+                 onchange="toggleExecutante(this.value)">
+          <label for="rb_externo">🏭 Empresa<br>Externa</label>
+        </div>
+      </div>
+      <div id="div_interno" {% if plano.manutencao_externa %}style="display:none"{% endif %}>
+        <select name="executor_id" class="reg-input">
+          <option value="">— Selecione o funcionário —</option>
+          {% if executores_plano %}
+          <optgroup label="Designados para este plano">
+            {% for c in executores_plano %}
+            <option value="{{ c.id }}" {% if plano.executor_id == c.id %}selected{% endif %}>{{ c.nome }}</option>
+            {% endfor %}
+          </optgroup>
+          <optgroup label="Outros colaboradores">
+          {% endif %}
+          {% set ids_plano = executores_plano | map(attribute='id') | list %}
+          {% for c in colaboradores %}
+          {% if c.id not in ids_plano %}
+          <option value="{{ c.id }}">{{ c.nome }}</option>
+          {% endif %}
+          {% endfor %}
+          {% if executores_plano %}</optgroup>{% endif %}
+        </select>
+      </div>
+      <div id="div_externo" {% if not plano.manutencao_externa %}style="display:none"{% endif %}>
+        <input type="text" name="empresa_executante" class="reg-input"
+               placeholder="Nome da empresa ou prestador"
+               value="{{ plano.fornecedor or '' }}">
+      </div>
+    </div>
+  </div>
+
+  <!-- Horímetro (sempre presente, obrigatório apenas para gatilho horimetro/duplo) -->
+  <div class="reg-card">
+    <div class="reg-card-head">
+      ⏱ Horímetro
+      {% if plano.tipo_gatilho not in ('horimetro', 'duplo') %}
+      <span style="font-weight:400;font-size:.78rem;opacity:.8;margin-left:.3rem">(opcional)</span>
+      {% endif %}
+    </div>
+    <div class="reg-card-body">
+      <div class="reg-field">
+        <label class="reg-label">
+          Leitura atual
+          {% if plano.tipo_gatilho in ('horimetro', 'duplo') %}<span class="obrig">*</span>{% endif %}
+        </label>
+        <div class="hm-row">
+          <input type="number" name="leitura_horimetro" class="reg-input" min="0" step="0.1"
+                 style="flex:1"
+                 {% if plano.tipo_gatilho in ('horimetro', 'duplo') %}required{% endif %}
+                 placeholder="Ex: 1500"
+                 value="{{ plano.ultima_execucao_horas if plano.ultima_execucao_horas else '' }}">
+          <span class="hm-unit">h</span>
+        </div>
+        {% if h_atual %}
+        <span class="hm-hint">📌 Última leitura registrada: <strong>{{ '%.1f'|format(h_atual) }} h</strong></span>
+        {% endif %}
+        {% if plano.proxima_execucao_horas %}
+        <span class="hm-hint2">Próxima manutenção prevista em {{ '%.0f'|format(plano.proxima_execucao_horas) }} h</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Checklist -->
+  {% if checklist %}
+  <div class="reg-card">
+    <div class="reg-card-head">☑ Checklist
+      <span style="font-weight:400;font-size:.78rem;opacity:.8;margin-left:.3rem">— toque no item para ver/adicionar foto de referência</span>
+    </div>
+    <div class="reg-card-body">
+      <div class="cl-list">
+        {% for item in checklist %}
+        {% set foto_url = '/static/uploads/checklist_ref/' + item.foto_referencia if item.foto_referencia else '' %}
+        <div class="cl-row-t"
+             data-cid="{{ item.id }}"
+             data-url="{{ foto_url }}"
+             data-label="{{ loop.index }}. {{ item.item|e }}"
+             onclick="abrirFotoModal({{ item.id }})">
+          <input type="checkbox" name="checklist_ok[]" value="{{ item.id }}" checked
+                 class="cl-cb" onclick="event.stopPropagation()">
+          <span class="cl-text{% if item.foto_referencia %} has-foto{% endif %}">
+            {{ loop.index }}. {{ item.item }}
+          </span>
+          <button type="button"
+                  class="cl-foto-btn{% if item.foto_referencia %} tem-foto{% endif %}"
+                  onclick="event.stopPropagation();abrirFotoModal({{ item.id }})">
+            {% if item.foto_referencia %}🖼{% else %}📷{% endif %}
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal foto de referência -->
+  <div id="modalFotoRef" onclick="if(event.target===this)fecharFotoModal()">
+    <div class="mfr-inner">
+      <div class="mfr-header">
+        <span class="mfr-header-titulo" id="mfrTitulo"></span>
+        <button type="button" onclick="fecharFotoModal()">×</button>
+      </div>
+      <div class="mfr-body" id="mfrBody"></div>
+      <div class="mfr-footer">
+        <label class="mfr-upload-btn">
+          📷 <span id="mfrBtnLabel">Tirar / escolher foto</span>
+          <input type="file" id="mfrInput" accept="image/*" onchange="uploadFotoRef(this)">
+        </label>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="fecharFotoModal()">Fechar</button>
+        <span id="mfrStatus" style="font-size:.82rem;color:#64748b;margin-left:auto"></span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Descrição -->
+  <div class="reg-card">
+    <div class="reg-card-head">📝 O que foi realizado <span style="color:#fbbf24">*</span></div>
+    <div class="reg-card-body">
+      <textarea name="descricao" class="reg-textarea" required
+        placeholder="Descreva o que foi feito, condições encontradas, observações..."></textarea>
+    </div>
+  </div>
+
+  <!-- Fotos -->
+  <div class="reg-card">
+    <div class="reg-card-head">📷 Fotos <span style="font-weight:400;font-size:.78rem;opacity:.8">(opcional)</span></div>
+    <div class="reg-card-body">
+      <div class="foto-btns">
+        <label class="foto-btn-big">
+          <span class="ico">📷</span>
+          Tirar Foto
+          <input type="file" name="fotos[]" accept="image/*" capture="environment"
+                 onchange="adicionarFotos(this.files)">
+        </label>
+        <label class="foto-btn-big">
+          <span class="ico">🖼</span>
+          Galeria
+          <input type="file" name="fotos[]" accept="image/*" multiple
+                 onchange="adicionarFotos(this.files)">
+        </label>
+      </div>
+      <div id="fotoPreview"></div>
+      <div id="fotoCount"></div>
+    </div>
+  </div>
+
+  <!-- Botões de ação -->
+  <div style="display:flex;flex-direction:column;gap:.65rem;margin-bottom:1.5rem">
+    <button type="submit" class="btn-registrar">
+      <span class="ico">✅</span> Registrar Execução
+    </button>
+    <a href="{{ url_for('preventiva.lista') }}" class="btn-cancelar">Cancelar</a>
+  </div>
+
+</form>
+
+<!-- ── 3. NR12 — formulário independente ── -->
+<form method="POST" action="{{ url_for('preventiva.nr12_conferencia_registrar', pid=plano.id) }}">
+
+<div class="nr12-card">
+  <div class="nr12-head">
+    <span class="nr12-head-title">🛡 Conferência NR12</span>
+    <span class="nr12-head-sub">Preencha após a execução — registrado separadamente</span>
+  </div>
+  <div class="nr12-body">
+
+    <div class="nr12-date-row">
+      <span class="nr12-date-label">Data:</span>
+      <span class="nr12-date-display" id="nr12conf_data_display"></span>
+      <input type="hidden" name="nr12conf_data" id="nr12conf_data">
+      <span style="font-size:.75rem;color:#94a3b8">(da execução acima)</span>
+    </div>
+
+    <div class="nr12-grid">
+      {% set nr12conf_campos = [
+        ['sinalizacao',       'Sinalização de segurança'],
+        ['sistemas_protecoes','Sistemas e proteções'],
+        ['placa_nr12',        'Placa NR12'],
+        ['id_botoes',         'ID Botões'],
+        ['proc_seguranca',    'Proc. de segurança'],
+        ['terra',             'Terra'],
+      ] %}
+      {% for ck, cl in nr12conf_campos %}
+      <div class="nr12-row">
+        <div class="nr12-row-head">{{ cl }}</div>
+        <div class="nr12-row-body">
+          <input type="hidden" name="nr12_{{ ck }}" id="nr12hid_{{ ck }}" value="">
+          <div class="nr12-toggle">
+            <button type="button" class="nr12conf-btn nr12conf-btn-ok" id="nr12ok_{{ ck }}"
+                    onclick="nr12Sel('{{ ck }}','OK')">✓ OK</button>
+            <button type="button" class="nr12conf-btn nr12conf-btn-nok" id="nr12nok_{{ ck }}"
+                    onclick="nr12Sel('{{ ck }}','NOK')">✗ NOK</button>
+          </div>
+          <div id="nr12obs_div_{{ ck }}" style="display:none">
+            <div class="nr12-obs-label">Observação (obrigatória):</div>
+            <textarea name="nr12_{{ ck }}_obs" id="nr12obs_ta_{{ ck }}"
+                      class="form-control" rows="2"
+                      placeholder="Descreva o problema..."></textarea>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div style="margin-top:1rem">
+      <button type="submit" class="btn-nr12">🛡 Registrar Conferência NR12</button>
+    </div>
+
+  </div>
+</div>
+
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleExecutante(tipo) {
+  document.getElementById('div_interno').style.display = tipo === 'interno' ? '' : 'none';
+  document.getElementById('div_externo').style.display = tipo === 'externo' ? '' : 'none';
+}
+
+function calcularDuracao() {
+  const ini = document.getElementById('hora_inicio').value;
+  const fim = document.getElementById('hora_fim').value;
+  const label = document.getElementById('duracao_label');
+  if (ini && fim) {
+    const [hI, mI] = ini.split(':').map(Number);
+    const [hF, mF] = fim.split(':').map(Number);
+    let diff = (hF * 60 + mF) - (hI * 60 + mI);
+    if (diff >= 0) {
+      const h = Math.floor(diff / 60), m = diff % 60;
+      label.textContent = '⏱ ' + (h ? h + 'h ' : '') + String(m).padStart(2,'0') + 'min';
+      label.style.display = '';
+    } else { label.style.display = 'none'; }
+  } else { label.style.display = 'none'; }
+}
+document.getElementById('hora_inicio').addEventListener('input', calcularDuracao);
+
+// ── NR12 ──
+function nr12Sel(campo, valor) {
+  document.getElementById('nr12hid_' + campo).value = valor;
+  document.getElementById('nr12ok_'  + campo).classList.toggle('sel', valor === 'OK');
+  document.getElementById('nr12nok_' + campo).classList.toggle('sel', valor === 'NOK');
+  const obsDiv = document.getElementById('nr12obs_div_' + campo);
+  const obsTA  = document.getElementById('nr12obs_ta_'  + campo);
+  const isNok  = valor === 'NOK';
+  obsDiv.style.display = isNok ? '' : 'none';
+  obsTA.required = isNok;
+  if (!isNok) obsTA.value = '';
+  else obsTA.focus();
+}
+
+function nr12SyncData() {
+  const dataExec = document.querySelector('[name=data_execucao]');
+  const hid  = document.getElementById('nr12conf_data');
+  const disp = document.getElementById('nr12conf_data_display');
+  if (!dataExec || !hid || !disp) return;
+  const v = dataExec.value;
+  hid.value = v;
+  disp.textContent = v ? v.split('-').reverse().join('/') : '—';
+}
+document.addEventListener('DOMContentLoaded', function() {
+  nr12SyncData();
+  const dataExec = document.querySelector('[name=data_execucao]');
+  if (dataExec) dataExec.addEventListener('change', nr12SyncData);
+});
+
+// ── Foto de referência checklist ──
+var _fotoModalCid = null;
+function _getRow(cid) { return document.querySelector('.cl-row-t[data-cid="' + cid + '"]'); }
+
+function abrirFotoModal(cid) {
+  var row = _getRow(cid); if (!row) return;
+  _fotoModalCid = cid;
+  document.getElementById('mfrTitulo').textContent = row.dataset.label;
+  document.getElementById('mfrStatus').textContent = '';
+  var body = document.getElementById('mfrBody');
+  var url  = row.dataset.url;
+  if (url) {
+    body.innerHTML = '<img src="' + url + '?t=' + Date.now() + '" style="width:100%;border-radius:8px;max-height:340px;object-fit:contain;display:block;margin:0 auto">' +
+      '<p style="font-size:.78rem;color:#64748b;text-align:center;margin-top:.6rem">Toque em "Tirar / escolher foto" para substituir.</p>';
+    document.getElementById('mfrBtnLabel').textContent = 'Registrar nova foto';
+  } else {
+    body.innerHTML = '<div style="padding:2rem 1rem;text-align:center;color:#94a3b8"><div style="font-size:2.5rem;margin-bottom:.5rem">📷</div>' +
+      '<div style="font-size:.88rem">Nenhuma foto cadastrada para este item.</div></div>';
+    document.getElementById('mfrBtnLabel').textContent = 'Tirar / escolher foto';
+  }
+  document.getElementById('modalFotoRef').classList.add('open');
+}
+function fecharFotoModal() {
+  document.getElementById('modalFotoRef').classList.remove('open');
+  document.getElementById('mfrInput').value = '';
+  _fotoModalCid = null;
+}
+function uploadFotoRef(input) {
+  if (!input.files || !input.files[0] || !_fotoModalCid) return;
+  var file = input.files[0];
+  if (file.size > 10 * 1024 * 1024) { alert('Arquivo muito grande. Máximo: 10 MB.'); input.value = ''; return; }
+  var status = document.getElementById('mfrStatus');
+  status.textContent = '⏳ Enviando...';
+  var fd = new FormData();
+  fd.append('foto', file);
+  fetch('/preventiva/checklist/' + _fotoModalCid + '/foto', { method: 'POST', body: fd })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (!data.ok) { status.textContent = '❌ ' + (data.erro || 'Erro ao enviar'); return; }
+      status.textContent = '✅ Foto salva!';
+      var row = _getRow(_fotoModalCid);
+      if (row) {
+        row.dataset.url = data.url;
+        var txt = row.querySelector('.cl-text');
+        var btn = row.querySelector('.cl-foto-btn');
+        if (txt) txt.classList.add('has-foto');
+        if (btn) { btn.classList.add('tem-foto'); btn.textContent = '🖼'; }
+      }
+      document.getElementById('mfrBody').innerHTML =
+        '<img src="' + data.url + '?t=' + Date.now() + '" style="width:100%;border-radius:8px;max-height:340px;object-fit:contain;display:block;margin:0 auto">';
+      document.getElementById('mfrBtnLabel').textContent = 'Registrar nova foto';
+      input.value = '';
+      setTimeout(function() { status.textContent = ''; }, 3000);
+    })
+    .catch(function() { status.textContent = '❌ Erro de conexão'; });
+}
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') fecharFotoModal(); });
+
+// ── Fotos da execução ──
+let totalFotos = 0;
+function adicionarFotos(files) {
+  const preview = document.getElementById('fotoPreview');
+  Array.from(files).forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    totalFotos++;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const item = document.createElement('div');
+      item.className = 'preview-item';
+      const img = document.createElement('img');
+      img.src = e.target.result; img.alt = file.name;
+      item.appendChild(img); preview.appendChild(item);
+      document.getElementById('fotoCount').textContent =
+        totalFotos + ' foto' + (totalFotos > 1 ? 's' : '') + ' selecionada' + (totalFotos > 1 ? 's' : '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+</script>
+{% endblock %}

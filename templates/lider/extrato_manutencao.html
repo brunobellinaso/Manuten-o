@@ -1,0 +1,397 @@
+{% extends 'base.html' %}
+{% block title %}Extrato de Manutenção — {{ periodo_str }}{% endblock %}
+
+{% block head %}
+<style>
+/* ── Layout geral ─────────────────────────────────────────────────────── */
+.ext-wrap { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+
+/* ── Filtro bar ────────────────────────────────────────────────────────── */
+.filtro-bar {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: .75rem 1rem; display: flex; flex-wrap: wrap; gap: .75rem;
+  align-items: flex-end; margin-bottom: 1.25rem;
+}
+.filtro-bar label { font-size: .75rem; font-weight: 700; color: #475569; display: block; margin-bottom: .2rem; }
+.filtro-bar select, .filtro-bar input[type=number] {
+  font-size: .82rem; border: 1px solid #cbd5e1; border-radius: 6px;
+  padding: .3rem .55rem; background: #fff; color: #1e293b; height: 34px;
+}
+.btn-filtro {
+  background: #1e3a8a; color: #fff; border: none; border-radius: 6px;
+  padding: .35rem .9rem; font-size: .82rem; font-weight: 700; cursor: pointer; height: 34px;
+}
+.btn-print {
+  background: #0f172a; color: #fff; border: none; border-radius: 6px;
+  padding: .35rem .9rem; font-size: .82rem; font-weight: 700; cursor: pointer; height: 34px;
+  margin-left: auto;
+}
+.btn-print:hover { background: #1e293b; }
+
+/* ── Título de tela ────────────────────────────────────────────────────── */
+.ext-title {
+  margin-bottom: 1rem;
+}
+.ext-title h1 { font-size: 1.15rem; font-weight: 800; color: #1e3a8a; }
+.ext-title p  { font-size: .8rem; color: #64748b; margin-top: .15rem; }
+
+/* ── KPIs ──────────────────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: .75rem; margin-bottom: 1.4rem;
+}
+.kpi-box {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: .85rem 1rem; display: flex; flex-direction: column; gap: .2rem;
+}
+.kpi-box .kv { font-size: 1.55rem; font-weight: 800; color: #1e3a8a; line-height: 1; }
+.kpi-box .kl { font-size: .7rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-top: .1rem; }
+.kpi-box.g .kv { color: #166534; }
+.kpi-box.r .kv { color: #991b1b; }
+.kpi-box.a .kv { color: #92400e; }
+
+/* ── Seção de mês (visão anual) ────────────────────────────────────────── */
+.mes-section { margin-bottom: 1.8rem; }
+.mes-header {
+  background: #1e3a8a; color: #fff;
+  font-size: .88rem; font-weight: 700;
+  padding: .5rem .85rem; border-radius: 6px 6px 0 0;
+  display: flex; align-items: center; gap: .6rem;
+}
+.mes-badge {
+  margin-left: auto; background: rgba(255,255,255,.18); color: #fff;
+  font-size: .72rem; font-weight: 700; padding: .1rem .55rem; border-radius: 999px;
+}
+.mes-body { border: 1px solid #bfdbfe; border-top: none; border-radius: 0 0 6px 6px; overflow: hidden; }
+
+/* ── Seção de equipamento ──────────────────────────────────────────────── */
+.eq-section { margin-bottom: 1.2rem; }
+.eq-section:last-child { margin-bottom: 0; }
+.eq-header {
+  background: #f1f5f9; border: 1px solid #e2e8f0;
+  padding: .45rem .85rem; display: flex; align-items: center; gap: .65rem;
+  border-radius: 6px 6px 0 0; font-size: .84rem;
+}
+.eq-code {
+  background: #1e3a8a; color: #fff; font-size: .7rem; font-weight: 800;
+  padding: .15rem .55rem; border-radius: 4px; white-space: nowrap; font-family: monospace;
+}
+.eq-name { font-weight: 700; color: #0f172a; flex: 1; }
+.eq-setor { font-size: .73rem; color: #64748b; }
+.eq-cnt {
+  font-size: .7rem; font-weight: 700; color: #1e3a8a;
+  background: #dbeafe; padding: .1rem .5rem; border-radius: 999px; white-space: nowrap;
+}
+
+/* Dentro de mes-body, removemos borda superior do eq-header */
+.mes-body .eq-section { margin-bottom: 0; }
+.mes-body .eq-section:not(:first-child) .eq-header { border-radius: 0; border-top: 2px solid #bfdbfe; }
+.mes-body .eq-section:first-child .eq-header { border-radius: 0; }
+.mes-body .eq-section:last-child .plan-table { border-radius: 0 0 5px 5px; }
+.mes-body .eq-section .eq-header { border: none; border-top: 1px solid #dbeafe; background: #f0f7ff; }
+.mes-body .eq-section:first-child .eq-header { border-top: none; }
+
+/* ── Tabela de planos ──────────────────────────────────────────────────── */
+.plan-table {
+  width: 100%; border-collapse: collapse; font-size: .8rem;
+  border: 1px solid #e2e8f0; border-top: none;
+}
+.plan-table th {
+  background: #334155; color: #fff; padding: .35rem .7rem;
+  text-align: left; font-size: .72rem; font-weight: 600; white-space: nowrap;
+}
+.plan-table td {
+  padding: .4rem .7rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+  color: #1e293b;
+}
+.plan-table tr:last-child td { border-bottom: none; }
+.plan-table tr:nth-child(even) td { background: #f8fafc; }
+.plan-table tr:hover td { background: #eff6ff; }
+.plan-table td.td-nome { font-weight: 600; }
+.plan-table td.td-center { text-align: center; }
+
+/* ── Badges de status ──────────────────────────────────────────────────── */
+.badge {
+  display: inline-block; font-size: .68rem; font-weight: 800;
+  padding: .15rem .55rem; border-radius: 999px; white-space: nowrap;
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.badge-prog  { background: #dbeafe; color: #1e40af; }
+.badge-exec  { background: #dcfce7; color: #166534; }
+.badge-valid { background: #bbf7d0; color: #14532d; }
+.badge-atraso { background: #fee2e2; color: #991b1b; }
+
+/* ── Vazio ─────────────────────────────────────────────────────────────── */
+.ext-empty {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: 2rem 1.5rem; text-align: center;
+  color: #94a3b8; font-size: .9rem; margin-top: .5rem;
+}
+
+/* ── Cabeçalho de impressão ────────────────────────────────────────────── */
+.print-header { display: none; }
+
+/* ── Impressão ─────────────────────────────────────────────────────────── */
+@media print {
+  .filtro-bar, .btn-print, .ext-title,
+  .topbar, .sidebar, .sidebar-overlay, .filter-band,
+  .flash-container, .alert { display: none !important; }
+
+  .print-header {
+    display: flex !important;
+    align-items: center; gap: 1rem;
+    padding-bottom: .75rem; margin-bottom: 1rem;
+    border-bottom: 2px solid #1e3a8a;
+  }
+  .print-logo { height: 40px; width: auto; object-fit: contain; }
+  .print-logo-fb { font-size: 1.2rem; font-weight: 900; color: #1e3a8a; }
+  .print-info .print-title { font-size: 1rem; font-weight: 800; color: #1e3a8a; }
+  .print-info .print-sub   { font-size: .75rem; color: #475569; margin-top: .1rem; }
+
+  .ext-wrap { padding: 0; max-width: 100%; }
+  .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .kpi-box  { border: 1px solid #cbd5e1; }
+  .plan-table { font-size: .72rem; }
+  .plan-table td, .plan-table th { padding: .28rem .5rem; }
+  .eq-header { font-size: .78rem; padding: .3rem .6rem; }
+
+  .mes-section { page-break-inside: avoid; }
+  .eq-section  { page-break-inside: avoid; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ext-wrap">
+
+  <!-- Cabeçalho de impressão -->
+  <div class="print-header">
+    <img src="{{ url_for('static', filename='img/logo_screw.png') }}"
+         class="print-logo"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+    <span class="print-logo-fb" style="display:none">SCREW</span>
+    <div class="print-info">
+      <div class="print-title">Extrato de Manutenção Preventiva — {{ periodo_str }}</div>
+      <div class="print-sub">
+        {%- if setor_nomes %}{{ setor_nomes|join(' · ') }} &nbsp;·&nbsp;{% endif -%}
+        Emitido em {{ hoje_fmt }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtro bar -->
+  <div class="filtro-bar">
+    <form method="GET" action="{{ url_for('lider.extrato_manutencao') }}"
+          style="display:contents">
+      <div>
+        <label>Período</label>
+        <select name="tipo" onchange="this.form.submit()" style="height:34px;border-radius:6px;border:1px solid #cbd5e1;padding:.3rem .55rem;font-size:.82rem;background:#fff">
+          <option value="mensal" {% if tipo=='mensal' %}selected{% endif %}>Mensal</option>
+          <option value="anual"  {% if tipo=='anual'  %}selected{% endif %}>Anual</option>
+        </select>
+      </div>
+      {% if tipo == 'mensal' %}
+      <div>
+        <label>Mês</label>
+        <select name="mes" style="height:34px;border-radius:6px;border:1px solid #cbd5e1;padding:.3rem .55rem;font-size:.82rem;background:#fff">
+          {% for i in range(1,13) %}
+          <option value="{{ i }}" {% if i==mes %}selected{% endif %}>{{ MESES_PT[i-1] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div>
+        <label>Ano</label>
+        <input type="number" name="ano" value="{{ ano }}" min="2020" max="2099"
+               style="width:88px">
+      </div>
+      <button type="submit" class="btn-filtro">Filtrar</button>
+    </form>
+    <button class="btn-print" onclick="window.print()">🖨 Imprimir / PDF</button>
+  </div>
+
+  <!-- Título (tela) -->
+  <div class="ext-title">
+    <h1>Extrato de Manutenção Preventiva</h1>
+    <p>{{ periodo_str }}{% if setor_nomes %} · {{ setor_nomes|join(' · ') }}{% endif %}</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-box">
+      <div class="kv">{{ total_planos }}</div>
+      <div class="kl">Total de Planos</div>
+    </div>
+    <div class="kpi-box g">
+      <div class="kv">{{ total_exec }}</div>
+      <div class="kl">Executados</div>
+    </div>
+    <div class="kpi-box r">
+      <div class="kv">{{ total_planos - total_exec }}</div>
+      <div class="kl">Pendentes</div>
+    </div>
+    {% if tipo == 'mensal' %}
+    <div class="kpi-box a">
+      <div class="kv">{{ total_atraso }}</div>
+      <div class="kl">Atrasados</div>
+    </div>
+    {% else %}
+    <div class="kpi-box a">
+      <div class="kv">{{ meses_data|length }}</div>
+      <div class="kl">Meses com planos</div>
+    </div>
+    {% endif %}
+  </div>
+
+  {# ══════════════════════════════════════════════════════
+     VISÃO MENSAL
+  ══════════════════════════════════════════════════════ #}
+  {% if tipo == 'mensal' %}
+    {% if equipamentos_list %}
+      {% for eq in equipamentos_list %}
+      <div class="eq-section">
+        <div class="eq-header">
+          <span class="eq-code">{{ eq.codigo|cod_curto }}</span>
+          <span class="eq-name">{{ eq.eq_nome }}</span>
+          {% if eq.setor_nome %}<span class="eq-setor">{{ eq.setor_nome }}</span>{% endif %}
+          <span class="eq-cnt">{{ eq.planos|length }} plano{% if eq.planos|length != 1 %}s{% endif %}</span>
+        </div>
+        <table class="plan-table">
+          <thead>
+            <tr>
+              <th style="width:35%">Plano de Manutenção</th>
+              <th>Tipo</th>
+              <th>Executor / Fornecedor</th>
+              <th class="td-center">Data Prev.</th>
+              <th class="td-center">Data Exec.</th>
+              <th class="td-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in eq.planos %}
+            <tr>
+              <td class="td-nome">{{ p.nome }}</td>
+              <td>{{ 'Externa' if p.manutencao_externa else 'Interna' }}</td>
+              <td>
+                {% if p.execucao and p.execucao.executor_real %}
+                  {{ p.execucao.executor_real }}
+                {% elif p.manutencao_externa and p.fornecedor %}
+                  {{ p.fornecedor }}
+                {% elif p.executor_nome %}
+                  {{ p.executor_nome }}
+                {% else %}—{% endif %}
+              </td>
+              <td class="td-center">
+                {% if p.proxima_execucao_data %}
+                  {{ p.proxima_execucao_data[:10]|replace('-','/') }}
+                {% else %}—{% endif %}
+              </td>
+              <td class="td-center">
+                {% if p.execucao %}
+                  {{ p.execucao.data_execucao[:10]|replace('-','/') }}
+                {% else %}—{% endif %}
+              </td>
+              <td class="td-center">
+                {% if p.status_calc == 'validada' %}
+                  <span class="badge badge-valid">✓✓ Validado</span>
+                {% elif p.status_calc == 'executada' %}
+                  <span class="badge badge-exec">✓ Executado</span>
+                {% elif p.status_calc == 'atrasado' %}
+                  <span class="badge badge-atraso">✗ Atrasado</span>
+                {% else %}
+                  <span class="badge badge-prog">● Programado</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="ext-empty">
+        Nenhum plano preventivo programado para <strong>{{ periodo_str }}</strong>.
+      </div>
+    {% endif %}
+
+  {# ══════════════════════════════════════════════════════
+     VISÃO ANUAL
+  ══════════════════════════════════════════════════════ #}
+  {% else %}
+    {% if meses_data %}
+      {% for md in meses_data %}
+      <div class="mes-section">
+        <div class="mes-header">
+          📅 {{ md.mes_nome }} / {{ ano }}
+          <span class="mes-badge">
+            {{ md.total }} plano{% if md.total != 1 %}s{% endif %}
+            · {{ md.total_exec }} executado{% if md.total_exec != 1 %}s{% endif %}
+          </span>
+        </div>
+        <div class="mes-body">
+          {% for eq in md.equipamentos %}
+          <div class="eq-section">
+            <div class="eq-header">
+              <span class="eq-code">{{ eq.codigo|cod_curto }}</span>
+              <span class="eq-name">{{ eq.eq_nome }}</span>
+              {% if eq.setor_nome %}<span class="eq-setor">{{ eq.setor_nome }}</span>{% endif %}
+              <span class="eq-cnt">{{ eq.planos|length }} plano{% if eq.planos|length != 1 %}s{% endif %}</span>
+            </div>
+            <table class="plan-table">
+              <thead>
+                <tr>
+                  <th style="width:40%">Plano de Manutenção</th>
+                  <th>Tipo</th>
+                  <th>Executor / Fornecedor</th>
+                  <th class="td-center">Data Exec.</th>
+                  <th class="td-center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in eq.planos %}
+                <tr>
+                  <td class="td-nome">{{ p.nome }}</td>
+                  <td>{{ 'Externa' if p.manutencao_externa else 'Interna' }}</td>
+                  <td>
+                    {% if p.execucao and p.execucao.executor_real %}
+                      {{ p.execucao.executor_real }}
+                    {% elif p.manutencao_externa and p.fornecedor %}
+                      {{ p.fornecedor }}
+                    {% elif p.executor_nome %}
+                      {{ p.executor_nome }}
+                    {% else %}—{% endif %}
+                  </td>
+                  <td class="td-center">
+                    {% if p.execucao %}
+                      {{ p.execucao.data_execucao[:10]|replace('-','/') }}
+                    {% else %}—{% endif %}
+                  </td>
+                  <td class="td-center">
+                    {% if p.status_calc == 'validada' %}
+                      <span class="badge badge-valid">✓✓ Validado</span>
+                    {% elif p.status_calc == 'executada' %}
+                      <span class="badge badge-exec">✓ Executado</span>
+                    {% elif p.status_calc == 'atrasado' %}
+                      <span class="badge badge-atraso">✗ Atrasado</span>
+                    {% else %}
+                      <span class="badge badge-prog">● Programado</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="ext-empty">
+        Nenhum plano preventivo programado para o <strong>Ano {{ ano }}</strong>.
+      </div>
+    {% endif %}
+  {% endif %}
+
+</div>
+{% endblock %}

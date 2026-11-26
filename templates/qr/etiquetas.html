@@ -1,0 +1,550 @@
+{% extends 'base.html' %}
+{% block title %}Etiquetas QR Code{% endblock %}
+
+{% block head %}
+<style>
+/* ── Label preview ── */
+.qr-label {
+  position: relative;
+  width: 283px; height: 166px;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  background: #fff;
+  box-sizing: border-box;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.lbl-el {
+  position: absolute;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+  line-height: 1.15;
+  display: flex;
+  align-items: flex-start;
+}
+.lbl-wrapper { display: flex; flex-direction: column; gap: 4px; }
+.qr-grid { display: flex; flex-wrap: wrap; gap: 10px; padding: 1rem 0; }
+
+/* ── Editor ── */
+#lyt-section {
+  background: #f8fafc; border: 1px solid #e2e8f0;
+  border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem;
+}
+#lyt-stage {
+  position: relative; width: 708px; height: 416px;
+  background: #fff; border: 2px solid #334155;
+  border-radius: 4px; box-shadow: 0 4px 24px #0002;
+  overflow: hidden; user-select: none; flex-shrink: 0;
+}
+.el { position:absolute; cursor:move; box-sizing:border-box; border:1.5px dashed transparent;
+      border-radius:3px; display:flex; align-items:flex-start; justify-content:flex-start; overflow:hidden; }
+.el:hover,.el.active { border-color:#3b82f6; }
+.el .rh { position:absolute; width:12px; height:12px; background:#3b82f6; border-radius:2px; z-index:10; display:none; }
+.el:hover .rh,.el.active .rh { display:block; }
+.rh.nw{top:-5px;left:-5px;cursor:nw-resize} .rh.ne{top:-5px;right:-5px;cursor:ne-resize}
+.rh.sw{bottom:-5px;left:-5px;cursor:sw-resize} .rh.se{bottom:-5px;right:-5px;cursor:se-resize}
+.el-text { width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.pc { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:1rem; }
+.pc h4 { margin:0 0 .6rem; font-size:.82rem; color:#334155; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.eb { display:block; width:100%; text-align:left; padding:.4rem .7rem; border:1px solid #e2e8f0;
+      border-radius:6px; background:#f8fafc; cursor:pointer; font-size:.82rem; margin-bottom:.3rem; }
+.eb:hover,.eb.sel { background:#eff6ff; border-color:#93c5fd; }
+.pr { display:flex; align-items:center; gap:.5rem; margin-bottom:.4rem; font-size:.8rem; }
+.pr label { width:72px; color:#64748b; flex-shrink:0; }
+.pr input[type=range]{flex:1} .pr input[type=number]{width:56px}
+.pr input[type=color]{width:36px;height:26px;padding:1px 2px;border:1px solid #cbd5e1;border-radius:4px}
+.tb{padding:.3rem .7rem;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;font-size:.8rem}
+.tb.on{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+
+/* ── Seleção de cards ── */
+.eq-card { border-radius: 6px; transition: box-shadow .15s, background .15s; }
+.eq-card:hover { box-shadow: 0 0 0 2px #93c5fd; }
+.eq-card.selecionado { box-shadow: 0 0 0 3px #2563eb; background: #eff6ff; }
+.eq-card.selecionado .eq-check-box {
+  background: #2563eb; border-color: #2563eb; color: #fff;
+}
+.eq-card.bloqueado { opacity: .45; cursor: not-allowed; }
+
+/* ── Print A4 ── */
+@media print {
+  .no-print,.sidebar,.topbar,.flash-container,#lyt-section { display:none !important; }
+  .main-content { margin-left:0 !important; padding:0 !important; }
+  .lbl-wrapper { display: contents; }
+  .qr-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 75mm) !important;
+    gap: 3mm !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .qr-label {
+    width: 75mm !important; height: 44mm !important;
+    border: 0.3mm solid #bbb !important; border-radius: 0 !important;
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  @page { size: A4 portrait; margin: 8mm; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header no-print">
+  <h2>📷 Etiquetas QR Code — Zebra ZT230 (75×44mm)</h2>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+    <!-- Formulário de impressão em lote (IDs preenchidos por JS) -->
+    <form method="POST" action="{{ url_for('qr.etiquetas_imprimir') }}" id="form-zebra">
+      <input type="hidden" name="setor_id" value="{{ setor_id }}">
+      <input type="hidden" name="fabrica"  value="{{ fabrica }}">
+      <input type="hidden" name="ids"      id="ids-selecionados" value="">
+      <button type="submit" class="btn btn-primary" id="btn-zebra" disabled>
+        🖨 Enviar à Zebra (<span id="sel-count">0</span>)
+      </button>
+    </form>
+    <button onclick="selecionarPagina()" class="btn btn-secondary" id="btn-sel-pagina" {% if not itens %}disabled{% endif %}>
+      ☑ Selecionar próximos 10
+    </button>
+    <button onclick="limparSelecao()" class="btn btn-secondary" id="btn-limpar" disabled>
+      ✖ Limpar seleção
+    </button>
+    <a href="{{ url_for('qr.etiquetas_zpl', setor_id=setor_id, fabrica=fabrica) }}"
+       class="btn btn-secondary" {% if not itens %}style="pointer-events:none;opacity:.5"{% endif %}>⬇ Baixar ZPL</a>
+    <button onclick="window.print()" class="btn btn-secondary">🖨 Imprimir A4</button>
+    <button onclick="toggleEditor()" class="btn btn-outline" id="btn-editor">🎨 Editar Layout</button>
+    <button type="button" class="btn btn-secondary" id="btn-diag" onclick="testarConexaoZebra()" title="Testar conexão com servidor de impressão">
+      🔌 Testar Zebra
+    </button>
+    <span id="diag-resultado" style="font-size:.85rem;font-weight:700"></span>
+  </div>
+</div>
+
+<!-- Barra de seleção (aparece quando há seleção) -->
+<div id="sel-bar" class="no-print" style="display:none;background:#1e3a8a;color:#fff;border-radius:8px;padding:.6rem 1rem;margin-bottom:.75rem;display:none;align-items:center;gap:1rem;flex-wrap:wrap">
+  <span style="font-weight:700"><span id="sel-bar-count">0</span> etiqueta(s) selecionada(s)</span>
+  <span id="sel-aviso" style="color:#fbbf24;font-size:.85rem;display:none">⚠ Máximo 10 por envio</span>
+  <span style="color:rgba(255,255,255,.6);font-size:.85rem">Clique nas etiquetas para selecionar · máx. 10 por vez</span>
+</div>
+
+<!-- Filtros -->
+<div class="card filter-bar no-print" style="margin-bottom:1rem">
+  <form method="GET" class="filter-form">
+    <select name="fabrica" class="form-control">
+      <option value="">Todas as fábricas</option>
+      <option value="Fab 1" {% if fabrica=='Fab 1' %}selected{% endif %}>Fábrica 1</option>
+      <option value="Fab 2" {% if fabrica=='Fab 2' %}selected{% endif %}>Fábrica 2</option>
+    </select>
+    <select name="setor_id" class="form-control">
+      <option value="">Todos os setores</option>
+      {% for s in setores %}
+      <option value="{{ s.id }}" {% if setor_id|string==s.id|string %}selected{% endif %}>{{ s.nome }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('qr.etiquetas') }}" class="btn btn-secondary">Limpar</a>
+  </form>
+</div>
+
+<!-- Editor de layout (colapsável) -->
+<div id="lyt-section" style="display:none">
+  <div style="display:flex;gap:1.5rem;flex-wrap:wrap;align-items:flex-start">
+
+    <!-- Stage -->
+    <div>
+      <div style="font-size:.8rem;color:#64748b;margin-bottom:.4rem">
+        Prévia da etiqueta — arraste para mover · cantos azuis para redimensionar · alterações refletem em todas as etiquetas abaixo
+      </div>
+      <div id="lyt-stage">
+        <div class="el" id="el-qr" data-key="qr">
+          <img id="img-qr-sample" alt="QR" style="width:100%;height:100%;object-fit:contain" crossorigin="anonymous">
+          <div class="rh nw"></div><div class="rh ne"></div><div class="rh sw"></div><div class="rh se"></div>
+        </div>
+        <div class="el" id="el-logo" data-key="logo">
+          <img src="{{ url_for('static', filename='img/logo_screw.png') }}" alt="Logo" style="width:100%;height:100%;object-fit:contain" crossorigin="anonymous">
+          <div class="rh nw"></div><div class="rh ne"></div><div class="rh sw"></div><div class="rh se"></div>
+        </div>
+        <div class="el" id="el-codigo" data-key="codigo">
+          <span class="el-text" id="span-codigo-stage"></span>
+          <div class="rh nw"></div><div class="rh ne"></div><div class="rh sw"></div><div class="rh se"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Painel de controles -->
+    <div style="display:flex;flex-direction:column;gap:.8rem;min-width:240px;max-width:300px">
+      <div class="pc">
+        <h4>Elemento</h4>
+        <style>
+          .el-row{display:flex;align-items:center;gap:4px;margin-bottom:.3rem}
+          .el-row .eb{flex:1;margin:0}
+          .btn-vis{padding:.3rem .5rem;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;font-size:.85rem;line-height:1;flex-shrink:0}
+          .btn-vis.oculto{background:#fee2e2;border-color:#fca5a5;opacity:.7}
+        </style>
+        {% for key, label in [('qr','🔲 QR Code'),('logo','🌿 Logo Screw'),('codigo','🔢 Código')] %}
+        <div class="el-row">
+          <button class="eb" data-el="el-{{ key }}">{{ label }}</button>
+          <button class="btn-vis" id="btn-vis-{{ key }}" onclick="toggleVis('{{ key }}')" title="Mostrar/Ocultar">👁</button>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="pc">
+        <h4>Propriedades</h4>
+        <div id="props-text" style="display:none">
+          <div class="pr"><label>Tamanho</label><input type="range" id="p-fs" min="8" max="72"><input type="number" id="p-fs-n" min="8" max="72" style="width:48px">px</div>
+          <div class="pr"><label>Cor</label><input type="color" id="p-color"></div>
+          <div class="pr"><label>Negrito</label><button class="tb" id="p-bold">B</button></div>
+        </div>
+        <div class="pr"><label>Visível</label><button class="tb on" id="p-vis">Sim</button></div>
+        <div class="pr">
+          <label>X / Y</label>
+          <input type="number" id="p-x" style="width:56px">
+          <input type="number" id="p-y" style="width:56px">
+        </div>
+        <div class="pr">
+          <label>Larg / Alt</label>
+          <input type="number" id="p-w" style="width:56px">
+          <input type="number" id="p-h" style="width:56px">
+        </div>
+        <div style="color:#94a3b8;font-size:.78rem;margin-top:.2rem" id="p-hint">Selecione um elemento.</div>
+      </div>
+      <div class="pc">
+        <h4>Ações</h4>
+        <button onclick="salvarGlobal()" style="width:100%;padding:.6rem;border-radius:8px;border:none;cursor:pointer;font-size:.88rem;font-weight:600;background:#7c3aed;color:#fff;margin-bottom:.4rem">🌐 Salvar como padrão global</button>
+        <button onclick="resetarEditor()" style="width:100%;padding:.6rem;border-radius:8px;cursor:pointer;font-size:.88rem;font-weight:600;background:#fff;color:#dc2626;border:1px solid #fca5a5">↺ Restaurar padrão</button>
+        <div id="lyt-status" style="font-size:.82rem;text-align:center;min-height:1.2rem;color:#0f766e;margin-top:.4rem"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Grade de etiquetas -->
+<div class="qr-grid" id="label-grid">
+  {% for item in itens %}
+  <div class="lbl-wrapper eq-card" data-id="{{ item.eq.id }}" onclick="toggleCard(this)" style="cursor:pointer;position:relative">
+    <!-- Checkbox de seleção -->
+    <div class="no-print eq-check-wrap" style="position:absolute;top:2px;left:2px;z-index:10;pointer-events:none">
+      <div class="eq-check-box" style="width:22px;height:22px;border:2px solid #94a3b8;border-radius:4px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all .15s"></div>
+    </div>
+    <div class="qr-label"
+         data-eq-id="{{ item.eq.id }}"
+         data-codigo="{{ item.eq.codigo }}"
+         data-nome="{{ item.eq.nome }}"
+         data-setor="{{ item.eq.setor_nome or '' }}"
+         data-qr="{{ item.qr_b64 }}">
+    </div>
+    <div class="no-print" style="display:flex;gap:4px" onclick="event.stopPropagation()">
+      <form method="POST" action="{{ url_for('qr.etiquetas_imprimir') }}" style="flex:1">
+        <input type="hidden" name="ids" value="{{ item.eq.id }}">
+        <button type="submit" class="btn btn-sm btn-primary" style="width:100%" title="Enviar só esta à Zebra">🖨 Zebra</button>
+      </form>
+      <a href="{{ url_for('qr.designer', eid=item.eq.id) }}" class="btn btn-sm btn-secondary" title="Designer individual">🎨</a>
+      <a href="{{ url_for('qr.etiquetas_zpl', ids=item.eq.id) }}" class="btn btn-sm btn-secondary" title="Baixar ZPL">⬇</a>
+    </div>
+  </div>
+  {% else %}
+  <p class="text-muted">Nenhum equipamento encontrado com os filtros selecionados.</p>
+  {% endfor %}
+</div>
+
+<script>
+function extrairTag(cod) {
+  return String(cod).split('-')[0].trim();
+}
+
+const SW = 708, SH = 416;
+const LOGO_URL = '{{ url_for("static", filename="img/logo_screw.png") }}';
+{% if itens %}const SAMPLE_QR = 'data:image/png;base64,{{ itens[0].qr_b64 }}';
+const SAMPLE_TAG = extrairTag({{ itens[0].eq.codigo | tojson }});
+{% else %}const SAMPLE_QR = '';
+const SAMPLE_TAG = '001';{% endif %}
+document.getElementById('span-codigo-stage').textContent = SAMPLE_TAG;
+
+const DEFAULTS = {
+  qr:     {x:10,  y:10,  w:200, h:200, vis:true},
+  logo:   {x:10,  y:330, w:130, h:70,  vis:true},
+  codigo: {x:220, y:10,  w:460, h:56,  vis:true, fs:38, color:'#0f172a', bold:true},
+};
+let lyt = JSON.parse(JSON.stringify(DEFAULTS));
+let selKey = null;
+
+// ── Resolve layout: per-equipment localStorage → global lyt
+function resolveLayout(eqId) {
+  const stored = localStorage.getItem('sgm_lyt_' + eqId);
+  if (stored) {
+    try { return Object.assign(JSON.parse(JSON.stringify(lyt)), JSON.parse(stored)); }
+    catch(e) {}
+  }
+  return lyt;
+}
+
+// ── Render all labels in grid
+function renderAllLabels() {
+  const sX = 283/SW, sY = 166/SH;
+  document.querySelectorAll('#label-grid .qr-label').forEach(div => {
+    renderLabel(div, sX, sY, resolveLayout(div.dataset.eqId));
+  });
+}
+function renderLabel(div, sX, sY, lblLyt) {
+  div.innerHTML = '';
+  const texts = { codigo: extrairTag(div.dataset.codigo||'') };
+  const qrSrc = div.dataset.qr ? 'data:image/png;base64,'+div.dataset.qr : '';
+  for (const k of ['logo','qr','codigo']) {
+    const c = lblLyt[k]; if (!c||!c.vis) continue;
+    const x=c.x*sX, y=c.y*sY, w=c.w*sX, h=c.h*sY;
+    let el;
+    if (k==='qr') {
+      el=document.createElement('img'); el.src=qrSrc; el.style.objectFit='contain';
+    } else if (k==='logo') {
+      el=document.createElement('img'); el.src=LOGO_URL; el.style.objectFit='contain';
+    } else {
+      el=document.createElement('span'); el.textContent=(texts[k]||'').toUpperCase();
+      const fs=Math.round((c.fs||16)*sX);
+      el.style.fontSize=fs+'px'; el.style.fontWeight=c.bold?'800':'400';
+      el.style.fontFamily='Arial,sans-serif'; el.style.textTransform='uppercase';
+      el.style.color = c.color || '#000';
+    }
+    el.className='lbl-el';
+    el.style.left=x+'px'; el.style.top=y+'px'; el.style.width=w+'px'; el.style.height=h+'px';
+    div.appendChild(el);
+  }
+}
+
+// ── Stage editor
+function applyLyt() {
+  for (const [k,c] of Object.entries(lyt)) {
+    const el=document.getElementById('el-'+k); if (!el) continue;
+    el.style.cssText=`left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;`+
+      `display:${c.vis?'flex':'none'};`+
+      (c.fs?`font-size:${c.fs}px;`:'')+(c.color?`color:${c.color};`:'')+
+      (c.bold!==undefined?`font-weight:${c.bold?800:400};`:'')+
+      'position:absolute;cursor:move;box-sizing:border-box;border:1.5px dashed transparent;border-radius:3px;overflow:hidden;align-items:flex-start;justify-content:flex-start;';
+    if (selKey===k) el.classList.add('active');
+  }
+  syncVisBtns();
+  renderAllLabels();
+}
+function selectEl(k) {
+  selKey=k;
+  document.querySelectorAll('.el').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.eb').forEach(b=>b.classList.remove('sel'));
+  const hint=document.getElementById('p-hint');
+  if (hint) hint.style.display=k?'none':'';
+  if (!k) return;
+  document.getElementById('el-'+k)?.classList.add('active');
+  document.querySelector(`.eb[data-el="el-${k}"]`)?.classList.add('sel');
+  refreshProps();
+}
+function refreshProps() {
+  const c=lyt[selKey]; if (!c) return;
+  const isText=['codigo'].includes(selKey);
+  document.getElementById('props-text').style.display=isText?'':'none';
+  document.getElementById('p-vis').textContent=c.vis?'Sim':'Não';
+  document.getElementById('p-vis').className='tb'+(c.vis?' on':'');
+  document.getElementById('p-x').value=Math.round(c.x);
+  document.getElementById('p-y').value=Math.round(c.y);
+  document.getElementById('p-w').value=Math.round(c.w);
+  document.getElementById('p-h').value=Math.round(c.h);
+  if (isText) {
+    document.getElementById('p-fs').value=c.fs||16;
+    document.getElementById('p-fs-n').value=c.fs||16;
+    document.getElementById('p-color').value=c.color||'#000000';
+    document.getElementById('p-bold').className='tb'+(c.bold?' on':'');
+  }
+}
+function syncVisBtns() {
+  for (const key of Object.keys(lyt)) {
+    const btn = document.getElementById('btn-vis-' + key);
+    if (!btn) continue;
+    const vis = lyt[key]?.vis !== false;
+    btn.textContent = vis ? '👁' : '🚫';
+    btn.classList.toggle('oculto', !vis);
+    btn.title = vis ? 'Ocultar' : 'Mostrar';
+  }
+}
+function toggleVis(key) {
+  if (!lyt[key]) return;
+  lyt[key].vis = !lyt[key].vis;
+  applyLyt();
+  if (selKey === key) refreshProps();
+  syncVisBtns();
+}
+document.querySelectorAll('.eb').forEach(b=>b.addEventListener('click',()=>selectEl(b.dataset.el.replace('el-',''))));
+document.getElementById('p-vis').addEventListener('click',()=>{if(!selKey)return;lyt[selKey].vis=!lyt[selKey].vis;applyLyt();refreshProps();});
+document.getElementById('p-bold').addEventListener('click',()=>{if(!selKey)return;lyt[selKey].bold=!lyt[selKey].bold;applyLyt();refreshProps();});
+['p-fs','p-fs-n'].forEach(id=>document.getElementById(id)?.addEventListener('input',e=>{
+  if(!selKey)return;lyt[selKey].fs=+e.target.value;
+  document.getElementById('p-fs').value=e.target.value;
+  document.getElementById('p-fs-n').value=e.target.value;
+  applyLyt();
+}));
+document.getElementById('p-color').addEventListener('input',e=>{if(!selKey)return;lyt[selKey].color=e.target.value;applyLyt();});
+['p-x','p-y','p-w','p-h'].forEach(id=>document.getElementById(id)?.addEventListener('input',e=>{
+  if(!selKey)return;lyt[selKey][id.replace('p-','')]=+e.target.value;applyLyt();
+}));
+
+// ── Drag & Resize
+(()=>{
+  const stage=document.getElementById('lyt-stage');
+  let drag=false,rsz=false,dir='',key,sx,sy,sl,st,sw,sh;
+  stage.addEventListener('mousedown',e=>{
+    const t=e.target.closest('.el');if(!t){selectEl(null);return;}
+    key=t.dataset.key;selectEl(key);
+    const h=e.target.closest('.rh');
+    if(h){rsz=true;dir=[...h.classList].find(c=>c!=='rh');}else{drag=true;}
+    const c=lyt[key];sx=e.clientX;sy=e.clientY;sl=c.x;st=c.y;sw=c.w;sh=c.h;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!drag&&!rsz)return;
+    const dx=e.clientX-sx,dy=e.clientY-sy,c=lyt[key];
+    if(drag){c.x=Math.max(0,Math.min(SW-sw,sl+dx));c.y=Math.max(0,Math.min(SH-sh,st+dy));}
+    else{
+      if(dir.includes('e'))c.w=Math.max(24,sw+dx);
+      if(dir.includes('s'))c.h=Math.max(16,sh+dy);
+      if(dir.includes('w')){c.w=Math.max(24,sw-dx);c.x=sl+(sw-c.w);}
+      if(dir.includes('n')){c.h=Math.max(16,sh-dy);c.y=st+(sh-c.h);}
+    }
+    applyLyt();refreshProps();
+  });
+  document.addEventListener('mouseup',()=>{drag=false;rsz=false;});
+})();
+
+// ── Global layout API
+async function loadLyt() {
+  try {
+    const resp=await fetch('/qr/layout-global',{credentials:'same-origin'});
+    const data=await resp.json();
+    if(data.ok&&data.layout) lyt=Object.assign(JSON.parse(JSON.stringify(DEFAULTS)),data.layout);
+  } catch(e){}
+  if(SAMPLE_QR) document.getElementById('img-qr-sample').src=SAMPLE_QR;
+  applyLyt();
+}
+async function salvarGlobal() {
+  const st=document.getElementById('lyt-status');
+  st.style.color='#64748b';st.textContent='Salvando…';
+  try{
+    const resp=await fetch('/qr/layout-global',{method:'POST',
+      headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(lyt)});
+    const data=await resp.json();
+    if(data.ok){st.style.color='#0f766e';st.textContent='✓ Padrão global salvo!';}
+    else{st.style.color='#dc2626';st.textContent='Erro: '+data.erro;}
+  }catch(e){st.style.color='#dc2626';st.textContent='Erro: '+e.message;}
+}
+function resetarEditor() {
+  if(!confirm('Restaurar layout padrão?'))return;
+  lyt=JSON.parse(JSON.stringify(DEFAULTS));
+  applyLyt();
+  const st=document.getElementById('lyt-status');
+  st.style.color='#64748b';st.textContent='↺ Padrão restaurado.';
+}
+function toggleEditor() {
+  const sec=document.getElementById('lyt-section');
+  const btn=document.getElementById('btn-editor');
+  const opening=sec.style.display==='none';
+  sec.style.display=opening?'':'none';
+  btn.textContent=opening?'✖ Fechar Editor':'🎨 Editar Layout';
+  if(opening&&SAMPLE_QR) document.getElementById('img-qr-sample').src=SAMPLE_QR;
+}
+
+loadLyt();
+
+// ── Seleção em lote (máx. 10) ──────────────────────────────────────────────
+const MAX_SEL = 10;
+let selecionados = new Set();
+
+function atualizarUI() {
+  const n = selecionados.size;
+
+  // Botão principal
+  document.getElementById('sel-count').textContent = n;
+  document.getElementById('btn-zebra').disabled = n === 0;
+  document.getElementById('btn-limpar').disabled = n === 0;
+  document.getElementById('ids-selecionados').value = [...selecionados].join(',');
+
+  // Barra de status
+  const bar = document.getElementById('sel-bar');
+  bar.style.display = n > 0 ? 'flex' : 'none';
+  document.getElementById('sel-bar-count').textContent = n;
+  document.getElementById('sel-aviso').style.display = n >= MAX_SEL ? '' : 'none';
+
+  // Visuais dos cards
+  document.querySelectorAll('.eq-card').forEach(card => {
+    const id = parseInt(card.dataset.id);
+    const sel = selecionados.has(id);
+    const cheio = !sel && n >= MAX_SEL;
+    card.classList.toggle('selecionado', sel);
+    card.classList.toggle('bloqueado', cheio);
+    card.style.cursor = cheio ? 'not-allowed' : 'pointer';
+    const box = card.querySelector('.eq-check-box');
+    if (box) box.textContent = sel ? '✓' : '';
+  });
+}
+
+function toggleCard(card) {
+  const id = parseInt(card.dataset.id);
+  if (selecionados.has(id)) {
+    selecionados.delete(id);
+  } else {
+    if (selecionados.size >= MAX_SEL) return;
+    selecionados.add(id);
+  }
+  atualizarUI();
+}
+
+function limparSelecao() {
+  selecionados.clear();
+  atualizarUI();
+}
+
+function selecionarPagina() {
+  // Seleciona os próximos MAX_SEL cards ainda não selecionados
+  const disponiveis = [...document.querySelectorAll('.eq-card')]
+    .filter(c => !selecionados.has(parseInt(c.dataset.id)));
+  let adicionados = 0;
+  for (const card of disponiveis) {
+    if (selecionados.size >= MAX_SEL) break;
+    selecionados.add(parseInt(card.dataset.id));
+    adicionados++;
+  }
+  atualizarUI();
+}
+
+// Impede submit se nenhum selecionado
+document.getElementById('form-zebra').addEventListener('submit', function(e) {
+  if (selecionados.size === 0) { e.preventDefault(); return; }
+  if (selecionados.size > MAX_SEL) {
+    e.preventDefault();
+    alert('Selecione no máximo ' + MAX_SEL + ' etiquetas por vez.');
+  }
+});
+
+async function testarConexaoZebra() {
+  const btn = document.getElementById('btn-diag');
+  const out = document.getElementById('diag-resultado');
+  btn.disabled = true;
+  out.style.color = '#888';
+  out.textContent = 'Verificando...';
+  try {
+    const r = await fetch('{{ url_for("qr.diagnostico_impressora") }}');
+    const d = await r.json();
+    if (!d.win32print_disponivel) {
+      out.style.color = '#dc2626';
+      out.textContent = '✖ pywin32 não instalado — execute instalar_pywin32.bat no servidor e reinicie.';
+    } else if (d.impressora_encontrada) {
+      out.style.color = '#16a34a';
+      out.textContent = `✔ Impressora "${d.impressora}" pronta para imprimir.`;
+    } else {
+      const lista = (d.impressoras_disponiveis || []).join(', ') || '(nenhuma)';
+      out.style.color = '#dc2626';
+      out.textContent = `✖ Impressora "${d.impressora}" não encontrada. Disponíveis: ${lista}`;
+    }
+  } catch(e) {
+    out.style.color = '#dc2626';
+    out.textContent = '✖ Erro: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if setor else 'Novo' }} Setor{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🏢 {{ 'Editar' if setor else 'Novo' }} Setor</h2>
+  <a href="{{ url_for('colaboradores.setores') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="card" style="max-width:560px">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-group">
+        <label>Nome do Setor *</label>
+        <input type="text" name="nome" class="form-control" value="{{ setor.nome if setor else '' }}" required>
+      </div>
+      <div class="form-group">
+        <label>Fábrica *</label>
+        <select name="fabrica" class="form-control" required>
+          <option value="Fab 1" {% if setor and setor.fabrica=='Fab 1' %}selected{% endif %}>Fábrica 1</option>
+          <option value="Fab 2" {% if setor and setor.fabrica=='Fab 2' %}selected{% endif %}>Fábrica 2</option>
+        </select>
+      </div>
+      {% if not setor %}
+      <div class="form-group">
+        <label>Líder Inicial <small class="text-muted">(opcional)</small></label>
+        <select name="lider_id" class="form-control">
+          <option value="">— Sem líder definido —</option>
+          {% for c in colaboradores %}
+          <option value="{{ c.id }}">{{ c.nome }}{% if c.cargo %} ({{ c.cargo }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      {% if setor %}
+      <div class="form-group">
+        <label class="form-check-label">
+          <input type="checkbox" name="ativo" {% if setor.ativo %}checked{% endif %}> Setor ativo
+        </label>
+      </div>
+      {% endif %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Salvar</button>
+        <a href="{{ url_for('colaboradores.setores') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if setor %}
+<div class="card" style="max-width:560px;margin-top:1.5rem">
+  <div class="card-header" style="font-weight:600">👥 Responsáveis pelo Setor</div>
+  <div class="card-body">
+
+    {% if responsaveis %}
+    <table class="table" style="margin-bottom:1.2rem">
+      <thead><tr><th>Colaborador</th><th>Cargo</th><th>Papel</th><th></th></tr></thead>
+      <tbody>
+        {% for r in responsaveis %}
+        <tr>
+          <td>{{ r.col_nome }}</td>
+          <td><small class="text-muted">{{ r.cargo or '—' }}</small></td>
+          <td>
+            <span class="badge {% if r.papel == 'gerente' %}badge-danger{% elif r.papel == 'supervisor' %}badge-warning{% else %}badge-success{% endif %}">
+              {{ r.papel }}
+            </span>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('colaboradores.setor_remove_responsavel', sid=setor.id, rid=r.id) }}"
+                  style="display:inline"
+                  onsubmit="return confirm('Remover {{ r.col_nome }} como {{ r.papel }}?')">
+              <button type="submit" class="btn btn-sm btn-danger">Remover</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted" style="margin-bottom:1rem">Nenhum responsável cadastrado.</p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('colaboradores.setor_add_responsavel', sid=setor.id) }}">
+      <div class="form-row" style="align-items:flex-end;gap:.5rem">
+        <div class="form-group col" style="margin-bottom:0">
+          <label>Colaborador</label>
+          <select name="colaborador_id" class="form-control" required>
+            <option value="">— Selecionar —</option>
+            {% set ids_ja = responsaveis | map(attribute='col_nome') | list %}
+            {% for c in colaboradores %}
+            <option value="{{ c.id }}">{{ c.nome }}{% if c.cargo %} ({{ c.cargo }}){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;min-width:130px">
+          <label>Papel</label>
+          <select name="papel" class="form-control">
+            <option value="lider">Líder</option>
+            <option value="supervisor">Supervisor</option>
+            <option value="gerente">Gerente</option>
+          </select>
+        </div>
+        <div style="margin-bottom:0;padding-bottom:1px">
+          <button type="submit" class="btn btn-primary">+ Adicionar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

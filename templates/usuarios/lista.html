@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Usuários{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>👤 Usuários do Sistema</h2>
+  <a href="{{ url_for('auth.usuario_novo') }}" class="btn btn-primary">+ Novo Usuário</a>
+</div>
+<div class="card">
+  <table class="table">
+    <thead>
+      <tr><th>Nome</th><th>Usuário</th><th>Papel</th><th>Setor</th><th>Status</th><th>Ações</th></tr>
+    </thead>
+    <tbody>
+      {% for u in usuarios %}
+      <tr>
+        <td>{{ u.nome }}</td>
+        <td><code>{{ u.username }}</code></td>
+        <td><span class="badge badge-{{ u.papel }}">{{ u.papel|upper }}</span></td>
+        <td>{{ u.setor_nome or '—' }}</td>
+        <td>
+          {% if u.ativo %}
+          <span class="badge badge-success">Ativo</span>
+          {% else %}
+          <span class="badge badge-danger">Inativo</span>
+          {% endif %}
+          {% if u.primeiro_acesso %}
+          <span class="badge badge-warning">1º Acesso</span>
+          {% endif %}
+        </td>
+        <td>
+          <a href="{{ url_for('auth.usuario_editar', uid=u.id) }}" class="btn btn-sm btn-outline">Editar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

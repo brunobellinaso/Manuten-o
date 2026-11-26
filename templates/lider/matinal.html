@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="300">
+  <title>{{ saudacao }}, {{ primeiro_nome }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      background: #1e3a8a;
+      color: #fff;
+      padding: .55rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: .82rem;
+      gap: 1rem;
+    }
+    .topbar a { color: rgba(255,255,255,.75); text-decoration: none; transition: color .15s; }
+    .topbar a:hover { color: #fff; }
+    .topbar-left  { display: flex; align-items: center; gap: 1rem; }
+    .topbar-right { display: flex; align-items: center; gap: .75rem; }
+    .topbar-user  { font-weight: 700; color: #fff; }
+    .topbar-papel {
+      background: rgba(255,255,255,.18);
+      padding: .1rem .45rem;
+      border-radius: 3px;
+      font-size: .72rem;
+      letter-spacing: .04em;
+    }
+
+    /* ── Container ── */
+    .panel {
+      max-width: 700px;
+      margin: 1.5rem auto 3rem;
+      padding: 0 1rem;
+    }
+
+    /* ── Saudação ── */
+    .greeting {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 2px solid #e2e8f0;
+    }
+    .greeting-nome {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #1e3a8a;
+      line-height: 1.2;
+    }
+    .greeting-info {
+      font-size: .88rem;
+      color: #64748b;
+      margin-top: .3rem;
+    }
+
+    /* ── Seção (card) ── */
+    .secao {
+      background: #fff;
+      border-radius: 10px;
+      margin-bottom: .9rem;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
+    }
+
+    .secao-header {
+      padding: .85rem 1.2rem;
+      font-weight: 700;
+      font-size: .92rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+    .secao-cnt {
+      margin-left: auto;
+      font-size: .75rem;
+      font-weight: 700;
+      padding: .15rem .55rem;
+      border-radius: 999px;
+    }
+
+    /* ── Item clicável ── */
+    .secao-item {
+      display: flex;
+      align-items: center;
+      padding: .75rem 1.2rem;
+      border-top: 1px solid #f1f5f9;
+      text-decoration: none;
+      color: #1e293b;
+      transition: background .12s;
+      gap: .75rem;
+    }
+    .secao-item:hover { background: #f8fafc; }
+    .secao-item-ico  { font-size: 1rem; flex-shrink: 0; opacity: .6; }
+    .secao-item-body { flex: 1; min-width: 0; }
+    .secao-item-titulo {
+      font-weight: 600;
+      font-size: .88rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .secao-item-sub {
+      font-size: .76rem;
+      color: #64748b;
+      margin-top: .12rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .secao-item-arrow { color: #cbd5e1; font-size: 1.1rem; flex-shrink: 0; }
+
+    /* ── Cores por seção ── */
+    .secao-atrasadas .secao-header {
+      background: #fef2f2;
+      color: #991b1b;
+    }
+    .secao-atrasadas .secao-cnt {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .secao-semana .secao-header {
+      background: #fffbeb;
+      color: #92400e;
+    }
+    .secao-semana .secao-cnt {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .secao-validar .secao-header {
+      background: #f8fafc;
+      color: #334155;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .secao-validar .secao-cnt {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    /* ── Tudo OK ── */
+    .tudo-ok {
+      background: #fff;
+      border-radius: 10px;
+      padding: 2.5rem 1.5rem 2rem;
+      text-align: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,.07);
+    }
+    .tudo-ok-ico   { font-size: 3.2rem; margin-bottom: .75rem; line-height: 1; }
+    .tudo-ok-title { font-size: 1.15rem; font-weight: 800; color: #065f46; margin-bottom: .4rem; }
+    .tudo-ok-sub   { font-size: .85rem; color: #6b7280; }
+
+    /* ── Rodapé ── */
+    .panel-footer {
+      text-align: center;
+      font-size: .72rem;
+      color: #94a3b8;
+      margin-top: 1.75rem;
+      padding-top: .75rem;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    /* ── Flash messages ── */
+    .flash { padding: .6rem 1rem; border-radius: 6px; margin-bottom: .75rem; font-size: .85rem; }
+    .flash-danger  { background: #fee2e2; color: #991b1b; }
+    .flash-success { background: #d1fae5; color: #065f46; }
+    .flash-info    { background: #dbeafe; color: #1e40af; }
+
+    @media (max-width: 480px) {
+      .greeting-nome { font-size: 1.2rem; }
+      .secao-item    { padding: .65rem .9rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <a href="{{ url_for('lider.painel') }}">☰ Painel completo</a>
+    <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    <a href="{{ url_for('lider.relatorio_setor') }}">📋 Relatório</a>
+  </div>
+  <div class="topbar-right">
+    <span class="topbar-user">{{ user.nome }}</span>
+    <span class="topbar-papel">{{ user.papel|upper }}</span>
+    <a href="{{ url_for('auth.logout') }}">Sair →</a>
+  </div>
+</div>
+
+<div class="panel">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+    <div class="flash flash-{{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <!-- Saudação -->
+  <div class="greeting">
+    <div class="greeting-nome">{{ saudacao }}, {{ primeiro_nome }}</div>
+    <div class="greeting-info">
+      {%- if setor_nomes -%}
+        Setor{% if setor_nomes|length > 1 %}es{% endif %}: <strong>{{ setor_nomes|join(' · ') }}</strong> &nbsp;·&nbsp;
+      {%- endif -%}
+      {{ hoje_fmt }}
+    </div>
+  </div>
+
+  {% if total_pendentes == 0 %}
+
+  <!-- ✅ Tudo OK -->
+  <div class="tudo-ok">
+    <div class="tudo-ok-ico">✅</div>
+    <div class="tudo-ok-title">Setor em dia — nenhuma ação necessária</div>
+    <div class="tudo-ok-sub">
+      {%- if eq_total -%}
+        {{ eq_total }} equipamento{{ 's' if eq_total != 1 }} monitorado{{ 's' if eq_total != 1 }}, sem pendências.
+      {%- else -%}
+        Nenhuma pendência encontrada.
+      {%- endif -%}
+    </div>
+  </div>
+
+  {% else %}
+
+  <!-- 🔴 ATRASADAS -->
+  {% if prev_atrasadas or os_atrasadas %}
+  <div class="secao secao-atrasadas">
+    <div class="secao-header">
+      🔴 Atrasadas
+      <span class="secao-cnt">{{ (prev_atrasadas|length) + (os_atrasadas|length) }}</span>
+    </div>
+
+    {% for p in prev_atrasadas %}
+    <a href="{{ url_for('preventiva.vencer') }}" class="secao-item">
+      <span class="secao-item-ico">🔧</span>
+      <div class="secao-item-body">
+        <div class="secao-item-titulo">{{ p.codigo|cod_curto }} {{ p.eq_nome }} — {{ p.nome }}</div>
+        <div class="secao-item-sub">
+          Preventiva · deveria ter sido feita em {{ p.proxima_execucao_data[:7]|replace('-','/') }}
+        </div>
+      </div>
+      <span class="secao-item-arrow">›</span>
+    </a>
+    {% endfor %}
+
+    {% for os in os_atrasadas %}
+    <a href="{{ url_for('os.detalhe', oid=os.id) }}" class="secao-item">
+      <span class="secao-item-ico">📋</span>
+      <div class="secao-item-body">
+        <div class="secao-item-titulo">{{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}</div>
+        <div class="secao-item-sub">
+          Chamado {{ os.numero }} · prazo {{ os.prazo|br_date }}
+        </div>
+      </div>
+      <span class="secao-item-arrow">›</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- 🟡 VENCEM ESSE MÊS -->
+  {% if prev_semana or os_semana %}
+  <div class="secao secao-semana">
+    <div class="secao-header">
+      🟡 Vencem esse mês
+      <span class="secao-cnt">{{ (prev_semana|length) + (os_semana|length) }}</span>
+    </div>
+
+    {% for p in prev_semana %}
+    <a href="{{ url_for('preventiva.vencer') }}" class="secao-item">
+      <span class="secao-item-ico">🔧</span>
+      <div class="secao-item-body">
+        <div class="secao-item-titulo">{{ p.codigo|cod_curto }} {{ p.eq_nome }} — {{ p.nome }}</div>
+        <div class="secao-item-sub">
+          Preventiva {{ p.proxima_execucao_data[:7]|replace('-','/') }}
+        </div>
+      </div>
+      <span class="secao-item-arrow">›</span>
+    </a>
+    {% endfor %}
+
+    {% for os in os_semana %}
+    <a href="{{ url_for('os.detalhe', oid=os.id) }}" class="secao-item">
+      <span class="secao-item-ico">📋</span>
+      <div class="secao-item-body">
+        <div class="secao-item-titulo">{{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}</div>
+        <div class="secao-item-sub">
+          Chamado {{ os.numero }} · prazo {{ os.prazo|br_date }}
+        </div>
+      </div>
+      <span class="secao-item-arrow">›</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- ⚪ AGUARDANDO VALIDAÇÃO -->
+  {% if prev_validar or os_validar %}
+  <div class="secao secao-validar">
+    <div class="secao-header">
+      ⚪ Aguardando sua validação
+      <span class="secao-cnt">{{ (prev_validar|length) + (os_validar|length) }}</span>
+    </div>
+
+    {% for ep in prev_validar %}
+    <a href="{{ url_for('preventiva.validar_execucao', exec_id=ep.id) }}" class="secao-item">
+      <span class="secao-item-ico">✅</span>
+      <div class="secao-item-body">
+        <div class="secao-item-titulo">{{ ep.codigo|cod_curto }} {{ ep.eq_nome }} — {{ ep.plano_nome }}</div>
+        <div class="secao-item-sub">
+          Preventiva · {{ ep.executor_nome or 'Executor não informado' }} · {{ ep.data_execucao|br_date }}
+        </div>
+      </div>
+      <span class="secao-item-arrow">›</span>
+    </a>
+    {% endfor %}
+
+    {% for os in os_validar %}
+    <a href="{{ url_for('os.validar', oid=os.id) }}" class="secao-item">
+      <span class="secao-item-ico">✅</span>
+      <div class="secao-item-body">
+        <div class="secao-item-titulo">{{ os.eq_codigo|cod_curto }} — {{ os.eq_nome }}</div>
+        <div class="secao-item-sub">
+          Chamado {{ os.numero }} · {{ os.executor_nome or 'Executor não informado' }} · {{ os.data_execucao|br_date }}
+        </div>
+      </div>
+      <span class="secao-item-arrow">›</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% endif %}
+
+  <!-- Rodapé -->
+  <div class="panel-footer">
+    Atualizado às <span id="js-hora"></span>
+    &nbsp;·&nbsp; atualiza automaticamente a cada 5 min
+  </div>
+
+</div>
+
+<script>
+  document.getElementById('js-hora').textContent =
+    new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+</script>
+
+</body>
+</html>

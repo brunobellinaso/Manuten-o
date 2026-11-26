@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Upload de Planta Baixa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>↑ Upload de Planta Baixa</h2>
+  <a href="{{ url_for('planta.index') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+<div class="card" style="max-width:500px">
+  <div class="card-body">
+    <div class="info-box mb-3">
+      Faça o upload de uma imagem PNG, JPG ou WEBP para cada fábrica.<br>
+      Uma nova imagem substituirá a anterior.
+    </div>
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label>Fábrica *</label>
+        <select name="fabrica" class="form-control" required>
+          <option value="Fab 1">Fábrica 1</option>
+          <option value="Fab 2">Fábrica 2</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Imagem da Planta *</label>
+        <input type="file" name="arquivo" class="form-control" accept=".png,.jpg,.jpeg,.webp" required>
+      </div>
+      <button type="submit" class="btn btn-primary">↑ Fazer Upload</button>
+    </form>
+  </div>
+</div>
+
+{% if plantas %}
+<div class="card mt-3" style="max-width:500px">
+  <div class="card-header">Plantas cadastradas</div>
+  <table class="table table-sm">
+    <thead><tr><th>Fábrica</th><th>Arquivo</th><th>Ações</th></tr></thead>
+    <tbody>
+      {% for p in plantas %}
+      <tr>
+        <td>{{ p.fabrica }}</td>
+        <td><small>{{ p.arquivo }}</small></td>
+        <td><a href="{{ url_for('planta.visualizar', fabrica=p.fabrica) }}" class="btn btn-xs btn-outline">Ver</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

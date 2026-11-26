@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% block title %}Matriz GUT{% endblock %}
+{% block head %}
+<style>
+.gut-filtros{display:flex;flex-wrap:wrap;gap:.55rem;align-items:end}.gut-filtros .busca{flex:2 1 320px}.gut-filtros .gut-check-filter{flex:1 1 150px}.gut-filter-actions{display:flex;gap:.4rem}
+.gut-filter-card{position:relative;z-index:50;overflow:visible!important}.gut-check-filter{position:relative;z-index:1}.gut-check-filter.menu-open{z-index:60}.gut-check-filter>label{display:block;margin-bottom:.25rem}
+.gut-filter-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 .7rem;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155;cursor:pointer;text-align:left}.gut-filter-toggle:after{content:'\25bc';font-size:.65rem;color:#64748b}.gut-filter-toggle.open{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+.gut-check-list{position:absolute;z-index:1000;top:calc(100% + 4px);left:0;min-width:220px;width:max-content;max-width:320px;max-height:270px;overflow:auto;padding:.4rem .55rem;border:1px solid #cbd5e1;border-radius:7px;background:#fff;box-shadow:0 12px 28px rgba(15,23,42,.24)}.gut-check-list[hidden]{display:none}
+.gut-filter-search{width:100%;min-width:195px;margin-bottom:.35rem;padding:.35rem .5rem;border:1px solid #cbd5e1;border-radius:5px}
+.gut-check-list label{display:flex;align-items:center;gap:.45rem;padding:.25rem 0;font-weight:400;white-space:normal;cursor:pointer}.gut-check-list input{margin:0}
+.gut-page-header{gap:1rem}.gut-status-cards{display:flex;gap:.65rem;margin-left:auto}
+.gut-status-card{display:flex;align-items:center;gap:.65rem;min-width:145px;padding:.6rem .8rem;border:1px solid #d7e0ec;border-radius:9px;background:#fff;color:#18335f;text-decoration:none;box-shadow:0 2px 7px rgba(15,47,104,.08);transition:.15s ease;cursor:pointer;font:inherit;text-align:left}
+.gut-status-card:hover{transform:translateY(-1px);border-color:#8ca6cf;box-shadow:0 4px 10px rgba(15,47,104,.13)}
+.gut-status-card.active{color:#fff;background:#173f82;border-color:#173f82}.gut-status-card i{font-size:1.15rem}
+.gut-status-card span{display:flex;flex-direction:column;line-height:1.15}.gut-status-card strong{font-size:1rem}.gut-status-card small{font-size:.72rem;color:#64748b}.gut-status-card.active small{color:#dbeafe}
+.gut-resumo{display:flex;gap:1rem;align-items:center;margin:.75rem 0;color:#475569}.gut-resumo strong{color:#102f68}
+.gut-table-wrap{overflow:auto;max-height:68vh;border-radius:10px;border:1px solid #d7e0ec}
+.gut-table{width:100%;border-collapse:collapse;font-size:.82rem;white-space:nowrap}
+.gut-table th{position:sticky;top:0;z-index:2;background:#143773;color:#fff;padding:.65rem .55rem;text-align:left}
+.gut-table td{padding:.45rem .55rem;border-bottom:1px solid #e5eaf1;vertical-align:middle}
+.gut-table tr:hover td{background:#f7faff}.gut-table select{min-width:145px;padding:.35rem;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
+.gut-nota{display:inline-flex;min-width:38px;justify-content:center;padding:.3rem .5rem;border-radius:999px;font-weight:800;color:#fff}
+.gut-baixa{background:#16a34a}.gut-media{background:#eab308}.gut-alta{background:#f97316}.gut-critica{background:#dc2626}
+.gut-equip-status{display:inline-flex;padding:.25rem .5rem;border-radius:999px;background:#e2e8f0;color:#334155;font-size:.75rem;font-weight:700}
+.gut-equip-status.ativo{background:#dcfce7;color:#166534}.gut-equip-status.inativo{background:#fee2e2;color:#991b1b}
+.gut-factor{position:relative;display:inline-block}.gut-factor summary{font-weight:800;color:#102f68;cursor:pointer;list-style:none}.gut-factor summary::-webkit-details-marker{display:none}.gut-factor div{position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:310px;padding:.7rem;border:1px solid #cbd5e1;border-radius:8px;background:#fff;box-shadow:0 12px 28px rgba(15,23,42,.18);line-height:1.35;color:#334155;white-space:normal}.gut-factor div strong{display:block;margin-bottom:.35rem;color:#102f68}.gut-factor div ul{margin:.35rem 0 0 1rem;padding:0}
+.gut-edit-cell{display:flex;align-items:center;gap:.45rem}.gut-edit-cell select{display:none}.gut-row.editing .gut-edit-cell{align-items:flex-start;flex-direction:column}.gut-row.editing .gut-edit-cell select{display:inline-block}.gut-row.editing .gut-factor{display:block}.gut-row.editing .gut-factor summary{display:none}.gut-row.editing .gut-factor div{position:static;display:block;width:310px;max-width:36vw;margin-top:.25rem;box-shadow:none;background:#f8fafc}.gut-read-value{font-weight:800;color:#102f68}
+.gut-save-btn{padding:.38rem .65rem;border:0;border-radius:7px;background:#2563eb;color:#fff;font-weight:800;cursor:pointer}.gut-save-btn:hover{background:#1d4ed8}
+.gut-def-card{display:none}
+@media(max-width:1100px){.gut-page-header{flex-wrap:wrap}.gut-status-cards{order:3;width:100%;margin-left:0}}
+@media(max-width:620px){.gut-status-cards,.gut-def-card{flex-direction:column;display:flex}.gut-status-card{width:100%}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header gut-page-header"><div><h2>▦ Matriz GUT</h2><p style="margin:.2rem 0;color:#64748b">Priorização dos equipamentos conforme status e nota GUT.</p></div>
+ <div class="gut-status-cards">
+  <button type="button" class="gut-status-card {% if not preventiva %}active{% endif %}" data-preventiva=""><i class="bi bi-list-ul"></i><span><strong>{{ total }}</strong><small>Total</small></span></button>
+  <button type="button" class="gut-status-card {% if preventiva=='com' %}active{% endif %}" data-preventiva="com"><i class="bi bi-tools"></i><span><strong>{{ com_preventiva }}</strong><small>Requer preventiva</small></span></button>
+ <button type="button" class="gut-status-card {% if preventiva=='nao_cadastrada' %}active{% endif %}" data-preventiva="nao_cadastrada" title="Equipamentos que requerem preventiva pela GUT, mas não têm nenhuma preventiva cadastrada"><i class="bi bi-clipboard-x"></i><span><strong>{{ nao_cadastrada }}</strong><small>Preventiva não cadastrada</small></span></button>
+  <button type="button" class="gut-status-card {% if preventiva=='sem' %}active{% endif %}" data-preventiva="sem"><i class="bi bi-wrench-adjustable"></i><span><strong>{{ sem_preventiva }}</strong><small>Somente corretiva</small></span></button>
+  <button type="button" class="gut-status-card {% if preventiva=='atencao' %}active{% endif %}" data-preventiva="atencao"><i class="bi bi-exclamation-triangle"></i><span><strong>{{ atencao }}</strong><small>Atenção — sem nota</small></span></button>
+ </div>
+ <a href="{{ url_for('preventiva.planos_catalogo') }}" class="btn btn-secondary">Planos</a></div>
+<div class="card gut-filter-card">
+ <form method="get" class="gut-filtros" id="gut-filter-form">
+  <input type="hidden" name="preventiva" id="gut-preventiva" value="{{ preventiva }}">
+  <div class="busca"><label>Pesquisar</label><input class="form-control" name="busca" value="{{ busca }}" placeholder="MF, descrição, setor, família, subgrupo, área ou status"></div>
+  {% macro filtro_multiplo(titulo, nome, opcoes, campo, selecionados, todos='Todos') -%}
+  <div class="gut-check-filter" data-default-label="{{ todos }}"><label>{{ titulo }}</label><button type="button" class="gut-filter-toggle" aria-expanded="false">{% if selecionados %}{{ selecionados|length }} selecionado(s){% else %}{{ todos }}{% endif %}</button><div class="gut-check-list" hidden><input type="search" class="gut-filter-search" placeholder="Pesquisar {{ titulo|lower }}..." aria-label="Pesquisar {{ titulo }}" autocomplete="off">{% for item in opcoes %}{% set valor=item[campo] %}<label class="gut-filter-option"><input type="checkbox" name="{{ nome }}" value="{{ valor }}" {% if valor in selecionados %}checked{% endif %}> <span>{{ valor|replace('_', ' ')|title }}</span></label>{% endfor %}</div></div>
+  {%- endmacro %}
+  {{ filtro_multiplo('Setor', 'setor', setores, 'setor', setores_selecionados) }}
+  {{ filtro_multiplo('Família', 'familia', familias_opcoes, 'familia', familias_selecionadas) }}
+  {{ filtro_multiplo('Subgrupo', 'subgrupo', subgrupos_opcoes, 'subgrupo', subgrupos_selecionados) }}
+  {{ filtro_multiplo('Área responsável', 'area_responsavel', areas_opcoes, 'area_responsavel', areas_selecionadas) }}
+  {{ filtro_multiplo('Status', 'status', status_opcoes, 'status', status_selecionados) }}
+  {{ filtro_multiplo('Tipo', 'tipo', tipos_opcoes, 'tipo_manutencao_gut', tipos_selecionados) }}
+  {{ filtro_multiplo('Nota', 'nota', notas_opcoes, 'nota', notas_selecionadas, 'Todas') }}
+  <div class="gut-filter-actions"><button class="btn btn-primary">Filtrar</button><a class="btn btn-outline" href="{{ url_for('preventiva.gut') }}">Limpar</a></div>
+ </form>
+</div>
+<div class="gut-resumo"><span><strong>{{ total }}</strong> equipamentos importados</span><span><strong>{{ avaliacoes|length }}</strong> exibidos</span></div>
+{% macro fator_gut(tipo, valor) -%}
+{% set classe = (valor or '')|lower|replace('é','e') %}
+{% if tipo == 'gravidade' %}
+{% set resumo = 'Impacto tecnico e humano' %}
+{% set definicao = 'Representa o impacto tecnico e humano. Baseia-se em Seguranca e Qualidade.' %}
+{% set alta = '9 (Alta): Risco de acidente ou falha que afeta a qualidade do produto.' %}
+{% set media = '6 (Media): Medio risco de acidente ou impacto indireto na qualidade.' %}
+{% set baixa = '3 (Baixa): Sem risco de acidente e sem impacto na qualidade.' %}
+{% elif tipo == 'urgencia' %}
+{% set resumo = 'Tempo e entrega' %}
+{% set definicao = 'Representa o fator tempo e entrega. Baseia-se em Atendimento e Capacidade.' %}
+{% set alta = '9 (Alta): Baixa capacidade produtiva ou a falha impede de atender o cliente.' %}
+{% set media = '6 (Media): Capacidade media ou atendimento ao cliente comprometido parcialmente.' %}
+{% set baixa = '3 (Baixa): Alta capacidade ou o ativo atende plenamente as demandas.' %}
+{% else %}
+{% set resumo = 'Evolucao futura' %}
+{% set definicao = 'Representa a evolucao do problema no futuro. Baseia-se na Obsolescencia.' %}
+{% set alta = '9 (Alta): Sem sobreposicao; a falha sera terminal.' %}
+{% set media = '6 (Media): Tem sobreposicao, mas com dificuldade de obtencao ou execucao.' %}
+{% set baixa = '3 (Baixa): Equipamento atualizado; nao necessita sobreposicao imediata.' %}
+{% endif %}
+<details class="gut-factor"><summary>{{ resumo }}</summary><div><strong>{{ definicao }}</strong><ul><li>{{ alta }}</li><li>{{ media }}</li><li>{{ baixa }}</li></ul></div></details>
+{%- endmacro %}
+{% macro select_gut(nome, valor, form_id) -%}
+{% if nome == 'gravidade' %}
+{% set resumo = 'Impacto tecnico e humano' %}
+{% set alta = '9 (Alta): Risco de acidente ou falha que afeta a qualidade do produto.' %}
+{% set media = '6 (Media): Medio risco de acidente ou impacto indireto na qualidade.' %}
+{% set baixa = '3 (Baixa): Sem risco de acidente e sem impacto na qualidade.' %}
+{% elif nome == 'urgencia' %}
+{% set resumo = 'Tempo e entrega' %}
+{% set alta = '9 (Alta): Baixa capacidade produtiva ou a falha impede de atender o cliente.' %}
+{% set media = '6 (Media): Capacidade media ou atendimento ao cliente comprometido parcialmente.' %}
+{% set baixa = '3 (Baixa): Alta capacidade ou o ativo atende plenamente as demandas.' %}
+{% else %}
+{% set resumo = 'Evolucao futura' %}
+{% set alta = '9 (Alta): Sem sobreposicao; a falha sera terminal.' %}
+{% set media = '6 (Media): Tem sobreposicao, mas com dificuldade de obtencao ou execucao.' %}
+{% set baixa = '3 (Baixa): Equipamento atualizado; nao necessita sobreposicao imediata.' %}
+{% endif %}
+<select name="{{ nome }}" form="{{ form_id }}" required>
+ <option value="">Selecionar — {{ resumo }}</option>
+ <option value="ALTA" title="{{ alta }}" {% if valor == 'ALTA' %}selected{% endif %}>{{ alta }}</option>
+ <option value="MÉDIA" title="{{ media }}" {% if valor == 'MÉDIA' %}selected{% endif %}>{{ media }}</option>
+ <option value="BAIXA" title="{{ baixa }}" {% if valor == 'BAIXA' %}selected{% endif %}>{{ baixa }}</option>
+</select>
+{%- endmacro %}
+<div class="gut-table-wrap"><table class="gut-table"><thead><tr><th>MF</th><th>Descrição</th><th>Setor</th><th>Família</th><th>Subgrupo</th><th>Área responsável</th><th>Status</th><th>Tipo</th><th>Gravidade</th><th>Urgencia</th><th>Tendencia</th><th>Nota</th><th>Ações</th></tr></thead><tbody>
+{% for a in avaliacoes %}<tr class="gut-row">
+ {% set form_id = 'gut-form-' ~ a.id %}
+ <td><form method="post" id="{{ form_id }}"></form><input type="hidden" name="gut_id" value="{{ a.id }}" form="{{ form_id }}"><input type="hidden" name="mf" value="{{ a.mf }}" form="{{ form_id }}"><input type="hidden" name="retorno" value="{{ request.full_path }}" form="{{ form_id }}"><strong>{{ a.mf }}</strong></td><td style="white-space:normal;min-width:220px">{{ a.descricao or '—' }}</td><td>{{ a.setor or '—' }}</td><td>{{ a.familia or '—' }}</td><td>{{ a.subgrupo or '—' }}</td><td>{{ a.area_responsavel or '—' }}</td><td><span class="gut-equip-status {{ a.status|lower }}">{{ a.status|replace('_', ' ')|title }}</span></td><td><span class="gut-equip-status">{{ a.tipo_manutencao_gut }}</span></td><td><div class="gut-edit-cell">{{ select_gut('gravidade', a.gravidade, form_id) }}{{ fator_gut('gravidade', a.gravidade) }}</div></td><td><div class="gut-edit-cell">{{ select_gut('urgencia', a.urgencia, form_id) }}{{ fator_gut('urgencia', a.urgencia) }}</div></td><td><div class="gut-edit-cell">{{ select_gut('tendencia', a.tendencia, form_id) }}{{ fator_gut('tendencia', a.tendencia) }}</div></td>
+ <td>{% if a.nota_definida %}<span class="gut-nota gut-read-value {% if a.nota>=486 %}gut-critica{% elif a.nota>=243 %}gut-alta{% elif a.nota>=81 %}gut-media{% else %}gut-baixa{% endif %}">{{ a.nota }}</span>{% else %}<span class="gut-equip-status inativo gut-read-value">Não definida</span>{% endif %}</td>
+ <td><button type="button" class="gut-save-btn gut-edit-btn" data-form="{{ form_id }}">Editar</button></td>
+</tr>{% else %}<tr><td colspan="13" style="text-align:center;padding:2rem">Nenhum equipamento encontrado.</td></tr>{% endfor %}
+</tbody></table></div>
+<script>
+document.querySelectorAll('.gut-status-card[data-preventiva]').forEach(function(card){
+  card.addEventListener('click', function(){
+    document.getElementById('gut-preventiva').value=this.dataset.preventiva;
+    var formulario=document.getElementById('gut-filter-form');
+    if(formulario.requestSubmit) formulario.requestSubmit(); else formulario.submit();
+  });
+});
+document.querySelectorAll('.gut-edit-btn').forEach(function(botao){
+  botao.addEventListener('click', function(){
+    var linha=this.closest('.gut-row');
+    var formulario=document.getElementById(this.dataset.form);
+    if(!linha.classList.contains('editing')){
+      linha.classList.add('editing');
+      linha.querySelectorAll('.gut-factor').forEach(function(info){ info.open=true; });
+      this.textContent='Salvar';
+      var primeiro=linha.querySelector('select');
+      if(primeiro) primeiro.focus();
+      return;
+    }
+    if(formulario && formulario.requestSubmit) formulario.requestSubmit();
+    else if(formulario) formulario.submit();
+  });
+});
+document.querySelectorAll('.gut-filter-toggle').forEach(function(botao){
+  botao.addEventListener('click', function(event){
+    event.preventDefault();
+    var lista=this.parentElement.querySelector('.gut-check-list');
+    var vaiAbrir=lista.hasAttribute('hidden');
+    document.querySelectorAll('.gut-check-list').forEach(function(outra){ outra.setAttribute('hidden',''); });
+    document.querySelectorAll('.gut-filter-toggle').forEach(function(outro){ outro.classList.remove('open'); outro.setAttribute('aria-expanded','false'); outro.closest('.gut-check-filter').classList.remove('menu-open'); });
+    if(vaiAbrir){ lista.removeAttribute('hidden'); this.classList.add('open'); this.closest('.gut-check-filter').classList.add('menu-open'); this.setAttribute('aria-expanded','true'); var pesquisa=lista.querySelector('.gut-filter-search'); if(pesquisa) pesquisa.focus(); }
+  });
+});
+document.querySelectorAll('.gut-filter-search').forEach(function(campo){
+  campo.addEventListener('input', function(){
+    var termo=this.value.toLocaleLowerCase('pt-BR').trim();
+    this.closest('.gut-check-list').querySelectorAll('.gut-filter-option').forEach(function(opcao){
+      opcao.style.display=opcao.textContent.toLocaleLowerCase('pt-BR').includes(termo)?'flex':'none';
+    });
+  });
+  campo.addEventListener('keydown', function(event){ if(event.key==='Enter') event.preventDefault(); });
+});
+document.querySelectorAll('.gut-check-filter input[type="checkbox"]').forEach(function(caixa){
+  caixa.addEventListener('change', function(){
+    var filtro=this.closest('.gut-check-filter');
+    var quantidade=filtro.querySelectorAll('input[type="checkbox"]:checked').length;
+    filtro.querySelector('.gut-filter-toggle').childNodes[0].nodeValue=quantidade ? quantidade+' selecionado(s)' : filtro.dataset.defaultLabel;
+  });
+});
+document.addEventListener('click', function(event){
+  document.querySelectorAll('.gut-check-filter').forEach(function(filtro){
+    if(!filtro.contains(event.target)){
+      filtro.querySelector('.gut-check-list').setAttribute('hidden','');
+      filtro.querySelector('.gut-filter-toggle').classList.remove('open');
+      filtro.classList.remove('menu-open');
+      filtro.querySelector('.gut-filter-toggle').setAttribute('aria-expanded','false');
+    }
+  });
+});
+</script>
+{% endblock %}

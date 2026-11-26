@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Editar Peça — {{ peca.nome }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>🔩 Editar Peça</h2>
+  <a href="{{ url_for('pecas.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="card" style="max-width:760px">
+  <div class="card-header">Peça: <strong>{{ peca.nome }}</strong></div>
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>Nome da Peça *</label>
+          <input type="text" name="nome" class="form-control" value="{{ peca.nome }}" required>
+        </div>
+        <div class="form-group col-3">
+          <label>Código / Referência</label>
+          <input type="text" name="codigo_ref" class="form-control" value="{{ peca.codigo_ref or '' }}">
+        </div>
+        <div class="form-group col-3">
+          <label>Unidade</label>
+          <select name="unidade" class="form-control">
+            {% for u in ['un','kg','l','m','cx','par','rolo'] %}
+            <option value="{{ u }}" {% if peca.unidade == u %}selected{% endif %}>{{ u }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-4">
+          <label>Estoque Mínimo <small style="color:#64748b">(alerta)</small></label>
+          <input type="number" name="estoque_minimo" class="form-control"
+                 value="{{ peca.estoque_minimo or 0 }}" min="0" step="0.01">
+        </div>
+        <div class="form-group col-4">
+          <label>Estoque Atual <small style="color:#64748b">(somente leitura)</small></label>
+          <input type="text" class="form-control"
+                 value="{{ peca.estoque_atual }} {{ peca.unidade }}" disabled
+                 style="background:#f1f5f9">
+        </div>
+        <div class="form-group col-4">
+          <label>Observações</label>
+          <input type="text" name="observacoes" class="form-control"
+                 value="{{ peca.observacoes or '' }}"
+                 placeholder="Marca, fornecedor...">
+        </div>
+      </div>
+
+      <!-- Equipamentos vinculados -->
+      <div class="form-group">
+        <label style="font-weight:600">Equipamentos que utilizam esta peça</label>
+        <div style="max-height:200px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:6px;padding:.5rem .75rem;background:#fafafa">
+          {% for e in equipamentos %}
+          <label style="display:flex;align-items:center;gap:.4rem;padding:.2rem 0;cursor:pointer;font-weight:normal;font-size:.85rem">
+            <input type="checkbox" name="equipamento_ids[]" value="{{ e.id }}"
+                   {% if e.id in eq_vinculados %}checked{% endif %}
+                   style="width:.9rem;height:.9rem;flex-shrink:0">
+            <code style="font-size:.78rem;color:#475569">{{ e.codigo }}</code> {{ e.nome }}
+          </label>
+          {% endfor %}
+        </div>
+        <small style="color:#64748b">Selecione todos os equipamentos em que esta peça pode ser utilizada.</small>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+        <a href="{{ url_for('pecas.lista') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if movimentacoes %}
+<div class="card" style="margin-top:1.5rem;max-width:900px">
+  <div class="card-header">📋 Histórico de Movimentações (últimas {{ movimentacoes|length }})</div>
+  <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+      <thead>
+        <tr style="background:#1e3a8a;color:#fff">
+          <th style="padding:7px 10px;text-align:left">Data/Hora</th>
+          <th style="padding:7px 10px;text-align:center;width:110px">Tipo</th>
+          <th style="padding:7px 10px;text-align:center;width:80px">Qtd</th>
+          <th style="padding:7px 10px;text-align:center;width:90px">Anterior</th>
+          <th style="padding:7px 10px;text-align:center;width:90px">Novo</th>
+          <th style="padding:7px 10px;text-align:left">Motivo</th>
+          <th style="padding:7px 10px;text-align:left;width:130px">Usuário</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movimentacoes %}
+        <tr style="border-bottom:1px solid #e2e8f0">
+          <td style="padding:6px 10px;white-space:nowrap">{{ m.criado_em[:10]|br_date }} {{ m.criado_em[11:16] }}</td>
+          <td style="padding:6px 10px;text-align:center">
+            {% if m.tipo == 'entrada' %}<span style="color:#059669;font-weight:600">+ Entrada</span>
+            {% elif m.tipo == 'saida' %}<span style="color:#dc2626;font-weight:600">− Saída</span>
+            {% else %}<span style="color:#7c3aed;font-weight:600">= Ajuste</span>{% endif %}
+          </td>
+          <td style="padding:6px 10px;text-align:center;font-weight:700">{{ m.quantidade }}</td>
+          <td style="padding:6px 10px;text-align:center;color:#64748b">{{ m.saldo_anterior }}</td>
+          <td style="padding:6px 10px;text-align:center;font-weight:700;color:#1e3a8a">{{ m.saldo_novo }}</td>
+          <td style="padding:6px 10px;color:#475569;font-style:italic">{{ m.motivo or '—' }}</td>
+          <td style="padding:6px 10px">{{ m.usuario_nome or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

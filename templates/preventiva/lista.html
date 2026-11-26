@@ -1,0 +1,302 @@
+{% extends 'base.html' %}
+{% block title %}Planos de Manutenção{% endblock %}
+
+{% block head %}
+<style>
+.eq-group { margin-bottom: .45rem; border-radius: 8px; overflow: hidden; }
+.eq-group-header {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .55rem 1rem; cursor: pointer;
+  background: #f1f5f9; border-bottom: 1px solid #e2e8f0;
+  user-select: none; transition: background .15s;
+}
+.eq-group-header:hover { background: #e2e8f0; }
+.eq-grupo-toggle { font-size: .7rem; width: 14px; flex-shrink: 0; transition: transform .2s; }
+.eq-grupo-toggle.open { transform: rotate(90deg); }
+.eq-codigo { font-family: monospace; font-weight: 700; color: #1e3a8a; font-size: .9rem; }
+.eq-nome-txt { font-weight: 600; flex: 1; font-size: .88rem; }
+.eq-meta { font-size: .75rem; color: #64748b; }
+.badge-count { background: #1e3a8a; color: #fff; border-radius: 9999px; padding: 1px 8px; font-size: .72rem; }
+.badge-venc  { background: #dc2626; color: #fff; border-radius: 9999px; padding: 1px 8px; font-size: .72rem; }
+.eq-links    { display: flex; gap: .3rem; margin-left: auto; flex-shrink: 0; }
+.eq-group-body { display: block; }
+.eq-group-body.collapsed { display: none; }
+.eq-group-body table { margin: 0; border-radius: 0; }
+.filter-bar { overflow: visible !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>🔧 Planos de Manutenção</h2>
+  <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+    <a href="{{ url_for('preventiva.vencer') }}" class="btn btn-warning">⚠ A Vencer</a>
+    <a href="{{ url_for('preventiva.execucoes') }}" class="btn btn-outline">📋 Execuções</a>
+    <a href="{{ url_for('preventiva.novo') }}" class="btn btn-primary">+ Novo Plano</a>
+  </div>
+</div>
+
+<!-- Filtros -->
+<div class="card filter-bar">
+  <form method="GET" class="filter-form" id="filterForm">
+    <select name="fabrica" class="form-control" style="min-width:140px">
+      <option value="">Todas as fábricas</option>
+      <option value="Fab 1" {% if fabrica=='Fab 1' %}selected{% endif %}>Fábrica 1</option>
+      <option value="Fab 2" {% if fabrica=='Fab 2' %}selected{% endif %}>Fábrica 2</option>
+    </select>
+
+    <!-- Busca de equipamento pesquisável -->
+    {% set ns = namespace(eq_label='') %}
+    {% for e in equipamentos %}{% if e.id|string == eq_id %}{% set ns.eq_label = e.codigo ~ ' — ' ~ e.nome %}{% endif %}{% endfor %}
+    <div style="position:relative;flex:1;min-width:220px" id="eqWrap">
+      <input type="text" id="eqSearch" class="form-control" autocomplete="off"
+             placeholder="Buscar equipamento..." value="{{ ns.eq_label }}">
+      <input type="hidden" name="eq_id" id="eqHidden" value="{{ eq_id }}">
+      <div id="eqDrop" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;
+           border:1px solid #cbd5e1;border-radius:6px;max-height:240px;overflow-y:auto;
+           z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.12)">
+        <div class="eq-opt" data-id="" style="padding:6px 10px;cursor:pointer;font-size:.82rem;color:#64748b">
+          — Todos equipamentos —
+        </div>
+        {% for e in equipamentos %}
+        <div class="eq-opt" data-id="{{ e.id }}"
+             data-txt="{{ e.codigo|cod_curto }} — {{ e.nome }}"
+             style="padding:6px 10px;cursor:pointer;font-size:.82rem">
+          {{ e.codigo|cod_curto }} — {{ e.nome }}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">Limpar</a>
+  </form>
+</div>
+
+{% if planos_agrupados %}
+<!-- Totalizador + controles -->
+<div style="display:flex;align-items:center;gap:1rem;margin-bottom:.5rem;font-size:.83rem;color:#64748b;flex-wrap:wrap">
+  <span>
+    <strong>{{ planos_agrupados|length }}</strong> equipamento(s) &nbsp;|&nbsp;
+    <strong>{{ total_planos }}</strong> plano(s)
+  </span>
+  <div style="display:flex;gap:.35rem">
+    <button onclick="toggleTodos(true)"  class="btn btn-sm btn-outline" style="font-size:.75rem;padding:2px 10px">▼ Expandir todos</button>
+    <button onclick="toggleTodos(false)" class="btn btn-sm btn-outline" style="font-size:.75rem;padding:2px 10px">▶ Recolher todos</button>
+  </div>
+</div>
+
+<!-- Grupos por equipamento -->
+{% for grupo in planos_agrupados %}
+{% set qtd_venc = namespace(n=0) %}
+{% for p in grupo.planos %}
+  {% if p.tipo_gatilho == 'tempo' and p.intervalo_dias and p.intervalo_dias <= 7 %}
+    {# informativo — não conta como vencida #}
+  {% elif p.tipo_gatilho == 'tempo' and p.proxima_execucao_data and p.proxima_execucao_data < hoje %}{% set qtd_venc.n = qtd_venc.n + 1 %}
+  {% elif p.tipo_gatilho in ('horimetro','duplo') and p.h_info and p.h_info.status == 'vencida' %}{% set qtd_venc.n = qtd_venc.n + 1 %}
+  {% elif p.tipo_gatilho == 'duplo' and p.proxima_execucao_data and p.proxima_execucao_data < hoje %}{% set qtd_venc.n = qtd_venc.n + 1 %}
+  {% endif %}
+{% endfor %}
+
+<div class="card eq-group">
+  <!-- Cabeçalho do grupo -->
+  <div class="eq-group-header" onclick="toggleGrupo(this)">
+    <span class="eq-grupo-toggle open">▶</span>
+    <span class="eq-codigo">{{ grupo.codigo|cod_curto }}</span>
+    <span class="eq-nome-txt">{{ grupo.eq_nome }}</span>
+    <span class="eq-meta">{{ grupo.setor_nome or '—' }} &nbsp;·&nbsp; {{ grupo.fabrica }}</span>
+    <span class="badge-count">{{ grupo.planos|length }} plano{% if grupo.planos|length != 1 %}s{% endif %}</span>
+    {% if qtd_venc.n > 0 %}<span class="badge-venc">{{ qtd_venc.n }} vencida{% if qtd_venc.n != 1 %}s{% endif %}</span>{% endif %}
+    <div class="eq-links" onclick="event.stopPropagation()">
+      <a href="{{ url_for('equipamentos.detalhe', eid=grupo.equipamento_id) }}"
+         class="btn btn-sm btn-outline" title="Ver equipamento">🏭</a>
+      <a href="{{ url_for('equipamentos.planos_preventivos_pdf', eid=grupo.equipamento_id) }}"
+         class="btn btn-sm btn-outline" title="PDF de planos">📅</a>
+    </div>
+  </div>
+
+  <!-- Tabela de planos -->
+  <div class="eq-group-body">
+    <table class="table table-hover" style="margin:0;border-radius:0">
+      <thead>
+        <tr>
+          <th>Plano</th>
+          <th>Executor</th>
+          <th>Gatilho</th>
+          <th>Intervalo</th>
+          <th>Última Exec.</th>
+          <th>Próxima</th>
+          <th>Situação</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in grupo.planos %}
+      {% set informativo = (p.tipo_gatilho == 'tempo' and p.intervalo_dias and p.intervalo_dias <= 7) or p.tipo_gatilho == 'quando_necessario' %}
+      {% if informativo %}
+        {% set vencida = false %}
+        {% set proxima_str = '—' %}
+      {% elif p.tipo_gatilho == 'duplo' %}
+        {% set venc_data  = p.proxima_execucao_data and p.proxima_execucao_data < hoje %}
+        {% set venc_horas = p.h_info and p.h_info.status == 'vencida' %}
+        {% set vencida = venc_data or venc_horas %}
+        {% set proxima_str %}{{ p.proxima_execucao_data|br_date if p.proxima_execucao_data else '—' }} / {{ (p.proxima_execucao_horas|int|string + 'h') if p.proxima_execucao_horas else '—' }}{% endset %}
+      {% elif p.tipo_gatilho == 'tempo' %}
+        {% set vencida = p.proxima_execucao_data and p.proxima_execucao_data < hoje %}
+        {% set proxima_str = p.proxima_execucao_data|br_date %}
+      {% elif p.tipo_gatilho == 'horimetro' %}
+        {% set vencida = p.h_info and p.h_info.status == 'vencida' %}
+        {% set proxima_str = (p.proxima_execucao_horas|int|string + 'h') if p.proxima_execucao_horas else '—' %}
+      {% else %}
+        {% set vencida = false %}
+        {% set proxima_str = '—' %}
+      {% endif %}
+      <tr {% if vencida %}style="background:#fff5f5"{% elif informativo %}style="background:#f8fafc;color:#64748b"{% endif %}>
+        <td>
+          <strong>{{ p.nome }}</strong>
+          {% if p.extra_eq_nomes %}
+          <br>
+          {% for eq_str in p.extra_eq_nomes.split(' | ') %}
+          <span style="display:inline-block;background:#eff6ff;color:#1e40af;border-radius:3px;padding:0 5px;font-size:.72rem;margin:.1rem .1rem 0 0;white-space:nowrap">{{ eq_str }}</span>
+          {% endfor %}
+          {% endif %}
+        </td>
+        <td>{{ p.executor_nome or '—' }}</td>
+        <td>
+          {% if p.tipo_gatilho == 'quando_necessario' %}
+            <span class="badge" style="background:#7c3aed;color:#fff">Quando Necessário</span>
+          {% elif p.tipo_gatilho == 'duplo' %}
+            <span class="badge" style="background:#0891b2;color:#fff">Duplo</span>
+          {% elif p.tipo_gatilho == 'horimetro' %}
+            <span class="badge badge-info">Horímetro</span>
+          {% else %}
+            <span class="badge badge-info">Tempo</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if p.tipo_gatilho=='tempo' %}{{ p.intervalo_dias }} dias
+          {% elif p.tipo_gatilho=='horimetro' %}{{ p.intervalo_horas|int }}h
+          {% elif p.tipo_gatilho=='duplo' %}{{ p.intervalo_dias }}d / {{ p.intervalo_horas|int }}h
+          {% else %}—{% endif %}
+        </td>
+        <td>{{ p.ultima_execucao_data|br_date if p.ultima_execucao_data else '—' }}</td>
+        <td>
+          {{ proxima_str }}
+          {% if p.h_info and p.h_info.data_prevista and p.tipo_gatilho in ('horimetro','duplo') %}
+          <br><small style="color:#64748b">prev. {{ p.h_info.data_prevista[8:10] }}/{{ p.h_info.data_prevista[5:7] }}/{{ p.h_info.data_prevista[:4] }}</small>
+          {% endif %}
+        </td>
+        <td>
+          {% if p.tipo_gatilho == 'quando_necessario' %}
+            <span class="badge" style="background:#7c3aed;color:#fff">Sob demanda</span>
+          {% elif informativo %}
+            <span class="badge" style="background:#94a3b8;color:#fff">Informativo</span>
+          {% elif p.tipo_gatilho in ('horimetro','duplo') and p.h_info %}
+            {% if p.tipo_gatilho == 'duplo' and p.proxima_execucao_data and p.proxima_execucao_data < hoje %}
+              <span class="badge badge-danger">Vencida</span>
+              <br><small style="color:#dc2626">⏰ Prazo {{ p.proxima_execucao_data|br_date }}
+              {% if p.h_info.horas_estimadas and p.proxima_execucao_horas %}
+              · ~{{ p.h_info.horas_estimadas|int }}h / {{ p.proxima_execucao_horas|int }}h
+              {% endif %}</small>
+            {% elif p.h_info.status == 'vencida' %}
+              <span class="badge badge-danger">Vencida</span>
+              <br><small style="color:#dc2626">{{ p.h_info.horas_estimadas|int }}h / {{ p.proxima_execucao_horas|int }}h</small>
+            {% elif p.h_info.status == 'proxima' %}
+              <span class="badge" style="background:#fef3c7;color:#92400e">Próxima</span>
+              <br><small style="color:#92400e">
+                ~{{ p.h_info.horas_estimadas|int }}h · faltam {{ p.h_info.faltam_horas|int }}h
+                {% if p.h_info.dias_previstos is not none %}&nbsp;({{ p.h_info.dias_previstos }}d){% endif %}
+              </small>
+            {% else %}
+              <span class="badge badge-success">Em dia</span>
+              {% if p.h_info.horas_estimadas and p.proxima_execucao_horas %}
+              <br><small style="color:#64748b">~{{ p.h_info.horas_estimadas|int }}h / {{ p.proxima_execucao_horas|int }}h</small>
+              {% endif %}
+            {% endif %}
+          {% elif vencida %}
+            <span class="badge badge-danger">Vencida</span>
+          {% else %}
+            <span class="badge badge-success">Em dia</span>
+          {% endif %}
+        </td>
+        <td style="white-space:nowrap">
+          {% if not informativo %}
+          <a href="{{ url_for('preventiva.registrar_execucao', pid=p.id) }}" class="btn btn-sm btn-success" title="Registrar execução">✓</a>
+          {% endif %}
+          <a href="{{ url_for('preventiva.editar', pid=p.id) }}" class="btn btn-sm btn-outline">Editar</a>
+          <a href="{{ url_for('preventiva.historico_importar', pid=p.id) }}" class="btn btn-sm btn-outline" title="Importar histórico em papel" style="color:#7c3aed;border-color:#c4b5fd">📋</a>
+          <form method="POST" action="{{ url_for('preventiva.desativar', pid=p.id) }}"
+                style="display:inline" onsubmit="return confirm('Desativar este plano?')">
+            <button type="submit" class="btn btn-sm btn-danger" title="Desativar">✕</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="card">
+  <div class="card-body text-center text-muted" style="padding:3rem">
+    Nenhum plano de manutenção cadastrado.
+    <br><a href="{{ url_for('preventiva.novo') }}" class="btn btn-primary" style="margin-top:1rem">+ Cadastrar Plano</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleGrupo(header) {
+  const body = header.nextElementSibling;
+  const icon = header.querySelector('.eq-grupo-toggle');
+  const fechando = !body.classList.toggle('collapsed');
+  icon.classList.toggle('open', !body.classList.contains('collapsed'));
+}
+
+function toggleTodos(expandir) {
+  document.querySelectorAll('.eq-group-body').forEach(b =>
+    b.classList.toggle('collapsed', !expandir));
+  document.querySelectorAll('.eq-grupo-toggle').forEach(i =>
+    i.classList.toggle('open', expandir));
+}
+
+// Searchable equipment dropdown
+(function() {
+  const search  = document.getElementById('eqSearch');
+  const drop    = document.getElementById('eqDrop');
+  const hidden  = document.getElementById('eqHidden');
+  const wrap    = document.getElementById('eqWrap');
+  const opts    = Array.from(document.querySelectorAll('.eq-opt'));
+
+  function filterOpts() {
+    const q = search.value.toLowerCase();
+    opts.forEach(o => {
+      const txt = (o.dataset.txt || o.textContent).toLowerCase();
+      o.style.display = (!q || txt.includes(q)) ? '' : 'none';
+    });
+  }
+
+  search.addEventListener('focus',  () => { drop.style.display = 'block'; filterOpts(); });
+  search.addEventListener('input',  () => { drop.style.display = 'block'; filterOpts(); });
+
+  opts.forEach(o => {
+    o.addEventListener('click', () => {
+      hidden.value = o.dataset.id || '';
+      search.value = o.dataset.txt ? o.dataset.txt : o.textContent.trim();
+      drop.style.display = 'none';
+      document.getElementById('filterForm').submit();
+    });
+    o.addEventListener('mouseover', () => o.style.background = '#f1f5f9');
+    o.addEventListener('mouseout',  () => o.style.background = '');
+  });
+
+  document.addEventListener('click', e => {
+    if (!wrap.contains(e.target)) drop.style.display = 'none';
+  });
+})();
+</script>
+{% endblock %}

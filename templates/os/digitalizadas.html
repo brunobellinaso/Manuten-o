@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}O.S. digitalizadas{% endblock %}
+{% block content %}
+<div class="page-header {% if request.args.get('embedded') %}embedded-hidden{% endif %}">
+  <div><h2>🗂 O.S. digitalizadas</h2><p class="text-muted">Importação e consulta das ordens de serviço escaneadas.</p></div>
+  <a href="{{ session.get('os_lista_retorno') or url_for('os.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<section class="card scan-manager-upload">
+  <div class="card-header">Importar digitalizações</div>
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data" id="scanUploadForm">
+      <label class="scan-drop-zone" id="scanDropZone">
+        <input type="file" name="arquivos" id="scanFiles" multiple hidden>
+        <span class="scan-drop-icon">⇧</span>
+        <strong>Arraste as O.S. aqui ou clique para selecionar</strong>
+        <small>Selecione várias O.S. de uma vez. O sistema lê o número impresso por OCR, vincula ao chamado e renomeia automaticamente como OS_NÚMERO_digitalizada. Use um arquivo por O.S.</small>
+        <em id="scanFileSummary">Nenhum arquivo selecionado</em>
+      </label>
+      <div class="scan-upload-actions"><button type="submit" class="btn btn-primary">↑ Importar arquivos</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header scan-list-header"><span>Arquivos importados</span><form method="GET"><input class="form-control" name="busca" value="{{ busca }}" placeholder="Pesquisar por número da O.S. ou arquivo"><button class="btn btn-primary">Pesquisar</button>{% if busca %}<a href="{{ url_for('os.digitalizadas') }}" class="btn btn-outline">Limpar</a>{% endif %}</form></div>
+  <div class="scan-table-wrap">
+    <table class="table scan-table">
+      <thead><tr><th>O.S.</th><th>Arquivo original</th><th>Importado por</th><th>Data</th><th>Ações</th></tr></thead>
+      <tbody>
+      {% for scan in scans %}
+        <tr><td><strong>{{ scan.numero }}</strong></td><td>{{ scan.descricao }}</td><td>{{ scan.enviado_nome or '—' }}</td><td>{{ scan.criado_em|br_datetime }}</td><td class="scan-actions"><a class="btn btn-sm btn-primary" target="_blank" href="{{ url_for('documentos.ver_arquivo', subfolder='os_digitalizadas', filename=scan.arquivo) }}">🔗 Abrir</a><form method="POST" enctype="multipart/form-data" action="{{ url_for('os.substituir_digitalizada', fid=scan.id) }}"><input type="hidden" name="embedded" value="{{ '1' if request.args.get('embedded') else '' }}"><label class="btn btn-sm btn-outline">✎ Editar<input type="file" name="arquivo" hidden onchange="this.form.submit()"></label></form><form method="POST" action="{{ url_for('os.excluir_digitalizada', fid=scan.id) }}" onsubmit="return confirm('Excluir a digitalização da O.S. {{ scan.numero }}?')"><input type="hidden" name="embedded" value="{{ '1' if request.args.get('embedded') else '' }}"><button class="btn btn-sm btn-danger">🗑 Excluir</button></form></td></tr>
+      {% else %}
+        <tr><td colspan="5" class="text-muted" style="text-align:center;padding:2rem">Nenhuma O.S. digitalizada encontrada.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+.embedded-hidden{display:none!important}
+.scan-manager-upload{margin-bottom:18px}.scan-drop-zone{display:flex;min-height:190px;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:2px dashed #91a9c6;border-radius:12px;background:#f8fbff;cursor:pointer;text-align:center;padding:24px;transition:.18s}.scan-drop-zone:hover,.scan-drop-zone.dragging{border-color:#1769e8;background:#eef5ff}.scan-drop-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#1769e8;color:white;font-size:25px}.scan-drop-zone strong{font-size:1.08rem;color:#0f2a55}.scan-drop-zone small{color:#64748b}.scan-drop-zone em{font-style:normal;font-weight:700;color:#1769e8}.scan-upload-actions{display:flex;justify-content:flex-end;margin-top:12px}.scan-list-header{display:flex;align-items:center;justify-content:space-between;gap:16px}.scan-list-header form{display:flex;gap:8px;width:min(620px,70%)}.scan-list-header input{flex:1}.scan-table-wrap{overflow:auto}.scan-actions{display:flex;align-items:center;gap:7px}.scan-actions form{display:inline}.scan-unavailable{opacity:.35;cursor:not-allowed}@media(max-width:760px){.scan-list-header{align-items:stretch;flex-direction:column}.scan-list-header form{width:100%;flex-wrap:wrap}.scan-list-header input{min-width:100%}}
+</style>
+<script>
+(function(){
+  var zone=document.getElementById('scanDropZone'), input=document.getElementById('scanFiles'), summary=document.getElementById('scanFileSummary');
+  function update(){var n=input.files.length;summary.textContent=n?n+' arquivo'+(n>1?'s':'')+' selecionado'+(n>1?'s':''):'Nenhum arquivo selecionado';}
+  input.addEventListener('change',update);
+  ['dragenter','dragover'].forEach(function(ev){zone.addEventListener(ev,function(e){e.preventDefault();zone.classList.add('dragging');});});
+  ['dragleave','drop'].forEach(function(ev){zone.addEventListener(ev,function(e){e.preventDefault();zone.classList.remove('dragging');});});
+  zone.addEventListener('drop',function(e){if(e.dataTransfer.files.length){input.files=e.dataTransfer.files;update();}});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Importar Colaboradores CIGAM{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>↑ Importar Colaboradores — CIGAM</h2>
+  <a href="{{ url_for('colaboradores.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="card" style="max-width:600px">
+  <div class="card-body">
+    <div class="info-box mb-3">
+      <strong>Formato aceito:</strong> CSV (separador ponto-e-vírgula) ou Excel (.xlsx)<br>
+      <strong>Colunas detectadas automaticamente:</strong> código/matrícula, nome, CPF, cargo/função, setor/departamento, e-mail, telefone.<br>
+      Colaboradores existentes (mesmo código CIGAM ou CPF) serão <strong>atualizados</strong>; novos serão <strong>inseridos</strong>.
+    </div>
+
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label>Arquivo CIGAM (CSV ou XLSX)</label>
+        <input type="file" name="arquivo" class="form-control" accept=".csv,.xlsx,.xls" required>
+      </div>
+      <button type="submit" class="btn btn-primary">↑ Importar</button>
+    </form>
+
+    {% if resultado %}
+    <div class="result-box mt-3">
+      <h4>Resultado da Importação</h4>
+      <div class="kpi-row">
+        <div class="kpi-card kpi-success"><div class="kpi-val">{{ resultado.inseridos }}</div><div class="kpi-label">Inseridos</div></div>
+        <div class="kpi-card kpi-info"><div class="kpi-val">{{ resultado.atualizados }}</div><div class="kpi-label">Atualizados</div></div>
+        <div class="kpi-card kpi-danger"><div class="kpi-val">{{ resultado.erros }}</div><div class="kpi-label">Erros</div></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

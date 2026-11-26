@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if equipamento else 'Nova' }} Máquina{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🏭 {{ 'Editar' if equipamento else 'Nova' }} Máquina</h2>
+  <a href="{{ url_for('equipamentos.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-section-title">Identificação</div>
+      <div class="form-row">
+        <div class="form-group col-3">
+          <label>Valor da MF *</label>
+          <div style="display:flex;align-items:center">
+            <span style="padding:10px 12px;background:#e8eef5;border:1px solid #ccd6e2;border-right:0;border-radius:6px 0 0 6px;font-weight:800">MF</span>
+            <input type="number" name="valor_mf" class="form-control" min="1" step="1"
+                   value="{{ (equipamento.codigo|upper|replace('MF','')|replace(' ','')) if equipamento else (proximo_codigo|upper|replace('MF','')|replace(' ','')) }}"
+                   required style="border-radius:0 6px 6px 0">
+          </div>
+        </div>
+        <div class="form-group col-9">
+          <label>Nome da Máquina *</label>
+          <input type="text" name="nome" class="form-control" value="{{ equipamento.nome if equipamento else '' }}" required>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-4">
+          <label>Fabricante</label>
+          <input type="text" name="fabricante" class="form-control" value="{{ equipamento.fabricante if equipamento else '' }}">
+        </div>
+        <div class="form-group col-4">
+          <label>Modelo</label>
+          <input type="text" name="modelo" class="form-control" value="{{ equipamento.modelo if equipamento else '' }}">
+        </div>
+        <div class="form-group col-4">
+          <label>Valor da MF (R$)</label>
+          <input type="number" name="valor_aquisicao" class="form-control" min="0" step="0.01" value="{{ equipamento.valor_aquisicao if equipamento and equipamento.valor_aquisicao is not none else '' }}">
+        </div>
+        <div class="form-group col-4">
+          <label>Data de instalação</label>
+          <input type="date" name="data_instalacao" class="form-control" value="{{ equipamento.data_instalacao if equipamento else '' }}">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>Família</label>
+          <input type="text" name="familia" class="form-control"
+                 value="{{ equipamento.familia if equipamento and equipamento.familia else '' }}"
+                 placeholder="Família do equipamento">
+        </div>
+        <div class="form-group col-6">
+          <label>Grupo</label>
+          <input type="text" name="grupo" class="form-control"
+                 value="{{ equipamento.grupo if equipamento and equipamento.grupo else '' }}"
+                 placeholder="Grupo do equipamento">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-3">
+          <label>Status</label>
+          <select name="status" class="form-control">
+            {% set status_atual = equipamento.status if equipamento and equipamento.status else 'ativo' %}
+            <option value="ativo" {% if status_atual == 'ativo' %}selected{% endif %}>Ativa</option>
+            <option value="inativo" {% if status_atual == 'inativo' %}selected{% endif %}>Inativa</option>
+            <option value="excluido" {% if status_atual == 'excluido' %}selected{% endif %}>Excluída</option>
+          </select>
+        </div>
+        <div class="form-group col-3">
+          <label>Área responsável</label>
+          <input type="text" name="area_responsavel" class="form-control" list="areasResponsaveis"
+                 value="{{ equipamento.area_responsavel if equipamento and equipamento.area_responsavel else '' }}"
+                 placeholder="Selecione ou digite">
+          <datalist id="areasResponsaveis">
+            {% for a in areas_responsaveis or [] %}<option value="{{ a }}">{% endfor %}
+          </datalist>
+        </div>
+        <div class="form-group col-6">
+          <label style="display:flex;justify-content:space-between;align-items:center">
+            <span>Setor</span>
+            <button type="button" class="btn btn-sm btn-outline" onclick="criarSetor()">+ Criar setor</button>
+          </label>
+          <select name="setor_id" id="setorSelect" class="form-control">
+            <option value="">— Sem setor —</option>
+            {% for s in setores %}
+            <option value="{{ s.id }}" {% if equipamento and equipamento.setor_id==s.id %}selected{% endif %}>{{ s.fabrica }} — {{ s.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Salvar Máquina</button>
+        <a href="{{ url_for('equipamentos.lista') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+    {% if equipamento %}
+    <form method="POST" action="{{ url_for('equipamentos.excluir', eid=equipamento.id) }}"
+          style="margin-top:1rem;padding-top:1rem;border-top:1px solid #e2e8f0"
+          onsubmit="return confirm('Excluir definitivamente a {{ equipamento.codigo }} e todos os dados vinculados a ela? Esta ação não pode ser desfeita.');">
+      <button type="submit" class="btn btn-danger">Excluir MF</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+async function criarSetor() {
+  const nome = prompt('Nome do novo setor:');
+  if (!nome || !nome.trim()) return;
+  const dados = new URLSearchParams({nome: nome.trim()});
+  const resposta = await fetch('{{ url_for("equipamentos.criar_setor") }}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: dados
+  });
+  const resultado = await resposta.json();
+  if (!resultado.ok) return alert(resultado.erro || 'Não foi possível criar o setor.');
+  const select = document.getElementById('setorSelect');
+  let option = [...select.options].find(item => item.value == resultado.id);
+  if (!option) {
+    option = new Option(resultado.nome, resultado.id);
+    select.add(option);
+  }
+  select.value = resultado.id;
+}
+</script>
+{% endblock %}

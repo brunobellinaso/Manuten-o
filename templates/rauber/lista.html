@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+{% block title %}Manutenções Rauber{% endblock %}
+
+{% block head %}
+<style>
+.rauber-table { width:100%; border-collapse:collapse; font-size:.88rem; }
+.rauber-table th {
+  background:#0f172a; color:#fff; padding:.55rem .75rem;
+  text-align:left; font-weight:600; white-space:nowrap;
+}
+.rauber-table td { padding:.55rem .75rem; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
+.rauber-table tr:hover td { background:#f8fafc; }
+
+.badge-atrasada  { background:#fee2e2; color:#991b1b; padding:.2rem .55rem; border-radius:99px; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.badge-proxima   { background:#fef3c7; color:#92400e; padding:.2rem .55rem; border-radius:99px; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.badge-ok        { background:#dcfce7; color:#166534; padding:.2rem .55rem; border-radius:99px; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.badge-sem-data  { background:#f1f5f9; color:#64748b; padding:.2rem .55rem; border-radius:99px; font-size:.78rem; white-space:nowrap; }
+
+.res-ok  { color:#16a34a; font-weight:700; }
+.res-nok { color:#dc2626; font-weight:700; }
+
+.form-inline { display:flex; gap:.4rem; align-items:flex-start; flex-wrap:wrap; }
+.form-inline input[type=date] {
+  padding:.3rem .5rem; border:1px solid #cbd5e1; border-radius:6px;
+  font-size:.82rem; width:130px;
+}
+.form-inline select {
+  padding:.3rem .5rem; border:1px solid #cbd5e1; border-radius:6px;
+  font-size:.82rem; width:80px; background:#fff;
+}
+.form-inline textarea {
+  padding:.3rem .5rem; border:1px solid #cbd5e1; border-radius:6px;
+  font-size:.82rem; resize:vertical; min-height:32px; width:200px;
+}
+.form-inline select.nok-sel { border-color:#dc2626; }
+.btn-reg {
+  padding:.3rem .85rem; background:#1e40af; color:#fff; border:none;
+  border-radius:6px; font-size:.82rem; cursor:pointer; white-space:nowrap;
+}
+.btn-reg:hover { background:#1d4ed8; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>⚡ Manutenções Rauber</h2>
+  <span style="font-size:.85rem;color:#64748b">Equipamentos com plano de manutenção Rauber ativo</span>
+</div>
+
+{% if planos %}
+<div class="card">
+  <div style="overflow-x:auto">
+    <table class="rauber-table">
+      <thead>
+        <tr>
+          <th>Equipamento</th>
+          <th>Plano</th>
+          <th>Intervalo</th>
+          <th>Próxima Data</th>
+          <th>Status</th>
+          <th>Último Registro</th>
+          <th style="min-width:480px">Registrar</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in planos %}
+        <tr>
+          <!-- Equipamento -->
+          <td>
+            <a href="{{ url_for('equipamentos.detalhe', eid=p.equipamento_id) }}" style="font-weight:600;color:#1e40af;text-decoration:none">
+              <code>{{ p.codigo }}</code>
+            </a>
+            <div style="font-size:.8rem;color:#475569">{{ p.eq_nome }}</div>
+            <div style="font-size:.75rem;color:#94a3b8">{{ p.setor_nome or '—' }} · {{ p.fabrica }}</div>
+            {% if p.checklist %}
+            <ul style="margin:.35rem 0 0 .9rem;padding:0;font-size:.77rem;color:#334155;line-height:1.5">
+              {% for item in p.checklist %}
+              <li>{{ item }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </td>
+
+          <!-- Plano -->
+          <td style="font-size:.82rem">{{ p.nome }}</td>
+
+          <!-- Intervalo -->
+          <td style="font-size:.82rem;color:#475569;white-space:nowrap">
+            {% if p.intervalo_dias %}
+              {{ p.intervalo_dias }} dias
+            {% elif p.intervalo_horas %}
+              {{ p.intervalo_horas|int }}h
+            {% else %}—{% endif %}
+          </td>
+
+          <!-- Próxima Data -->
+          <td style="white-space:nowrap;font-size:.82rem">
+            {% if p.proxima_execucao_data %}
+              {{ p.proxima_execucao_data | br_date }}
+            {% else %}
+              <span style="color:#94a3b8">—</span>
+            {% endif %}
+          </td>
+
+          <!-- Status -->
+          <td>
+            {% if p.status == 'atrasada' %}
+              <span class="badge-atrasada">⚠ Atrasada {{ p.dias }}d</span>
+            {% elif p.status == 'proxima' %}
+              <span class="badge-proxima">🔔 em {{ p.dias }} dias</span>
+            {% elif p.status == 'ok' %}
+              <span class="badge-ok">✓ em {{ p.dias }} dias</span>
+            {% else %}
+              <span class="badge-sem-data">Sem data</span>
+            {% endif %}
+          </td>
+
+          <!-- Último Registro -->
+          <td style="font-size:.82rem">
+            {% if p.ultimo %}
+              <span class="{{ 'res-ok' if p.ultimo.resultado == 'OK' else 'res-nok' }}">
+                {{ p.ultimo.resultado }}
+              </span>
+              <span style="color:#64748b"> · {{ p.ultimo.data_execucao | br_date }}</span>
+              {% if p.ultimo.observacao %}
+              <div style="font-size:.75rem;color:#475569;margin-top:.15rem">{{ p.ultimo.observacao }}</div>
+              {% endif %}
+            {% else %}
+              <span style="color:#94a3b8">Sem registros</span>
+            {% endif %}
+          </td>
+
+          <!-- Formulário de registro -->
+          <td>
+            <form method="POST" action="{{ url_for('rauber.registrar', pid=p.plano_id) }}"
+                  onsubmit="return validarForm(this)">
+              <input type="hidden" name="equipamento_id" value="{{ p.equipamento_id }}">
+              <div class="form-inline">
+                <input type="date" name="data_execucao" value="{{ hoje }}" required title="Data da manutenção">
+                <select name="resultado" class="resultado-sel" onchange="toggleObs(this)"
+                        required style="border-color:#f59e0b">
+                  <option value="" disabled selected>Obrigatório</option>
+                  <option value="OK">OK</option>
+                  <option value="NOK">NOK</option>
+                </select>
+                <textarea name="observacao" class="obs-field"
+                          placeholder="Observação (obrigatória para NOK)"
+                          style="display:none"></textarea>
+                <button type="submit" class="btn-reg">Salvar</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% else %}
+<div class="card" style="text-align:center;padding:2.5rem;color:#94a3b8">
+  <p style="font-size:1.1rem;margin-bottom:.5rem">Nenhum equipamento com plano "Manutenções Rauber" ativo encontrado.</p>
+  <p style="font-size:.88rem">Crie planos com o nome contendo "Rauber" nos equipamentos desejados em
+    <a href="{{ url_for('equipamentos.lista') }}">Cadastro de Máquinas</a>.
+  </p>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleObs(sel) {
+  var form = sel.closest('form');
+  var obs  = form.querySelector('.obs-field');
+  sel.style.borderColor = '';  // remove destaque amarelo após seleção
+  if (sel.value === 'OK') {
+    obs.style.display = '';
+    obs.required = false;
+    obs.value = 'Conforme planejado';
+    obs.classList.remove('nok-sel');
+  } else if (sel.value === 'NOK') {
+    obs.style.display = '';
+    obs.required = true;
+    obs.value = '';
+    obs.classList.add('nok-sel');
+    obs.focus();
+  } else {
+    obs.style.display = 'none';
+    obs.required = false;
+    obs.value = '';
+  }
+}
+
+function validarForm(form) {
+  var sel = form.querySelector('.resultado-sel');
+  var obs = form.querySelector('.obs-field');
+  if (!sel.value) {
+    alert('Selecione OK ou NOK antes de salvar.');
+    sel.focus();
+    return false;
+  }
+  if (sel.value === 'NOK' && !obs.value.trim()) {
+    alert('A observação é obrigatória quando o resultado for NOK.');
+    obs.focus();
+    return false;
+  }
+  return true;
+}
+</script>
+{% endblock %}

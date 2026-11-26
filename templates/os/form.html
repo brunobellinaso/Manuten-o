@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}Abrir Chamado de Manutenção{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔧 Abrir Chamado de Manutenção</h2>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-row">
+        <div class="form-group col-12">
+          <label>Equipamento *</label>
+          <div class="equipment-search">
+            <input type="text" id="busca-equipamento" class="form-control"
+                   placeholder="Digite a MF ou o nome do equipamento..."
+                   autocomplete="off">
+            <input type="hidden" name="equipamento_id" id="equipamento-id">
+            <div id="equipamento-opcoes" class="equipment-options">
+            {% for e in equipamentos %}
+              <button type="button"
+                      data-id="{{ e.id }}"
+                      data-label="{{ e.codigo|cod_curto }} — {{ e.nome }}"
+                      data-search="{{ (e.codigo ~ e.nome)|lower|replace(' ','') }}"
+                      data-local="{{ e.local_setor or '' }}"
+                      data-setor="{{ e.setor_nome or '' }}"
+                      data-setor-id="{{ e.setor_id or '' }}"
+                      data-fabrica="{{ e.fabrica or '' }}">
+                <strong>{{ e.codigo|cod_curto }}</strong> — {{ e.nome }}
+                <small>{{ e.setor_nome or e.fabrica or 'Sem setor' }}</small>
+              </button>
+            {% endfor %}
+            </div>
+          </div>
+        </div>
+        <input type="hidden" name="tipo" value="corretiva">
+      </div>
+      <div class="call-compact-row">
+        <div class="form-group call-sector-field">
+          <label>Setor</label>
+          <input type="text" id="local-setor" class="form-control" list="lista-setores"
+                 placeholder="Digite ou selecione o setor" autocomplete="off">
+          <input type="hidden" name="setor_id" id="setor-id">
+          <datalist id="lista-setores">
+            {% for setor in setores %}
+            <option value="{{ setor.nome }}" data-id="{{ setor.id }}"></option>
+            {% endfor %}
+          </datalist>
+          <small class="text-muted">Preenchido pelo equipamento, mas pode ser alterado.</small>
+        </div>
+        <div class="form-group call-service-field">
+          <label>Atendimento *</label>
+          <select name="equipe" class="form-control" required>
+            <option value="">Selecione</option>
+            <option value="mecânico">Mecânico</option>
+            <option value="eletricista">Elétrico</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group call-description-field">
+        <label>Descrição do Problema / Serviço *</label>
+        <textarea name="descricao" class="form-control" rows="8" required placeholder="Descreva detalhadamente o problema ou serviço a realizar..."></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Abrir Chamado</button>
+        <a href="{{ sistema_portal_url }}/?tab=inicio" target="_top" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% if request.args.get('os_aberta') %}
+<div class="os-success-overlay" id="osSuccessModal" role="dialog" aria-modal="true" aria-labelledby="osSuccessTitle">
+  <div class="os-success-modal">
+    <div class="os-success-icon">✓</div>
+    <h3 id="osSuccessTitle">O.S. aberta com sucesso</h3>
+    <p>Número da ordem de serviço</p>
+    <strong>{{ request.args.get('os_aberta') }}</strong>
+    <button type="button" class="btn btn-primary" id="closeOsSuccess">OK</button>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block head %}
+<style>
+.equipment-search{position:relative}
+.equipment-options{display:none;position:absolute;z-index:100;top:100%;left:0;right:0;max-height:280px;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:0 0 8px 8px;box-shadow:0 10px 24px rgba(15,23,42,.15)}
+.equipment-options.open{display:block}
+.equipment-options button{display:none;width:100%;border:0;border-bottom:1px solid #eef2f7;background:#fff;padding:.7rem .8rem;text-align:left;color:#334155;cursor:pointer}
+.equipment-options button.visible{display:block}.equipment-options button:hover{background:#eff6ff}
+.equipment-options button small{display:block;margin-top:.15rem;color:#94a3b8}
+.call-compact-row{display:grid;grid-template-columns:minmax(240px,320px) minmax(220px,320px);gap:2rem;align-items:start;margin-top:.35rem}
+.call-compact-row .form-group{margin-bottom:.65rem}.call-description-field{margin-top:1rem}.call-description-field textarea{min-height:290px;resize:vertical;line-height:1.55}
+.os-success-overlay{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px;background:rgba(15,23,42,.42)}
+.os-success-modal{width:min(360px,92vw);padding:25px 28px;border-radius:14px;background:#fff;text-align:center;box-shadow:0 24px 70px rgba(15,23,42,.28)}
+.os-success-icon{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#dcfce7;color:#059669;font-size:30px;font-weight:900}
+.os-success-modal h3{margin:0;color:#172b4d;font-size:20px}.os-success-modal p{margin:12px 0 4px;color:#64748b;font-size:13px}.os-success-modal strong{display:block;margin-bottom:20px;color:#1769e8;font-size:23px}.os-success-modal .btn{min-width:110px}
+@media(max-width:760px){.call-compact-row{grid-template-columns:1fr;gap:0}.call-description-field textarea{min-height:210px}}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const successModal = document.getElementById('osSuccessModal');
+  const closeSuccess = document.getElementById('closeOsSuccess');
+  if (successModal && closeSuccess) {
+    closeSuccess.addEventListener('click', function() {
+      successModal.remove();
+      history.replaceState({}, document.title, window.location.pathname);
+    });
+  }
+  const input = document.getElementById('busca-equipamento');
+  const hidden = document.getElementById('equipamento-id');
+  const opcoes = document.getElementById('equipamento-opcoes');
+  const itens = [...opcoes.querySelectorAll('button')];
+  const setorInput = document.getElementById('local-setor');
+  const setorId = document.getElementById('setor-id');
+  const setores = [...document.querySelectorAll('#lista-setores option')];
+
+  function definirSetorPorId(id) {
+    const opcao = setores.find(function(s) { return s.dataset.id === String(id || ''); });
+    setorId.value = opcao ? opcao.dataset.id : '';
+    setorInput.value = opcao ? opcao.value : '';
+  }
+  setorInput.addEventListener('input', function() {
+    const valor = setorInput.value.trim().toLowerCase();
+    const opcao = setores.find(function(s) { return s.value.trim().toLowerCase() === valor; });
+    setorId.value = opcao ? opcao.dataset.id : '';
+  });
+
+  input.addEventListener('input', function() {
+    hidden.value = '';
+    definirSetorPorId('');
+    const termo = input.value.toLowerCase().replace(/\s+/g, '');
+    let exibidos = 0;
+    itens.forEach(function(item) {
+      const visivel = termo.length > 0 && item.dataset.search.includes(termo) && exibidos < 10;
+      item.classList.toggle('visible', visivel);
+      if (visivel) exibidos++;
+    });
+    opcoes.classList.toggle('open', exibidos > 0);
+  });
+
+  itens.forEach(function(item) {
+    item.addEventListener('click', function() {
+      input.value = item.dataset.label;
+      hidden.value = item.dataset.id;
+      definirSetorPorId(item.dataset.setorId);
+      opcoes.classList.remove('open');
+    });
+  });
+
+  input.closest('form').addEventListener('submit', function(event) {
+    if (!hidden.value) {
+      event.preventDefault();
+      alert('Selecione um equipamento nas opções exibidas.');
+      input.focus();
+    }
+  });
+  document.addEventListener('click', function(event) {
+    if (!event.target.closest('.equipment-search')) opcoes.classList.remove('open');
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,44 @@
+# Dados operacionais e backups
+*.db
+*.db-*
+*.db.*
+*.bak
+*.bak*
+*.backup*
+*.wal
+*.shm
+*.sqlite
+*.sqlite3
+backup/
+backups/
+backups_planilhas/
+backup_*/
+data/
+spool/
+static/uploads/
+
+# Arquivos temporários e de execução local
+__pycache__/
+*.py[cod]
+*.log
+*.out
+*.err
+*_report.txt
+*.backup_*
+*.html.backup_*
+*.pid
+_tmp_*
+8508
+
+# Planilhas e artefatos gerados
+*.xlsx
+*.xls
+*.zpl
+*.pdf
+
+# Credenciais e configurações locais
+.env
+.env.*
+*.pem
+*.key
+service-account*.json

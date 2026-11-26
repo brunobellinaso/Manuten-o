@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>{{ eq.codigo|cod_curto }} — SGM</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; min-height: 100vh; }
+
+    .topbar {
+      background: #1e3a8a; color: #fff; padding: .75rem 1rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .topbar-brand { font-weight: 700; font-size: .95rem; }
+    .topbar-user  { font-size: .78rem; opacity: .8; }
+
+    .wrap { max-width: 480px; margin: 0 auto; padding: 1rem; }
+
+    .eq-card {
+      background: #1e3a8a; color: #fff;
+      border-radius: .75rem; padding: 1.1rem 1.2rem; margin-bottom: 1.2rem;
+    }
+    .eq-card h1 { font-size: 1.5rem; font-weight: 800; }
+    .eq-card p  { font-size: .95rem; margin-top: .2rem; opacity: .9; }
+    .eq-badge {
+      display: inline-block; background: rgba(255,255,255,.2);
+      border-radius: .25rem; padding: 2px 8px;
+      font-size: .78rem; margin-top: .5rem;
+    }
+
+    .section-title {
+      font-size: .7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .08em; color: #64748b; margin-bottom: .5rem; margin-top: 1rem;
+    }
+
+    .action-btn {
+      display: flex; align-items: center; gap: .85rem;
+      width: 100%; background: #fff; border: 1.5px solid #e2e8f0;
+      border-radius: .6rem; padding: .9rem 1rem; margin-bottom: .55rem;
+      text-decoration: none; color: #0f172a;
+      font-size: 1rem; font-weight: 600;
+    }
+    .action-btn:active { background: #eff6ff; border-color: #93c5fd; }
+    .action-btn .icon { font-size: 1.6rem; width: 2.2rem; text-align: center; flex-shrink: 0; }
+    .action-btn .label { flex: 1; }
+    .action-btn .sub { display: block; font-size: .78rem; font-weight: 400; color: #64748b; margin-top: 2px; }
+    .btn-orange { border-color: #fed7aa; }
+    .btn-dashed { border-style: dashed; color: #64748b; }
+
+    .os-badge {
+      background: #dc2626; color: #fff; border-radius: 9999px;
+      padding: 1px 7px; font-size: .7rem; font-weight: 700;
+    }
+
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}
+    .flash { padding: .65rem 1rem; border-radius: .5rem; margin-bottom: .75rem; font-size: .88rem; }
+    .flash-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .flash-danger  { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .flash-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    {% endif %}{% endwith %}
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="topbar-brand">⚙ SGM Manutenção</span>
+  {% if user %}<span class="topbar-user">{{ user.nome }}</span>{% endif %}
+</header>
+
+<div class="wrap">
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in msgs %}
+  <div class="flash flash-{{ cat }}">{{ msg }}</div>
+  {% endfor %}
+  {% endwith %}
+
+  <div class="eq-card">
+    <h1>{{ eq.codigo|cod_curto }}</h1>
+    <p>{{ eq.nome }}</p>
+    {% if eq.setor_nome %}
+    <span class="eq-badge">{{ eq.setor_nome }}{% if eq.fabrica %} · {{ eq.fabrica }}{% endif %}</span>
+    {% endif %}
+  </div>
+
+  {% if planos %}
+  <div class="section-title">Manutenção Preventiva</div>
+  {% for p in planos %}
+  <a href="/preventiva/{{ p.id }}/registrar-execucao" class="action-btn">
+    <span class="icon">🔧</span>
+    <span class="label">
+      {{ p.nome }}
+      <span class="sub">
+        {% if p.tipo_gatilho == 'horimetro' %}Controlado por horímetro
+        {% elif not p.intervalo_dias %}—
+        {% elif p.intervalo_dias == 1 %}Diário
+        {% elif p.intervalo_dias <= 7 %}Semanal
+        {% elif p.intervalo_dias <= 15 %}Quinzenal
+        {% elif p.intervalo_dias <= 31 %}Mensal
+        {% elif p.intervalo_dias <= 93 %}Trimestral
+        {% elif p.intervalo_dias <= 186 %}Semestral
+        {% else %}Anual{% endif %}
+        — Registrar execução
+      </span>
+    </span>
+  </a>
+  {% endfor %}
+  {% endif %}
+
+  {% if eq.controla_vazao_gas %}
+  <div class="section-title">Vazão de Gás de Solda</div>
+  <a href="/vazao-gas/registrar/{{ eq.id }}" class="action-btn">
+    <span class="icon">🔵</span>
+    <span class="label">Medir Vazão de Gás<span class="sub">Referência: 10–15 L/min — Registrar leitura</span></span>
+  </a>
+  <a href="/vazao-gas/historico/{{ eq.id }}" class="action-btn btn-dashed">
+    <span class="icon">📊</span>
+    <span class="label">Histórico de Vazão<span class="sub">Ver leituras anteriores</span></span>
+  </a>
+  {% endif %}
+
+  {% if eq.controla_horimetro %}
+  <div class="section-title">Horímetro</div>
+  <a href="/horimetro/registrar/{{ eq.id }}" class="action-btn">
+    <span class="icon">⏱</span>
+    <span class="label">Registrar Leitura de Horímetro<span class="sub">Informar horas atuais do equipamento</span></span>
+  </a>
+  {% endif %}
+
+  <div class="section-title">Ordens de Serviço</div>
+  <a href="/os/nova" class="action-btn btn-orange">
+    <span class="icon">🚨</span>
+    <span class="label">Abrir Chamado<span class="sub">Reportar falha ou manutenção corretiva</span></span>
+  </a>
+  <a href="/os/?setor_id={{ eq.setor_id }}" class="action-btn">
+    <span class="icon">📋</span>
+    <span class="label">
+      Ver Chamados
+      {% if os_abertas > 0 %}<span class="os-badge">{{ os_abertas }} aberto{{ 's' if os_abertas > 1 }}</span>{% endif %}
+      <span class="sub">Chamados deste equipamento</span>
+    </span>
+  </a>
+
+  <div class="section-title">Equipamento</div>
+  <a href="/equipamentos/{{ eq.id }}" class="action-btn btn-dashed">
+    <span class="icon">ℹ</span>
+    <span class="label">Ficha do Equipamento<span class="sub">Detalhes, planos e histórico completo</span></span>
+  </a>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}PDCAs de Treinamento{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📝 PDCAs de Treinamento</h2>
+  <div style="display:flex;gap:.5rem">
+    <a href="{{ url_for('treinamento.matriz') }}" class="btn btn-outline">📊 Matriz de Versatilidade</a>
+    <a href="{{ url_for('treinamento.novo') }}" class="btn btn-primary">+ Novo PDCA</a>
+  </div>
+</div>
+
+{% if pdcas %}
+<div class="card">
+  <table class="table table-sm">
+    <thead>
+      <tr>
+        <th>Número</th>
+        <th>Data</th>
+        <th>Instrutor</th>
+        <th>Treinados</th>
+        <th>Equipamentos</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in pdcas %}
+      <tr>
+        <td>
+          <strong style="font-family:monospace;color:#1e3a8a">{{ p.numero }}</strong>
+        </td>
+        <td>{{ p.data_treinamento|br_date }}</td>
+        <td>{{ p.instrutor_nome }}</td>
+        <td>
+          <span class="badge" style="background:#dbeafe;color:#1e40af;padding:.2rem .5rem;border-radius:.375rem">
+            {{ p.num_treinados }} pessoa{{ 's' if p.num_treinados != 1 }}
+          </span>
+        </td>
+        <td>
+          <span class="badge" style="background:#d1fae5;color:#065f46;padding:.2rem .5rem;border-radius:.375rem">
+            {{ p.num_equipamentos }} equipamento{{ 's' if p.num_equipamentos != 1 }}
+          </span>
+        </td>
+        <td style="white-space:nowrap">
+          <a href="{{ url_for('treinamento.detalhe', pdca_id=p.id) }}" class="btn btn-xs btn-outline">Ver</a>
+          <a href="{{ url_for('treinamento.imprimir', pdca_id=p.id) }}" target="_blank" class="btn btn-xs btn-outline">🖨 Imprimir</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:3rem">
+  <div style="font-size:2.5rem;margin-bottom:.75rem">📝</div>
+  <div style="font-weight:700;color:#374151;margin-bottom:.4rem">Nenhum PDCA registrado</div>
+  <div style="color:#6b7280;font-size:.9rem;margin-bottom:1.5rem">
+    Registre PDCAs de treinamento para construir a Matriz de Versatilidade.
+  </div>
+  <a href="{{ url_for('treinamento.novo') }}" class="btn btn-primary">+ Registrar Primeiro PDCA</a>
+</div>
+{% endif %}
+{% endblock %}

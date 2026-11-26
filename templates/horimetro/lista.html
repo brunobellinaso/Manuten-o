@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block title %}Horímetro{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>⏱ Horímetro</h2>
+</div>
+
+{% if alertas %}
+<div class="alert alert-warning">
+  <strong>⚠ Atenção!</strong> {{ alertas|length }} equipamento(s) próximos da preventiva por horímetro.
+  <ul style="margin:.5rem 0 0 1rem">
+    {% for a in alertas %}
+    <li>
+      {{ a.codigo }} — {{ a.eq_nome }}:
+      {% if a.h_info.status == 'vencida' %}
+        <strong style="color:#dc2626">vencida</strong>{% if a.h_info.faltam_horas is not none %} há {{ '%.0f'|format(a.h_info.faltam_horas|abs) }}h{% endif %}
+      {% else %}
+        {% if a.h_info.faltam_horas is not none %}faltam {{ '%.1f'|format(a.h_info.faltam_horas) }}h{% endif %}
+      {% endif %}
+      para preventiva ({{ a.nome }})
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card" style="padding:.75rem 1rem .5rem">
+  <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+    <input type="text" id="busca-hor" placeholder="🔍  Buscar por TAG, nome ou setor…"
+           style="flex:1;min-width:220px;padding:.35rem .65rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.875rem"
+           oninput="filtrarHorimetro(this.value)">
+    <label style="display:flex;align-items:center;gap:.35rem;font-size:.85rem;cursor:pointer;user-select:none">
+      <input type="checkbox" id="chk-sgq" onchange="filtrarHorimetro(document.getElementById('busca-hor').value)">
+      ⭐ Apenas SGQ
+    </label>
+    <span id="hor-count" style="font-size:.8rem;color:#64748b"></span>
+    {% if session.get('user_papel') in ('admin','manutencao') %}
+    <button id="btnSyncRobo" onclick="syncRobo()"
+            style="display:flex;align-items:center;gap:.4rem;padding:.32rem .75rem;font-size:.82rem;
+                   background:#2563EB;color:#fff;border:none;border-radius:6px;cursor:pointer;white-space:nowrap"
+            title="Sincronizar horímetros dos Robôs 6–11 via sistema de monitoramento">
+      <span id="syncIco">🤖</span> Sincronizar Robôs
+    </button>
+    {% endif %}
+  </div>
+  <div id="syncStatus" style="display:none;margin-top:.5rem;padding:.5rem .75rem;border-radius:6px;font-size:.82rem"></div>
+</div>
+
+<div class="card" style="margin-top:.5rem">
+  <table class="table table-hover" id="hor-table">
+    <thead>
+      <tr>
+        <th>TAG</th>
+        <th>Equipamento</th>
+        <th>Setor</th>
+        <th>Últimas Horas</th>
+        <th>Última Leitura</th>
+        <th>Leituras</th>
+        <th title="Controlado pelo SGQ — indicado com estrela">SGQ ⭐</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in equipamentos %}
+      <tr data-busca="{{ ([e.codigo, e.nome, e.setor_nome or ''])|join(' ')|lower }}"
+          data-sgq="{{ '1' if e.leitura_sgq else '0' }}">
+        <td><code>{{ e.codigo }}</code></td>
+        <td>
+          {{ e.nome }}
+          <span class="estrela-nome" title="Controlado pelo SGQ" style="color:#f59e0b;margin-left:4px;display:{{ '' if e.leitura_sgq else 'none' }}">⭐</span>
+        </td>
+        <td>{{ e.setor_nome or '—' }}</td>
+        <td>
+          {% if e.ultima_horas %}
+          <strong>{{ e.ultima_horas }}h</strong>
+          {% else %}<span class="text-muted">Sem leitura</span>{% endif %}
+        </td>
+        <td>{{ e.ultima_data|br_date if e.ultima_data else '—' }}</td>
+        <td>{{ e.qtd_leituras }}</td>
+        <td style="text-align:center">
+          <button type="button"
+                  onclick="toggleSgq(this, {{ e.id }})"
+                  data-sgq="{{ '1' if e.leitura_sgq else '0' }}"
+                  title="{{ 'Remover marcação SGQ' if e.leitura_sgq else 'Marcar como SGQ' }}"
+                  style="background:none;border:none;cursor:pointer;font-size:1.2rem;padding:2px 6px;border-radius:6px;transition:opacity .15s"
+                  class="btn-sgq-toggle">
+            {{ '⭐' if e.leitura_sgq else '☆' }}
+          </button>
+        </td>
+        <td>
+          <a href="{{ url_for('horimetro.historico', eid=e.id) }}" class="btn btn-sm btn-outline">Histórico</a>
+          <a href="{{ url_for('horimetro.registrar', eid=e.id) }}" class="btn btn-sm btn-primary">+ Leitura</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="text-center text-muted">Nenhum equipamento com horímetro ativo.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+function filtrarHorimetro(termo) {
+  var q = termo.toLowerCase().trim();
+  var soSgq = document.getElementById('chk-sgq').checked;
+  var rows = document.querySelectorAll('#hor-table tbody tr[data-busca]');
+  var vis = 0;
+  rows.forEach(function(tr) {
+    var ok = (!q || tr.dataset.busca.includes(q)) && (!soSgq || tr.dataset.sgq === '1');
+    tr.style.display = ok ? '' : 'none';
+    if (ok) vis++;
+  });
+  var lbl = document.getElementById('hor-count');
+  lbl.textContent = vis + ' de {{ equipamentos|length }} equipamento(s)';
+}
+// Inicializa contador
+filtrarHorimetro('');
+
+function toggleSgq(btn, eid) {
+  btn.disabled = true;
+  btn.style.opacity = '0.4';
+  fetch('/horimetro/equipamento/' + eid + '/toggle-sgq', {
+    method: 'POST',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest',
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    if (!d.ok) { btn.disabled = false; btn.style.opacity = '1'; return; }
+    var ativo = d.leitura_sgq === 1;
+    btn.textContent = ativo ? '⭐' : '☆';
+    btn.dataset.sgq = ativo ? '1' : '0';
+    btn.title = ativo ? 'Remover marcação SGQ' : 'Marcar como SGQ';
+    // Atualiza a estrela no nome do equipamento na mesma linha
+    var tr = btn.closest('tr');
+    var estrela = tr.querySelector('.estrela-nome');
+    if (estrela) estrela.style.display = ativo ? '' : 'none';
+    // Atualiza data-sgq da linha para o filtro funcionar
+    tr.dataset.sgq = ativo ? '1' : '0';
+    btn.disabled = false;
+    btn.style.opacity = '1';
+  })
+  .catch(function(){ btn.disabled = false; btn.style.opacity = '1'; });
+}
+
+function syncRobo() {
+  var btn = document.getElementById('btnSyncRobo');
+  var ico = document.getElementById('syncIco');
+  var status = document.getElementById('syncStatus');
+  btn.disabled = true;
+  ico.textContent = '⏳';
+  status.style.display = 'none';
+
+  fetch('/horimetro/sync-robo', {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(d){
+    var cor = d.ok ? '#d1fae5' : '#fee2e2';
+    var txt = d.ok
+      ? '✅ Sync concluída: ' + d.inseridos + ' inseridos, ' + d.ignorados + ' ignorados'
+      : '❌ Erro na sincronização';
+    if (d.erros && d.erros > 0) txt += ', ' + d.erros + ' erros';
+    if (d.detalhes && d.detalhes.length) {
+      txt += '<details style="margin-top:.3rem"><summary style="cursor:pointer;font-size:.78rem">Ver detalhes</summary>'
+           + '<pre style="font-size:.73rem;white-space:pre-wrap;margin:.3rem 0 0">'
+           + d.detalhes.join('\n') + '</pre></details>';
+    }
+    status.innerHTML = txt;
+    status.style.display = 'block';
+    status.style.background = cor;
+    status.style.border = '1px solid ' + (d.ok ? '#6ee7b7' : '#fca5a5');
+    // Se inseriu algo, recarregar a página para refletir os novos valores
+    if (d.inseridos > 0) {
+      setTimeout(function(){ location.reload(); }, 2500);
+    }
+  })
+  .catch(function(e){
+    status.innerHTML = '❌ Falha na requisição: ' + e;
+    status.style.display = 'block';
+    status.style.background = '#fee2e2';
+    status.style.border = '1px solid #fca5a5';
+  })
+  .finally(function(){
+    btn.disabled = false;
+    ico.textContent = '🤖';
+  });
+}
+</script>
+{% endblock %}

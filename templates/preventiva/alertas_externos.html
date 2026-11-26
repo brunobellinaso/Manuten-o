@@ -1,0 +1,329 @@
+{% extends 'base.html' %}
+{% block title %}Alertas de Manutenção Externa{% endblock %}
+
+{% block head %}
+<style>
+.alerta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: .85rem;
+}
+.alerta-card {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  border-left: 5px solid #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.alerta-card.vencido  { border-left-color: #dc2626; }
+.alerta-card.urgente  { border-left-color: #f97316; }
+.alerta-card.atencao  { border-left-color: #eab308; }
+.alerta-card.ok       { border-left-color: #22c55e; }
+.alerta-card.sem-data { border-left-color: #94a3b8; }
+
+.alerta-header {
+  padding: .65rem .9rem .45rem;
+  display: flex; align-items: flex-start; gap: .6rem;
+}
+.alerta-eq-code { font-family: monospace; font-size: .85rem; color: #1e3a8a; font-weight: 700; white-space: nowrap; }
+.alerta-eq-name { font-weight: 600; font-size: .9rem; color: #1e293b; flex: 1; }
+.alerta-eq-meta { font-size: .75rem; color: #64748b; margin-top: .1rem; }
+
+.badge-dias {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; padding: .25rem .7rem;
+  font-size: .82rem; font-weight: 700; white-space: nowrap; flex-shrink: 0;
+}
+.badge-vencido { background: #fee2e2; color: #991b1b; }
+.badge-urgente { background: #ffedd5; color: #9a3412; }
+.badge-atencao { background: #fef9c3; color: #854d0e; }
+.badge-ok      { background: #dcfce7; color: #166534; }
+.badge-semdata { background: #f1f5f9; color: #475569; }
+
+.alerta-body { padding: .45rem .9rem .75rem; font-size: .8rem; color: #475569; flex: 1; }
+.alerta-row  { display: flex; gap: .4rem; margin-bottom: .18rem; }
+.alerta-lbl  { color: #94a3b8; min-width: 80px; flex-shrink: 0; }
+.alerta-val  { color: #1e293b; }
+
+.alerta-footer {
+  border-top: 1px solid #f1f5f9;
+  padding: .45rem .9rem;
+  display: flex; align-items: center; gap: .5rem;
+  background: #f8fafc;
+}
+.alerta-fornecedor {
+  font-size: .78rem; font-weight: 600; color: #1e40af;
+  background: #dbeafe; padding: .15rem .55rem; border-radius: 9999px;
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.section-title {
+  font-size: .88rem; font-weight: 700; color: #475569;
+  text-transform: uppercase; letter-spacing: .06em;
+  margin: 1.25rem 0 .6rem;
+  display: flex; align-items: center; gap: .5rem;
+}
+.section-title::after {
+  content: ''; flex: 1; height: 1px; background: #e2e8f0;
+}
+
+.stats-row { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.stat-chip {
+  background: #fff; border-radius: 8px; padding: .45rem 1rem;
+  box-shadow: 0 1px 3px rgba(0,0,0,.07); font-size: .8rem; color: #475569;
+  display: flex; align-items: center; gap: .4rem;
+}
+.stat-chip strong { font-size: 1.1rem; color: #1e3a8a; font-weight: 700; }
+.stat-chip.danger strong { color: #dc2626; }
+.stat-chip.warn   strong { color: #d97706; }
+
+.print-btn { margin-left: auto; }
+@media print {
+  .no-print { display: none !important; }
+  .alerta-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>🔔 Alertas de Manutenção Externa</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.1rem">
+      Manutenções contratadas/terceirizadas — aviso com {{ horizonte }} dias de antecedência
+    </div>
+  </div>
+  <div class="no-print" style="display:flex;gap:.5rem">
+    <button onclick="window.print()" class="btn btn-outline">🖨 Imprimir</button>
+    <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">← Planos</a>
+  </div>
+</div>
+
+<!-- Filtros -->
+<div class="card filter-bar no-print" style="margin-bottom:1rem">
+  <form method="GET" class="filter-form">
+    <select name="setor_id" class="form-control" id="fil-setor">
+      <option value="">Todos os setores</option>
+      {% for s in setores %}
+      <option value="{{ s.id }}" {% if setor_id|string == s.id|string %}selected{% endif %}>{{ s.nome }}</option>
+      {% endfor %}
+    </select>
+    <select name="eq_id" class="form-control" id="fil-eq">
+      <option value="">Todos os equipamentos</option>
+      {% for e in equipamentos_ext %}
+      <option value="{{ e.id }}"
+              data-setor="{{ e.setor_id }}"
+              {% if eq_id|string == e.id|string %}selected{% endif %}>{{ e.nome }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('preventiva.alertas_externos') }}" class="btn btn-secondary">Limpar</a>
+  </form>
+</div>
+
+<script>
+(function(){
+  const sel = document.getElementById('fil-setor');
+  const eq  = document.getElementById('fil-eq');
+  function filtrarEq() {
+    const sid = sel.value;
+    [...eq.options].forEach(o => {
+      if (!o.value) return;
+      o.hidden = sid && o.dataset.setor !== sid;
+    });
+    if (eq.options[eq.selectedIndex]?.hidden) eq.value = '';
+  }
+  sel.addEventListener('change', filtrarEq);
+  filtrarEq();
+})();
+</script>
+
+{% set total = alertas_tempo|length + alertas_hora|length %}
+{% set n_vencido = alertas_tempo|selectattr('dias_restantes', 'ne', None)|selectattr('dias_restantes', 'lt', 0)|list|length
+                 + alertas_hora|selectattr('dias_projetados', 'ne', None)|selectattr('dias_projetados', 'lt', 0)|list|length %}
+{% set n_urgente = alertas_tempo|selectattr('dias_restantes', 'ne', None)|selectattr('dias_restantes', 'ge', 0)|selectattr('dias_restantes', 'lt', 30)|list|length
+                 + alertas_hora|selectattr('dias_projetados', 'ne', None)|selectattr('dias_projetados', 'ge', 0)|selectattr('dias_projetados', 'lt', 30)|list|length %}
+
+<div class="stats-row">
+  <div class="stat-chip"><strong>{{ total }}</strong> planos externos ativos</div>
+  {% if n_vencido > 0 %}
+  <div class="stat-chip danger"><strong>{{ n_vencido }}</strong> vencido(s)</div>
+  {% endif %}
+  {% if n_urgente > 0 %}
+  <div class="stat-chip warn"><strong>{{ n_urgente }}</strong> urgente(s) (&lt;30 dias)</div>
+  {% endif %}
+  <div class="stat-chip" style="margin-left:auto;font-size:.75rem;color:#94a3b8">
+    Gerado em {{ hoje.strftime('%d/%m/%Y') }}
+  </div>
+</div>
+
+{% if not alertas_tempo and not alertas_hora %}
+<div style="text-align:center;padding:3rem;color:#94a3b8;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)">
+  <div style="font-size:2rem;margin-bottom:.5rem">✅</div>
+  <strong>Nenhum plano de manutenção externa cadastrado.</strong><br>
+  <small>Marque a opção "Manutenção Externa" ao criar ou editar um plano preventivo.</small>
+</div>
+{% endif %}
+
+{# ── POR TEMPO ─────────────────────────────────────────────────────────────── #}
+{% if alertas_tempo %}
+<div class="section-title">📅 Gatilho por Tempo ({{ alertas_tempo|length }} plano{{ 's' if alertas_tempo|length != 1 else '' }})</div>
+<div class="alerta-grid">
+{% for a in alertas_tempo %}
+{% set dias = a.dias_restantes %}
+{% if dias is none %}
+  {% set status = 'sem-data' %}
+{% elif dias < 0 %}
+  {% set status = 'vencido' %}
+{% elif dias < 30 %}
+  {% set status = 'urgente' %}
+{% elif dias < 60 %}
+  {% set status = 'atencao' %}
+{% else %}
+  {% set status = 'ok' %}
+{% endif %}
+<div class="alerta-card {{ status }}">
+  <div class="alerta-header">
+    <div style="flex:1">
+      <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap">
+        <span class="alerta-eq-code">{{ a.codigo|cod_curto }}</span>
+        <span class="alerta-eq-name">{{ a.eq_nome }}</span>
+      </div>
+      <div class="alerta-eq-meta">{{ a.setor_nome or '—' }} · {{ a.fabrica }}</div>
+    </div>
+    <span class="badge-dias badge-{{ status }}">
+      {% if dias is none %}
+        Sem data
+      {% elif dias < 0 %}
+        Vencido há {{ (-dias) }} dias
+      {% elif dias == 0 %}
+        Vence hoje
+      {% else %}
+        {{ dias }} dias
+      {% endif %}
+    </span>
+  </div>
+  <div class="alerta-body">
+    <div class="alerta-row"><span class="alerta-lbl">Plano:</span><span class="alerta-val">{{ a.nome }}</span></div>
+    <div class="alerta-row">
+      <span class="alerta-lbl">Periodicidade:</span>
+      <span class="alerta-val">A cada {{ a.intervalo_dias }} dia{{ 's' if a.intervalo_dias != 1 else '' }}</span>
+    </div>
+    {% if a.data_prevista %}
+    <div class="alerta-row">
+      <span class="alerta-lbl">Prevista para:</span>
+      <span class="alerta-val" style="font-weight:600">{{ a.data_prevista.strftime('%d/%m/%Y') }}</span>
+    </div>
+    {% endif %}
+    {% if a.fabricante or a.modelo %}
+    <div class="alerta-row">
+      <span class="alerta-lbl">Equipamento:</span>
+      <span class="alerta-val">{{ a.fabricante or '' }}{% if a.modelo %} / {{ a.modelo }}{% endif %}</span>
+    </div>
+    {% endif %}
+    {% if a.numero_serie %}
+    <div class="alerta-row"><span class="alerta-lbl">Nº Série:</span><span class="alerta-val">{{ a.numero_serie }}</span></div>
+    {% endif %}
+  </div>
+  {% if a.fornecedor %}
+  <div class="alerta-footer">
+    <span class="alerta-fornecedor" title="{{ a.fornecedor }}">🏭 {{ a.fornecedor }}</span>
+    <a href="{{ url_for('preventiva.editar', pid=a.id) }}" class="btn btn-xs btn-outline no-print">Editar</a>
+  </div>
+  {% else %}
+  <div class="alerta-footer" style="justify-content:flex-end">
+    <a href="{{ url_for('preventiva.editar', pid=a.id) }}" class="btn btn-xs btn-outline no-print">Editar</a>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+
+{# ── POR HORÍMETRO ─────────────────────────────────────────────────────────── #}
+{% if alertas_hora %}
+<div class="section-title">⏱ Gatilho por Horímetro ({{ alertas_hora|length }} plano{{ 's' if alertas_hora|length != 1 else '' }})</div>
+<div class="alerta-grid">
+{% for a in alertas_hora %}
+{% set dias = a.dias_projetados %}
+{% if a.proxima_execucao_horas is none %}
+  {% set status = 'sem-data' %}
+{% elif a.h_restantes is not none and a.h_restantes <= 0 %}
+  {% set status = 'vencido' %}
+{% elif dias is none %}
+  {% set status = 'sem-data' %}
+{% elif dias < 30 %}
+  {% set status = 'urgente' %}
+{% elif dias < 60 %}
+  {% set status = 'atencao' %}
+{% else %}
+  {% set status = 'ok' %}
+{% endif %}
+<div class="alerta-card {{ status }}">
+  <div class="alerta-header">
+    <div style="flex:1">
+      <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap">
+        <span class="alerta-eq-code">{{ a.codigo|cod_curto }}</span>
+        <span class="alerta-eq-name">{{ a.eq_nome }}</span>
+      </div>
+      <div class="alerta-eq-meta">{{ a.setor_nome or '—' }} · {{ a.fabrica }}</div>
+    </div>
+    <span class="badge-dias badge-{{ status }}">
+      {% if a.h_restantes is not none and a.h_restantes <= 0 %}
+        Vencido ({{ (-a.h_restantes)|int }}h atrás)
+      {% elif dias is none %}
+        Sem projeção
+      {% else %}
+        ~{{ dias }} dias
+      {% endif %}
+    </span>
+  </div>
+  <div class="alerta-body">
+    <div class="alerta-row"><span class="alerta-lbl">Plano:</span><span class="alerta-val">{{ a.nome }}</span></div>
+    <div class="alerta-row">
+      <span class="alerta-lbl">Intervalo:</span>
+      <span class="alerta-val">A cada {{ a.intervalo_horas|int }} h</span>
+    </div>
+    {% if a.proxima_execucao_horas %}
+    <div class="alerta-row">
+      <span class="alerta-lbl">Próxima em:</span>
+      <span class="alerta-val">{{ a.proxima_execucao_horas|int }} h
+        {% if a.horas_atuais is not none %}
+        <span style="color:#94a3b8">(atual: {{ a.horas_atuais|int }} h — restam {{ [a.h_restantes, 0]|max|int }} h)</span>
+        {% endif %}
+      </span>
+    </div>
+    {% endif %}
+    {% if a.taxa_diaria %}
+    <div class="alerta-row">
+      <span class="alerta-lbl">Taxa uso:</span>
+      <span class="alerta-val">{{ a.taxa_diaria }} h/dia (média histórica)</span>
+    </div>
+    {% endif %}
+    {% if a.fabricante or a.modelo %}
+    <div class="alerta-row">
+      <span class="alerta-lbl">Equipamento:</span>
+      <span class="alerta-val">{{ a.fabricante or '' }}{% if a.modelo %} / {{ a.modelo }}{% endif %}</span>
+    </div>
+    {% endif %}
+    {% if a.numero_serie %}
+    <div class="alerta-row"><span class="alerta-lbl">Nº Série:</span><span class="alerta-val">{{ a.numero_serie }}</span></div>
+    {% endif %}
+  </div>
+  {% if a.fornecedor %}
+  <div class="alerta-footer">
+    <span class="alerta-fornecedor" title="{{ a.fornecedor }}">🏭 {{ a.fornecedor }}</span>
+    <a href="{{ url_for('preventiva.editar', pid=a.id) }}" class="btn btn-xs btn-outline no-print">Editar</a>
+  </div>
+  {% else %}
+  <div class="alerta-footer" style="justify-content:flex-end">
+    <a href="{{ url_for('preventiva.editar', pid=a.id) }}" class="btn btn-xs btn-outline no-print">Editar</a>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

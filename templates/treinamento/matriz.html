@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}Matriz de Versatilidade{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📊 Matriz de Versatilidade</h2>
+  <div style="display:flex;gap:.5rem">
+    <a href="{{ url_for('treinamento.matriz_imprimir') }}" target="_blank" class="btn btn-outline">🖨 Exportar PDF</a>
+    <a href="{{ url_for('treinamento.lista') }}" class="btn btn-outline">📝 PDCAs</a>
+    <a href="{{ url_for('treinamento.novo') }}" class="btn btn-primary">+ Novo PDCA</a>
+  </div>
+</div>
+
+{% if not colaboradores or not equipamentos %}
+<div class="card" style="text-align:center;padding:3rem">
+  <div style="font-size:2.5rem;margin-bottom:.75rem">📊</div>
+  <div style="font-weight:700;color:#374151;margin-bottom:.4rem">Matriz ainda vazia</div>
+  <div style="color:#6b7280;font-size:.9rem;margin-bottom:1.5rem">
+    Registre PDCAs de treinamento para popular a matriz. Cada PDCA vincula colaboradores aos equipamentos abordados.
+  </div>
+  <a href="{{ url_for('treinamento.novo') }}" class="btn btn-primary">+ Registrar Primeiro PDCA</a>
+</div>
+{% else %}
+
+{# ── KPIs de validação ── #}
+{% set pending = total_exec_pairs - trained_exec_pairs %}
+<div class="kpi-row" style="margin-bottom:1.25rem">
+  <div class="kpi-card" style="background:#eff6ff">
+    <div class="kpi-val" style="color:#1e40af">{{ n_executors }}</div>
+    <div class="kpi-label">Executores designados</div>
+  </div>
+  <div class="kpi-card kpi-success">
+    <div class="kpi-val">{{ trained_exec_pairs }}</div>
+    <div class="kpi-label">Executor + PDCA completo</div>
+  </div>
+  {% if pending > 0 %}
+  <div class="kpi-card kpi-danger">
+    <div class="kpi-val">{{ pending }}</div>
+    <div class="kpi-label">Executor sem PDCA completo</div>
+  </div>
+  {% else %}
+  <div class="kpi-card" style="background:#f0fdf4">
+    <div class="kpi-val" style="color:#166534">✅</div>
+    <div class="kpi-label">Todos executores treinados</div>
+  </div>
+  {% endif %}
+  <div class="kpi-card" style="background:#f8fafc">
+    <div class="kpi-val" style="color:#475569">{{ colaboradores|length }}</div>
+    <div class="kpi-label">Total na matriz</div>
+  </div>
+</div>
+
+<div style="margin-bottom:.75rem;font-size:.85rem;color:#64748b">
+  <strong>{{ colaboradores|length }}</strong> colaborador{{ 'es' if colaboradores|length != 1 }} ×
+  <strong>{{ equipamentos|length }}</strong> equipamento{{ 's' if equipamentos|length != 1 }} —
+  cabeçalho mostra <strong>treinados/executores</strong> por equipamento
+</div>
+
+<div style="overflow-x:auto">
+  <table class="table table-sm" style="border-collapse:collapse;font-size:.78rem;min-width:max-content">
+    <thead>
+      <tr>
+        <th style="position:sticky;left:0;background:#f8fafc;z-index:2;min-width:190px;white-space:nowrap;border-right:2px solid #cbd5e1">
+          Colaborador / Função
+        </th>
+        {% for eq in equipamentos %}
+        {% set stat = eq_stats[eq.id] %}
+        <th style="text-align:center;padding:.3rem .4rem;white-space:nowrap;min-width:80px;border-bottom:2px solid #e2e8f0"
+            title="{{ eq.nome }} — {{ eq.setor_nome or 'Sem setor' }}">
+          <div style="writing-mode:vertical-rl;transform:rotate(180deg);max-height:100px;overflow:hidden;font-weight:600;color:#1e293b">
+            {{ eq.codigo | cod_curto }}
+          </div>
+          <div style="font-size:.68rem;color:#94a3b8;writing-mode:vertical-rl;transform:rotate(180deg);max-height:60px;overflow:hidden">
+            {{ eq.nome[:20] }}{% if eq.nome|length > 20 %}…{% endif %}
+          </div>
+          {% if stat.total > 0 %}
+          <div style="font-size:.62rem;margin-top:.35rem;white-space:nowrap;line-height:1.2">
+            {% if stat.trained == stat.total %}
+              <span style="color:#166534;font-weight:700" title="{{ stat.trained }} executor(es) com PDCA assinado">✅ {{ stat.trained }}/{{ stat.total }}</span>
+            {% elif stat.trained == 0 %}
+              <span style="color:#dc2626;font-weight:700" title="Nenhum executor com PDCA completo">⚠ 0/{{ stat.total }}</span>
+            {% else %}
+              <span style="color:#d97706;font-weight:700" title="{{ stat.trained }} de {{ stat.total }} executores com PDCA assinado">{{ stat.trained }}/{{ stat.total }}</span>
+            {% endif %}
+          </div>
+          {% endif %}
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for col in colaboradores %}
+      <tr>
+        <td style="position:sticky;left:0;background:#fff;z-index:1;border-right:2px solid #cbd5e1;white-space:nowrap;padding:.4rem .6rem">
+          <div style="font-weight:600;color:#1e293b;display:flex;align-items:center;gap:.3rem;flex-wrap:wrap">
+            {{ col.nome }}
+            {% if col.id in col_is_executor %}
+            <span style="font-size:.6rem;background:#dbeafe;color:#1d4ed8;padding:1px 5px;border-radius:9999px;font-weight:600;flex-shrink:0">executor</span>
+            {% endif %}
+          </div>
+          <div style="font-size:.72rem;color:#64748b">{{ col.cargo or '—' }}</div>
+        </td>
+        {% for eq in equipamentos %}
+        {% set cell_pdcas = mapa.get((col.id, eq.id), []) %}
+        {% set is_exec = (col.id, eq.id) in executor_set %}
+        {% set has_signed = cell_pdcas | selectattr('assinou') | list | length > 0 %}
+        {% set has_pdca = cell_pdcas | length > 0 %}
+        <td style="text-align:center;padding:.25rem;
+            {%- if is_exec and has_signed -%}background:#f0fdf4;border:2px solid #4ade80
+            {%- elif is_exec and has_pdca -%}background:#fefce8;border:2px solid #fbbf24
+            {%- elif is_exec -%}background:#fff7ed;border:2px solid #fb923c
+            {%- elif has_pdca -%}background:#f0fdf4;border:1px solid #f1f5f9
+            {%- else -%}background:#fff;border:1px solid #f1f5f9{%- endif -%}">
+          {% if has_pdca %}
+            {% for item in cell_pdcas %}
+            <a href="{{ url_for('treinamento.detalhe', pdca_id=item.pdca_id) }}"
+               title="PDCA {{ item.numero }}{% if not item.assinou %} — não assinado ainda{% endif %}"
+               style="display:inline-block;font-size:.68rem;font-weight:700;font-family:monospace;line-height:1.4;text-decoration:none;color:{% if item.assinou %}#166534{% else %}#a16207{% endif %}">
+              {{ item.numero }}{% if not item.assinou %}<sup style="font-size:.55rem">✎</sup>{% endif %}
+            </a>
+            {% if not loop.last %}<br>{% endif %}
+            {% endfor %}
+          {% elif is_exec %}
+            <span style="font-size:.75rem;color:#ea580c;font-weight:700" title="Executor designado — sem PDCA de treinamento">—</span>
+          {% else %}
+            <span style="color:#e2e8f0;font-size:1rem">·</span>
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div style="margin-top:1.1rem;font-size:.78rem;color:#6b7280;display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap">
+  <span style="display:inline-flex;align-items:center;gap:.35rem">
+    <span style="width:14px;height:14px;background:#f0fdf4;border:2px solid #4ade80;border-radius:2px;display:inline-block"></span>
+    Executor + PDCA assinado ✅
+  </span>
+  <span style="display:inline-flex;align-items:center;gap:.35rem">
+    <span style="width:14px;height:14px;background:#fefce8;border:2px solid #fbbf24;border-radius:2px;display:inline-block"></span>
+    Executor + PDCA sem assinatura
+  </span>
+  <span style="display:inline-flex;align-items:center;gap:.35rem">
+    <span style="width:14px;height:14px;background:#fff7ed;border:2px solid #fb923c;border-radius:2px;display:inline-block"></span>
+    Executor sem PDCA registrado
+  </span>
+  <span style="display:inline-flex;align-items:center;gap:.35rem">
+    <span style="width:14px;height:14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:2px;display:inline-block"></span>
+    Treinado (não executor neste plano)
+  </span>
+  <span style="display:inline-flex;align-items:center;gap:.35rem;margin-left:auto">
+    Cabeçalho: <strong style="color:#166534">treinados</strong> / total executores
+  </span>
+</div>
+
+{% endif %}
+{% endblock %}

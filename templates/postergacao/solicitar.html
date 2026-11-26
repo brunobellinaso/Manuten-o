@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block title %}Solicitar Postergação{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📩 Solicitar Postergação de Manutenção</h2>
+</div>
+
+<div class="card" style="max-width:760px;margin:0 auto">
+  <div class="card-header" style="background:#fef3c7;color:#92400e">
+    Informações do Plano
+  </div>
+  <div style="padding:1rem">
+    <table class="table table-sm" style="margin-bottom:0">
+      <tr><th style="width:180px">Plano</th><td><strong>{{ plano.nome }}</strong></td></tr>
+      <tr><th>Equipamento</th><td><code>{{ plano.codigo|cod_curto }}</code> — {{ plano.eq_nome }}</td></tr>
+      <tr><th>Setor</th><td>{{ plano.setor_nome or '—' }}</td></tr>
+      <tr><th>Mês de referência</th><td><strong>{{ mes_ref | replace('-','/') }}</strong> (execução deveria ocorrer até o último dia deste mês)</td></tr>
+    </table>
+  </div>
+</div>
+
+{% if historico_corretivas %}
+<div class="card mt-3" style="max-width:760px;margin:1rem auto 0;border-color:#fca5a5">
+  <div class="card-header" style="background:#fef2f2;color:#991b1b">
+    ⚠ Histórico de Corretivas deste Equipamento (últimas {{ historico_corretivas|length }})
+  </div>
+  <div style="padding:.5rem 1rem">
+    <p style="font-size:.8rem;color:#6b7280;margin-bottom:.5rem">
+      Considere este histórico na sua análise de risco abaixo.
+    </p>
+    <table class="table table-sm" style="font-size:.82rem">
+      <thead>
+        <tr>
+          <th>OS</th><th>Data</th><th>Descrição</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for os in historico_corretivas %}
+        <tr>
+          <td><code style="font-size:.78rem">{{ os.numero }}</code></td>
+          <td style="white-space:nowrap">{{ os.data_abertura|br_date }}</td>
+          <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ os.descricao }}">
+            {{ os.descricao[:80] }}{% if os.descricao|length > 80 %}…{% endif %}
+          </td>
+          <td>
+            <span class="badge badge-os-{{ os.status }}" style="font-size:.7rem">
+              {{ os.status|replace('_',' ')|title }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card mt-3" style="max-width:760px;margin:1rem auto 0">
+  <div class="card-header">Justificativa e Análise de Risco</div>
+  <div style="padding:1rem">
+    <form method="post">
+      <div style="margin-bottom:1rem">
+        <label style="display:block;font-weight:600;margin-bottom:.4rem">
+          Motivo pelo qual a manutenção não pode ser realizada dentro do mês: <span style="color:red">*</span>
+        </label>
+        <textarea name="motivo" rows="4" required
+          style="width:100%;padding:.5rem;border:1px solid #d1d5db;border-radius:.375rem;font-size:.93rem;resize:vertical"
+          placeholder="Ex: equipamento em manutenção corretiva urgente, aguardando peça, operação crítica não pode ser interrompida..."></textarea>
+      </div>
+
+      <div style="margin-bottom:1rem">
+        <label style="display:block;font-weight:600;margin-bottom:.4rem">
+          Nível de Risco da Postergação: <span style="color:red">*</span>
+        </label>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;padding:.4rem .8rem;border:2px solid #e2e8f0;border-radius:.375rem;font-size:.9rem"
+                 id="lbl-baixo">
+            <input type="radio" name="risco_nivel" value="baixo" required
+                   onchange="colorLabel()" style="margin:0"> 🟢 Baixo
+          </label>
+          <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;padding:.4rem .8rem;border:2px solid #e2e8f0;border-radius:.375rem;font-size:.9rem"
+                 id="lbl-medio">
+            <input type="radio" name="risco_nivel" value="medio"
+                   onchange="colorLabel()" style="margin:0"> 🟡 Médio
+          </label>
+          <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;padding:.4rem .8rem;border:2px solid #e2e8f0;border-radius:.375rem;font-size:.9rem"
+                 id="lbl-alto">
+            <input type="radio" name="risco_nivel" value="alto"
+                   onchange="colorLabel()" style="margin:0"> 🔴 Alto
+          </label>
+          <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;padding:.4rem .8rem;border:2px solid #e2e8f0;border-radius:.375rem;font-size:.9rem"
+                 id="lbl-critico">
+            <input type="radio" name="risco_nivel" value="critico"
+                   onchange="colorLabel()" style="margin:0"> ⛔ Crítico
+          </label>
+        </div>
+      </div>
+
+      <div style="margin-bottom:1.25rem">
+        <label style="display:block;font-weight:600;margin-bottom:.4rem">
+          Análise de Risco: <span style="color:red">*</span>
+        </label>
+        <textarea name="risco_analise" rows="4" required
+          style="width:100%;padding:.5rem;border:1px solid #d1d5db;border-radius:.375rem;font-size:.93rem;resize:vertical"
+          placeholder="Descreva: quais falhas podem ocorrer sem a manutenção? Qual o impacto produtivo? Existem medidas de controle compensatórias? O histórico de corretivas indica algum padrão de falha relacionado?"></textarea>
+        <small style="color:#6b7280;font-size:.78rem">
+          Considere o histórico de corretivas acima para embasar sua análise.
+        </small>
+      </div>
+
+      <div style="display:flex;gap:1rem;align-items:center">
+        <button type="submit" class="btn btn-warning" style="background:#d97706;color:#fff;border:none;padding:.5rem 1.5rem;border-radius:.375rem;font-weight:600;cursor:pointer">
+          📩 Enviar Solicitação à Direção
+        </button>
+        <a href="{{ url_for('lider.painel') }}" class="btn btn-outline">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card mt-3" style="max-width:760px;margin:1rem auto 0;background:#eff6ff;border-color:#bfdbfe">
+  <div style="padding:.75rem 1rem;font-size:.85rem;color:#1d4ed8">
+    <strong>ℹ Como funciona:</strong> Sua solicitação será enviada à direção, que poderá aprovar e definir um novo prazo, ou rejeitar a postergação. Você será notificado no painel do líder.
+  </div>
+</div>
+
+<script>
+function colorLabel() {
+  var colors = { baixo: '#16a34a', medio: '#d97706', alto: '#dc2626', critico: '#7c3aed' };
+  var borders = { baixo: '#bbf7d0', medio: '#fde68a', alto: '#fca5a5', critico: '#ddd6fe' };
+  ['baixo','medio','alto','critico'].forEach(function(v) {
+    var lbl = document.getElementById('lbl-' + v);
+    var inp = lbl.querySelector('input');
+    if (inp.checked) {
+      lbl.style.borderColor = colors[v];
+      lbl.style.color = colors[v];
+      lbl.style.fontWeight = '700';
+    } else {
+      lbl.style.borderColor = '#e2e8f0';
+      lbl.style.color = '';
+      lbl.style.fontWeight = '';
+    }
+  });
+}
+</script>
+{% endblock %}

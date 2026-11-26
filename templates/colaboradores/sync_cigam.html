@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Sync CIGAM{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔄 Sincronização CIGAM — Colaboradores</h2>
+  <a href="{{ url_for('colaboradores.lista') }}" class="btn btn-secondary">← Voltar</a>
+</div>
+
+<div class="card mb-3" style="max-width:680px">
+  <div class="card-header">Sincronizar com arquivo de rede</div>
+  <div class="card-body">
+    <div class="info-box mb-3">
+      Lê o arquivo <strong>funcionario_funcao.csv</strong> exportado pelo CIGAM, remove os prefixos numéricos
+      (ex: <code>4415 - VILMAR PRUSS COSTA</code> → <code>VILMAR PRUSS COSTA</code>) e atualiza
+      o cadastro de colaboradores.<br>
+      Colaboradores existentes são <strong>atualizados</strong>; novos são <strong>inseridos</strong>.
+    </div>
+    <form method="POST">
+      <div class="form-group">
+        <label>Caminho do arquivo CSV</label>
+        <input type="text" name="caminho" class="form-control"
+               value="{{ caminho_padrao }}"
+               placeholder="W:\Qualidade\funcionario_funcao.csv">
+        <small class="text-muted">Caminho de rede onde o CIGAM exporta o arquivo.</small>
+      </div>
+      <button type="submit" class="btn btn-primary">🔄 Executar Sincronização</button>
+    </form>
+
+    {% if resultado %}
+    <div class="result-box mt-3">
+      <h4>Resultado</h4>
+      <div class="kpi-row">
+        <div class="kpi-card kpi-success"><div class="kpi-val">{{ resultado.inseridos }}</div><div class="kpi-label">Inseridos</div></div>
+        <div class="kpi-card kpi-info"><div class="kpi-val">{{ resultado.atualizados }}</div><div class="kpi-label">Atualizados</div></div>
+        <div class="kpi-card"><div class="kpi-val">{{ resultado.ignorados }}</div><div class="kpi-label">Ignorados</div></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if historico %}
+<div class="card" style="max-width:680px">
+  <div class="card-header">Histórico de Sincronizações</div>
+  <table class="table table-sm">
+    <thead><tr><th>Data/Hora</th><th>Arquivo</th><th>Inseridos</th><th>Atualizados</th><th>Ignorados</th></tr></thead>
+    <tbody>
+      {% for h in historico %}
+      <tr>
+        <td>{{ h.criado_em|br_datetime }}</td>
+        <td><small>{{ h.arquivo }}</small></td>
+        <td>{{ h.inseridos }}</td>
+        <td>{{ h.atualizados }}</td>
+        <td>{{ h.ignorados }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

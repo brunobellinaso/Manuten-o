@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}Medir Vazão — {{ eq.codigo|cod_curto }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>🔵 Medição de Vazão de Gás</h2>
+  <a href="{{ url_for('vazao_gas.historico', eid=eq.id) }}" class="btn btn-secondary">← Histórico</a>
+</div>
+
+<div class="card" style="max-width:560px">
+  <div class="card-body">
+    <div style="background:#eff6ff;border-radius:.4rem;padding:.7rem 1rem;margin-bottom:1rem">
+      <strong>{{ eq.codigo|cod_curto }}</strong> — {{ eq.nome }}
+      {% if eq.setor_nome %}<br><small class="text-muted">{{ eq.setor_nome }}</small>{% endif %}
+    </div>
+
+    <div style="background:#fefce8;border:1px solid #fde68a;border-radius:.4rem;padding:.65rem 1rem;margin-bottom:1.2rem;font-size:.85rem;color:#92400e">
+      <strong>Instrução:</strong> Registre apenas a leitura inicial da vazão (antes de qualquer ajuste).
+      Se o valor estiver fora da faixa de <strong>{{ ref_min }}–{{ ref_max }} L/min</strong>, corrija o aparelho
+      e registre a ação realizada abaixo. <em>Não é necessário registrar o valor após a correção.</em>
+      <br>Instrumento: <strong>Fluxômetro</strong>
+    </div>
+
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>Data *</label>
+          <input type="date" name="data" class="form-control" value="{{ hoje }}" required>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-6">
+          <label>M — Manômetro (L/min)</label>
+          <input type="number" name="valor_manometro" class="form-control" step="0.1" min="0" max="100"
+                 placeholder="Ex: 12.5" id="inputM" oninput="verificarFaixa()">
+          <small class="text-muted">Leitura inicial no manômetro</small>
+        </div>
+        <div class="form-group col-6">
+          <label>T — Tocha (L/min)</label>
+          <input type="number" name="valor_tocha" class="form-control" step="0.1" min="0" max="100"
+                 placeholder="Ex: 13.0" id="inputT" oninput="verificarFaixa()">
+          <small class="text-muted">Leitura inicial na ponta da tocha</small>
+        </div>
+      </div>
+
+      <div id="alerta-faixa" style="display:none;background:#fef2f2;border:1px solid #fca5a5;border-radius:.4rem;padding:.5rem .9rem;margin-bottom:.8rem;color:#dc2626;font-size:.88rem">
+        ⚠ Valor fora da faixa ({{ ref_min }}–{{ ref_max }} L/min) — corrija o aparelho e registre a ação abaixo.
+      </div>
+
+      <div class="form-group">
+        <label>O — Ação Realizada <small class="text-muted">(se necessária correção)</small></label>
+        <select name="acao" class="form-control" id="selAcao" onchange="toggleAcaoObs()">
+          <option value="">Nenhuma ação necessária</option>
+          {% for k, v in acoes.items() %}
+          <option value="{{ k }}">{{ k }} — {{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group" id="divAcaoObs" style="display:none">
+        <label>Descrição da ação</label>
+        <input type="text" name="acao_obs" class="form-control" placeholder="Descreva a ação realizada...">
+      </div>
+
+      <div class="form-group">
+        <label>Observações</label>
+        <textarea name="observacoes" class="form-control" rows="2" placeholder="Observações adicionais..."></textarea>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Salvar Leitura</button>
+        <a href="{{ url_for('vazao_gas.painel') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const refMin = {{ ref_min }}, refMax = {{ ref_max }};
+
+function verificarFaixa() {
+  const m = parseFloat(document.getElementById('inputM').value);
+  const t = parseFloat(document.getElementById('inputT').value);
+  const fora = (!isNaN(m) && (m < refMin || m > refMax)) ||
+               (!isNaN(t) && (t < refMin || t > refMax));
+  document.getElementById('alerta-faixa').style.display = fora ? '' : 'none';
+}
+
+function toggleAcaoObs() {
+  const v = document.getElementById('selAcao').value;
+  document.getElementById('divAcaoObs').style.display = v === '8' ? '' : 'none';
+}
+</script>
+{% endblock %}

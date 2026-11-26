@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+{% block title %}{{ ordem.numero }}{% endblock %}
+{% block content %}
+<section class="maintenance-print-order" aria-label="Ordem de serviço para impressão">
+  <header class="os-print-title">
+    <div class="os-print-logo"><img src="{{ url_for('static', filename='img/logo_screw.png') }}" alt="SCREW"></div>
+    <div><h1>ORDEM DE SERVIÇO</h1></div>
+  </header>
+  <table class="os-print-table os-print-identification">
+    <tr><th>ORDEM DE SERVIÇO Nº:</th><td>{{ ordem.numero }}</td><th>SITUAÇÃO:</th><td>Aberta</td></tr>
+    <tr><th>SOLICITANTE:</th><td>{{ ordem.solicitante_nome or ordem.criado_por_nome or 'Não informado' }}</td><th>DATA / HORA:</th><td>{{ ordem.data_abertura|br_date }} {{ (ordem.criado_em or '')[11:16] }}</td></tr>
+  </table>
+  <div class="os-print-section-title">Descrição da Manutenção:</div>
+  <table class="os-print-table os-print-fields">
+    <colgroup><col style="width:34mm"><col><col style="width:18mm"><col style="width:50mm"></colgroup>
+    <tr><th>LOCAL:</th><td>{{ (ordem.setor_nome or ordem.fabrica or '')|replace('Lamina??o', 'Laminação') }}</td><th>MF:</th><td>{{ ordem.eq_codigo }}</td></tr>
+    <tr><th>EQUIPAMENTO:</th><td colspan="3">{{ ordem.eq_nome }}</td></tr>
+    <tr><th>EQUIPE:</th><td colspan="3">{% set equipe_impressao=(ordem.equipe or '')|lower %}{% if 'mec' in equipe_impressao and ('elet' in equipe_impressao or 'elét' in equipe_impressao) %}Mecânico / Eletricista{% elif 'elet' in equipe_impressao or 'elét' in equipe_impressao %}Eletricista{% elif 'mec' in equipe_impressao %}Mecânico{% endif %}</td></tr>
+    <tr><th>SOLICITADO:</th><td colspan="3">{{ ordem.descricao }}</td></tr>
+  </table>
+  <div class="os-print-section-title centered">ATIVIDADES DA ORDEM DE SERVIÇO</div>
+  <table class="os-print-table os-print-activities">
+    <thead><tr><th>Etapa</th><th>Atividade</th><th>Data Início</th><th>Hora Início</th><th>Data Conclusão</th><th>Hora Conclusão</th></tr></thead>
+    <tbody><tr><td>1</td><td>MANUTENÇÃO {{ ordem.tipo|upper }}</td><td></td><td></td><td></td><td></td></tr></tbody>
+  </table>
+  <div class="os-print-writing-block service-executed"><strong>Serviço Executado</strong><div class="os-print-writing-lines" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+  <div class="os-print-signatures"><div><span></span><strong>Executante/s</strong><small></small></div></div>
+  <div class="os-print-validation-title">VALIDAÇÃO DE CONCLUSÃO DO CHAMADO POR PARTE DO SETOR SOLICITANTE</div>
+  <p class="os-print-declaration">DECLARO QUE O SERVIÇO FOI CONCLUÍDO E A ORDEM DE SERVIÇO SERÁ ENCERRADA.</p>
+  <div class="os-print-validation-signature"><div><span></span><strong>Líder ou responsável do Setor</strong></div><p>Data e Hora: _____/_____/_____ às _____:_____ .</p></div>
+</section>
+
+<div class="maintenance-screen-order">
+<!-- Cabeçalho de impressão -->
+<div class="print-header print-only">
+  SGM — Chamado de Manutenção | Emissão: <script>document.write(new Date().toLocaleDateString('pt-BR'))</script>
+</div>
+
+<div class="page-header no-print">
+  <h2>📋 {{ ordem.numero }}
+    <span class="badge badge-os-{{ ordem.status }}">{{ status_labels.get(ordem.status, ordem.status) }}</span>
+  </h2>
+  <div>
+    <button onclick="window.print()" class="btn btn-outline">🖨 Imprimir</button>
+    <a href="{{ url_for('dashboard.index', aba='custos') }}" class="btn btn-info">📦 Materiais / SOF</a>
+    {% if ordem.status == 'executada' and g.current_user.papel in ('lider','admin') %}
+    <a href="{{ url_for('os.validar', oid=ordem.id) }}" class="btn btn-success">✅ Validar</a>
+    {% endif %}
+    {% if g.current_user.papel in ('admin','manutencao') %}
+    <button type="submit" form="osUnifiedForm" class="btn btn-warning no-print">💾 Salvar</button>
+    {% endif %}
+    {% if g.current_user.papel == 'admin' %}
+    <form method="POST" action="{{ url_for('os.excluir', oid=ordem.id) }}" style="display:inline"
+          onsubmit="return confirm('Excluir o chamado {{ ordem.numero }}? Esta ação não pode ser desfeita.')">
+      <button type="submit" class="btn btn-danger no-print">🗑 Excluir</button>
+    </form>
+    {% endif %}
+    <a href="{{ retorno }}" class="btn btn-secondary no-print" id="fastReturnButton">← Voltar</a>
+  </div>
+</div>
+
+<form id="osUnifiedForm" method="POST" action="{{ url_for('os.editar', oid=ordem.id, retorno=retorno) }}">
+  <input type="hidden" name="numero" value="{{ ordem.numero }}">
+  <input type="hidden" name="tipo" value="{{ ordem.tipo }}"><input type="hidden" name="prioridade" value="{{ ordem.prioridade }}">
+  <input type="hidden" name="data_abertura" value="{{ ordem.data_abertura or '' }}">
+  <input type="hidden" name="prazo" value="{{ ordem.prazo or '' }}"><input type="hidden" name="solicitante_id" value="{{ ordem.solicitante_id or '' }}"><input type="hidden" name="executor_id" value="{{ ordem.executor_id or '' }}">
+  <input type="hidden" name="data_execucao" value="{{ ordem.data_execucao or '' }}">
+  <input type="hidden" name="equipe" value="{{ ordem.equipe or '' }}"><input type="hidden" name="custo" value="{{ ordem.custo or 0 }}"><input type="hidden" name="data_validacao" value="{{ ordem.data_validacao or '' }}"><input type="hidden" name="lider_validador_id" value="{{ ordem.lider_validador_id or '' }}"><input type="hidden" name="motivo_reprovacao" value="{{ ordem.motivo_reprovacao or '' }}">
+<div class="detail-grid unified-os-grid">
+  <div class="card">
+    <div class="card-header">Dados do Chamado</div>
+    <div class="card-body">
+      <div class="detail-row"><span>Número</span><strong>{{ ordem.numero }}</strong></div>
+      <div class="unified-field"><label>Equipamento</label><select name="equipamento_id" class="form-control" required>{% for e in equipamentos %}<option value="{{ e.id }}" {% if e.id == ordem.resolved_equipamento_id %}selected{% endif %}>{{ e.codigo|cod_curto }} — {{ e.nome }} ({{ e.setor_nome or e.fabrica }})</option>{% endfor %}</select></div>
+      <div class="detail-row"><span>Fábrica / Setor</span><span>{{ ordem.fabrica }} / {{ ordem.setor_nome or '—' }}</span></div>
+      <div class="detail-row"><span>Chamado aberto em</span><span>{{ ordem.criado_em|br_datetime }}</span></div>
+      <div class="detail-row"><span>Solicitante</span><strong>{{ ordem.solicitante_nome or ordem.criado_por_nome or 'Não informado' }}</strong></div>
+      <div class="unified-field description-field"><label>Descrição do problema / serviço</label><textarea name="descricao" class="form-control" rows="9" required>{{ ordem.descricao }}</textarea></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Execução / Resultado</div>
+    <div class="card-body">
+      <div class="execution-time-grid">
+        <div class="unified-field"><label>Data início</label><input type="date" id="workStartDate" class="form-control" value="{{ (ordem.inicio_execucao or '')[:10] }}"></div>
+        <div class="unified-field"><label>Hora início</label><input type="time" id="workStartTime" class="form-control" value="{{ (ordem.inicio_execucao or '')[11:16] }}"></div>
+        <div class="unified-field"><label>Data conclusão</label><input type="date" id="workEndDate" class="form-control" value="{{ (ordem.concluido_em or '')[:10] }}"></div>
+        <div class="unified-field"><label>Hora conclusão</label><input type="time" id="workEndTime" class="form-control" value="{{ (ordem.concluido_em or '')[11:16] }}"></div>
+      </div>
+      <input type="hidden" name="inicio_execucao" id="workStartedAtCombined" value="{{ (ordem.inicio_execucao or '')[:16]|replace(' ', 'T') }}"><input type="hidden" name="concluido_em" id="finishedAtCombined" value="{{ (ordem.concluido_em or '')[:16]|replace(' ', 'T') }}">
+      <div class="selected-team-grid"><section><h4>🔧 Mecânicos</h4>{% for nome in mecanicos_selecionados %}<span>{{ nome }}</span>{% else %}<small>Nenhum mecânico selecionado.</small>{% endfor %}</section><section><h4>⚡ Eletricistas</h4>{% for nome in eletricistas_selecionados %}<span>{{ nome }}</span>{% else %}<small>Nenhum eletricista selecionado.</small>{% endfor %}</section></div>
+      <div class="unified-field"><label>Situação</label><select name="status" class="form-control">{% for key,label in editable_status_labels.items() %}<option value="{{ key }}" {% if key == ordem.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="unified-field"><label>O que foi feito</label><textarea name="descricao_execucao" class="form-control execution-text" rows="12" placeholder="Descreva o serviço realizado...">{{ ordem.descricao_execucao or '' }}</textarea></div>
+      <div class="worked-time">Tempo trabalhado (calculado automaticamente): <strong id="workedTime">00:00</strong></div>
+      {% if ordem.data_execucao %}
+      <div class="detail-row"><span>Custo</span><span>R$ {{ '%.2f'|format(ordem.custo or 0) }}</span></div>
+      {% else %}
+      <p class="text-muted">Informe acima o serviço executado.</p>
+      {% endif %}
+
+      {% if ordem.status in ('validada','reprovada') %}
+      <hr>
+      <div class="detail-row"><span>Validado por</span><span>{{ ordem.lider_nome or '—' }}</span></div>
+      <div class="detail-row"><span>Data Validação</span><span>{{ ordem.data_validacao|br_date }}</span></div>
+      {% if ordem.motivo_reprovacao %}
+      <div class="detail-row" style="flex-direction:column;align-items:flex-start">
+        <span class="text-danger">Motivo Reprovação</span>
+        <p style="color:#dc3545;margin-top:.3rem">{{ ordem.motivo_reprovacao }}</p>
+      </div>
+      {% endif %}
+      {% if concluido_em %}
+      <hr>
+      <div class="detail-row"><span>Conclusão</span><span>{{ concluido_em|br_datetime }}</span></div>
+      <div class="detail-row"><span>Tempo para Concluir</span><strong>{{ duracao_chamado or '—' }}</strong></div>
+      {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+</form>
+
+<!-- Peças -->
+{% if pecas %}
+<div class="card">
+  <div class="card-header">Peças / Materiais Utilizados</div>
+  <table class="table table-sm">
+    <thead><tr><th>Descrição</th><th>Qtd</th><th>Unidade</th><th>Custo Unit.</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for p in pecas %}
+      <tr>
+        <td>{{ p.descricao }}</td>
+        <td>{{ p.quantidade or '—' }}</td>
+        <td>{{ p.unidade or '—' }}</td>
+        <td>R$ {{ '%.2f'|format(p.custo_unitario or 0) }}</td>
+        <td>R$ {{ '%.2f'|format(p.custo_total or 0) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Fotos de evidência -->
+{% if fotos %}
+<div class="card">
+  <div class="card-header">Evidências Fotográficas</div>
+  <div class="card-body">
+    <div class="foto-gallery">
+      {% for f in fotos %}
+      {% set ext = f.arquivo.rsplit('.', 1)|last|lower %}
+      {% if ext in ('jpg', 'jpeg', 'png', 'gif', 'webp') %}
+      <a href="{{ url_for('documentos.servir_arquivo', subfolder='os', filename=f.arquivo) }}" target="_blank">
+        <img src="{{ url_for('documentos.servir_arquivo', subfolder='os', filename=f.arquivo) }}"
+             alt="{{ f.descricao or 'Foto' }}" class="foto-thumb">
+      </a>
+      {% else %}
+      <a href="{{ url_for('documentos.ver_arquivo', subfolder='os', filename=f.arquivo) }}"
+         target="_blank" class="doc-thumb" title="{{ f.descricao or f.arquivo }}">
+        <span class="doc-icon">{% if ext == 'pdf' %}📄{% elif ext in ('xls','xlsx') %}📊{% else %}📝{% endif %}</span>
+        <span class="doc-name">{{ f.descricao or ('Arquivo .' + ext) }}</span>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Histórico de alterações -->
+<div class="card">
+  <div class="card-header">Histórico / Trilha de Auditoria</div>
+  <table class="table table-sm">
+    <thead><tr><th>Data/Hora</th><th>Usuário</th><th>Status Anterior</th><th>Status Novo</th><th>Observação</th></tr></thead>
+    <tbody>
+      {% for h in historico %}
+      <tr>
+        <td>{{ h.criado_em|br_datetime }}</td>
+        <td>{{ h.usuario_nome }}</td>
+        <td>{{ status_labels.get(h.status_anterior, h.status_anterior or '—') }}</td>
+        <td><span class="badge badge-os-{{ h.status_novo }}">{{ status_labels.get(h.status_novo, h.status_novo) }}</span></td>
+        <td>{{ h.observacao or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+</div><!-- /.maintenance-screen-order -->
+
+<style>
+.unified-os-grid .card{height:100%}.unified-field{display:grid;gap:.3rem;margin-bottom:.85rem}.unified-field label{font-size:.78rem;font-weight:700;color:#475569}.unified-field textarea{resize:vertical;line-height:1.5}.execution-text{min-height:260px}.unified-os-grid .form-control{width:100%}
+.unified-os-grid>.card:first-child .card-header{font-size:1.08rem;padding:14px 16px}
+.unified-os-grid>.card:first-child .card-body{padding:18px}
+.unified-os-grid>.card:first-child .detail-row{min-height:48px;padding:11px 4px;font-size:1rem}
+.unified-os-grid>.card:first-child .detail-row>span:first-child,.unified-os-grid>.card:first-child .unified-field label{font-size:.9rem;font-weight:800}
+.unified-os-grid>.card:first-child .detail-row strong,.unified-os-grid>.card:first-child .detail-row>span:last-child{font-size:1.02rem}
+.unified-os-grid>.card:first-child .form-control{min-height:44px;padding:10px 12px;font-size:1rem}
+.unified-os-grid>.card:first-child .description-field{margin-top:12px}
+.unified-os-grid>.card:first-child .description-field textarea{min-height:245px;font-size:1.03rem;line-height:1.6}
+.execution-time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.selected-team-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}.selected-team-grid section{min-height:88px;padding:10px;border:1px solid #dbe3ed;border-radius:8px;background:#f8fafc}.selected-team-grid h4{margin:0 0 7px;color:#1e3a8a}.selected-team-grid span{display:inline-block;margin:2px;padding:4px 8px;border-radius:99px;background:#dbeafe;color:#1e40af;font-size:.78rem;font-weight:700}.selected-team-grid small{color:#94a3b8}.worked-time{display:flex;justify-content:space-between;padding:16px;border-radius:8px;background:#eef2f7;font-weight:700}.worked-time strong{font-size:20px;color:#1769e8}.unified-actions{display:flex;justify-content:space-between;align-items:center;margin:10px 0 18px}.unified-actions>div{display:flex;gap:8px}@media(max-width:900px){.execution-time-grid{grid-template-columns:1fr 1fr}.selected-team-grid{grid-template-columns:1fr}}
+.maintenance-print-order{display:none}
+@media print {
+  @page{size:A4 portrait;margin:8mm}
+  .maintenance-screen-order,.sidebar,.topbar,.print-header{display:none!important}
+  .main-content{margin:0!important;padding:0!important;max-width:none!important}
+  body{margin:0!important;background:#fff!important;color:#000!important;font-family:Arial,sans-serif}
+  .maintenance-print-order{display:block!important;width:100%;font-size:10pt;line-height:1.25}
+  .os-print-title{display:grid;grid-template-columns:32mm 1fr;border:1.5px solid #000;min-height:24mm;align-items:center;text-align:center}
+  .os-print-logo{height:100%;display:flex;align-items:center;justify-content:center;border-right:1.5px solid #000;padding:2mm}
+  .os-print-logo img{display:block;max-width:27mm;max-height:18mm;object-fit:contain}
+  .os-print-title h1{font-size:20pt;margin:0}
+  .os-print-table{width:100%;border-collapse:collapse;table-layout:fixed}.os-print-table th,.os-print-table td{border:1px solid #000;padding:2mm;text-align:left;vertical-align:top}
+  .os-print-identification th{width:43mm}.os-print-section-title{border:1px solid #000;border-top:0;padding:2mm;font-weight:700}.os-print-section-title.centered{text-align:center;border-top:1px solid #000;margin-top:3mm}
+  .os-print-fields th{width:34mm}.os-print-activities th,.os-print-activities td{text-align:center}.os-print-activities th:nth-child(1){width:12mm}.os-print-activities th:nth-child(2){width:auto}.os-print-activities th:nth-child(n+3){width:25mm}
+  .os-print-writing-block{box-sizing:border-box;border:1px solid #000;border-top:0;min-height:31mm;padding:2mm}.os-print-writing-block strong{display:block;text-align:center;border-bottom:1px solid #000;margin:-2mm -2mm 2mm;padding:2mm}.os-print-writing-block p{white-space:pre-wrap;margin:2mm 0}.os-print-writing-block.service-executed{height:58mm;min-height:58mm}.os-print-writing-lines{height:47mm;display:grid;grid-template-rows:repeat(7,1fr);padding:0 2mm}.os-print-writing-lines span{display:block;border-bottom:1px solid #777}
+  .os-print-signatures{height:27mm;display:flex;align-items:end;justify-content:center;border:1px solid #000;border-top:0;padding-bottom:3mm}.os-print-signatures div{width:72mm;text-align:center}.os-print-signatures span,.os-print-validation-signature span{display:block;border-top:1px solid #000}.os-print-signatures strong,.os-print-signatures small{display:block}
+  .os-print-validation-title{margin-top:3mm;border:1.5px solid #000;background:#e7e6e6;text-align:center;font-weight:700;padding:2mm}.os-print-declaration{border-left:1.5px solid #000;border-right:1.5px solid #000;margin:0;padding:3mm;text-align:center;font-weight:700}
+  .os-print-validation-signature{height:31mm;border:1.5px solid #000;border-top:0;display:flex;align-items:end;justify-content:space-around;padding:0 8mm 4mm}.os-print-validation-signature div{width:72mm;text-align:center}.os-print-validation-signature p{margin:0 0 4mm}
+}
+</style>
+{% if request.args.get('imprimir') == '1' %}
+<script>window.addEventListener('load', function(){ window.print(); });</script>
+{% endif %}
+<script>
+(function(){
+  var button=document.getElementById('fastReturnButton');
+  if(!button)return;
+  button.addEventListener('click',function(event){
+    if(window.history.length<=1)return;
+    event.preventDefault();
+    window.history.back();
+  });
+})();
+(function(){
+  var sd=document.getElementById('workStartDate'),st=document.getElementById('workStartTime'),ed=document.getElementById('workEndDate'),et=document.getElementById('workEndTime');
+  var started=document.getElementById('workStartedAtCombined'),finished=document.getElementById('finishedAtCombined'),out=document.getElementById('workedTime');
+  function update(){started.value=sd.value&&st.value?sd.value+'T'+st.value:'';finished.value=ed.value&&et.value?ed.value+'T'+et.value:'';var a=Date.parse(started.value),b=Date.parse(finished.value);if(!isFinite(a)||!isFinite(b)||b<a){out.textContent='00:00';return;}var mins=Math.floor((b-a)/60000);out.textContent=String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');}
+  [sd,st,ed,et].forEach(function(input){input.addEventListener('input',update);});update();
+  var form=document.getElementById('osUnifiedForm'),status=form?.querySelector('[name="status"]'),desc=form?.querySelector('[name="descricao_execucao"]');
+  function isConcluido(){return ['validada','concluída','concluida'].indexOf(status?.value)>=0;}
+  function syncRequired(){var req=isConcluido();[sd,st,ed,et,desc].forEach(function(input){if(input)input.required=req;});}
+  status?.addEventListener('change',syncRequired);syncRequired();
+  form?.addEventListener('submit',function(event){
+    update();
+    if(!isConcluido())return;
+    if(!started.value||!finished.value||!desc.value.trim()){
+      event.preventDefault();
+      alert('Para concluir, informe início, conclusão e o serviço executado.');
+      return;
+    }
+    var a=Date.parse(started.value),b=Date.parse(finished.value);
+    if(!isFinite(a)||!isFinite(b)||b<a){
+      event.preventDefault();
+      alert('A conclusão não pode ser anterior ao início do serviço.');
+    }
+  });
+})();
+</script>
+{% endblock %}

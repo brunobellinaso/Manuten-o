@@ -1,0 +1,266 @@
+﻿{% extends 'base.html' %}
+{% block title %}Peças de Reposição{% if eq %} — {{ eq.codigo|cod_curto }}{% endif %}{% endblock %}
+
+{% block content %}
+
+<style>
+.pecas-sync-badge{display:inline-flex;align-items:center;gap:.45rem;border:1px solid #bfdbfe;background:#eff6ff;color:#1e3a8a;border-radius:999px;padding:.28rem .65rem;font-size:.76rem;font-weight:900;white-space:nowrap}
+.pecas-sync-badge.is-updating{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
+.pecas-sync-icon{width:17px;height:17px;border:2px solid #9fc0f4;border-top-color:#1d4ed8;border-radius:50%;display:inline-block;animation:pecas-spin .8s linear infinite}
+.pecas-sync-badge.is-updating .pecas-sync-icon{border-color:#fed7aa;border-top-color:#f97316}
+@keyframes pecas-spin{to{transform:rotate(360deg)}}
+</style>
+
+<div id="pecas-live-region">
+{% if alertas %}
+<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:.5rem;padding:.65rem 1rem;margin-bottom:1rem;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+  <span style="font-weight:700;color:#dc2626;white-space:nowrap">⚠ {{ alertas|length }} peça(s) com estoque baixo:</span>
+  {% for a in alertas %}
+  <span style="background:#fee2e2;color:#dc2626;padding:.15rem .6rem;border-radius:4px;font-size:.8rem;white-space:nowrap">
+    <strong>{{ a.nome }}</strong>{% if a.codigo_ref %} ({{ a.codigo_ref }}){% endif %}: {{ a.estoque_atual }} / {{ a.estoque_minimo }} {{ a.unidade }}
+  </span>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="page-header">
+  <h2>🔩 Peças de Reposição{% if eq %} — <code>{{ eq.codigo|cod_curto }}</code> {{ eq.nome }}{% endif %}</h2>
+  <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+    <span class="pecas-sync-badge" id="pecasSyncBadge" title="A lista busca os dados atualizados do estoque automaticamente a cada 5 segundos">
+      <span class="pecas-sync-icon" aria-hidden="true"></span>
+      <span class="pecas-sync-text">Atualizando a cada 5s</span>
+    </span>
+    <select class="form-control" style="width:auto" onchange="location.href='?eq_id='+this.value">
+      <option value="">Todos os equipamentos</option>
+      {% for e in equipamentos %}
+      <option value="{{ e.id }}" {% if eq_id == e.id|string %}selected{% endif %}>{{ e.codigo }} — {{ e.nome }}</option>
+      {% endfor %}
+    </select>
+    <button onclick="toggleNovaForm()" class="btn btn-primary">+ Nova Peça</button>
+    {% if eq %}
+    <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-secondary">← Equipamento</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Formulário nova peça -->
+<div id="div_nova_form" style="display:none;margin-bottom:1rem">
+  <div class="card" style="border:2px solid #bbf7d0">
+    <div style="background:#dcfce7;color:#166534;padding:.6rem 1rem;font-weight:600;display:flex;justify-content:space-between;align-items:center">
+      <span>+ Cadastrar Nova Peça</span>
+      <button onclick="toggleNovaForm()" type="button" style="background:none;border:none;cursor:pointer;color:#166534;font-size:1.2rem;line-height:1">×</button>
+    </div>
+    <div style="padding:1rem">
+      <form method="POST" action="{{ url_for('pecas.nova') }}">
+        <div class="form-row">
+          <div class="form-group col-4">
+            <label>Nome da Peça *</label>
+            <input type="text" name="nome" class="form-control" required placeholder="Ex: Rolamento 6205">
+          </div>
+          <div class="form-group col-3">
+            <label>Código / Ref.</label>
+            <input type="text" name="codigo_ref" class="form-control" placeholder="SKF-6205">
+          </div>
+          <div class="form-group col-2">
+            <label>Unidade</label>
+            <select name="unidade" class="form-control">
+              <option value="un">un</option>
+              <option value="kg">kg</option>
+              <option value="l">l</option>
+              <option value="m">m</option>
+              <option value="cx">cx</option>
+              <option value="par">par</option>
+              <option value="rolo">rolo</option>
+            </select>
+          </div>
+          <div class="form-group col-3">
+            <label>Observações</label>
+            <input type="text" name="observacoes" class="form-control" placeholder="Marca, fornecedor...">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group col-3">
+            <label>Estoque Inicial</label>
+            <input type="number" name="estoque_inicial" class="form-control" value="0" min="0" step="0.01">
+          </div>
+          <div class="form-group col-3">
+            <label>Estoque Mínimo <small style="color:#64748b">(alerta)</small></label>
+            <input type="number" name="estoque_minimo" class="form-control" value="0" min="0" step="0.01">
+          </div>
+          <div class="form-group col-6">
+            <label>Equipamentos que utilizam esta peça</label>
+            <div style="max-height:160px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:6px;padding:.5rem .75rem;background:#fafafa">
+              {% for e in equipamentos %}
+              <label style="display:flex;align-items:center;gap:.4rem;padding:.15rem 0;cursor:pointer;font-weight:normal;font-size:.85rem">
+                <input type="checkbox" name="equipamento_ids[]" value="{{ e.id }}"
+                       {% if eq_id == e.id|string %}checked{% endif %}
+                       style="width:.9rem;height:.9rem;flex-shrink:0">
+                <code style="font-size:.78rem;color:#475569">{{ e.codigo }}</code> {{ e.nome }}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:.5rem">
+          <button type="submit" class="btn btn-primary">💾 Salvar</button>
+          <button type="button" onclick="toggleNovaForm()" class="btn btn-secondary">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if pecas %}
+<div class="card" style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:.88rem">
+    <thead>
+      <tr style="background:#0f172a;color:#fff">
+        <th style="padding:8px 10px;text-align:left;width:130px">Código</th>
+        <th style="padding:8px 10px;text-align:left">Descrição</th>
+        <th style="padding:8px 10px;text-align:center;width:55px">Unid.</th>
+        <th style="padding:8px 10px;text-align:center;width:90px">Quantidade</th>
+        <th style="padding:8px 10px;text-align:center;width:80px">Mínimo</th>
+        <th style="padding:8px 10px;text-align:left">Equipamentos</th>
+        <th style="padding:8px 10px;text-align:center;width:155px">Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in pecas %}
+      {% set abaixo = p.estoque_minimo and p.estoque_atual <= p.estoque_minimo %}
+      <tr style="border-bottom:1px solid #e2e8f0;{% if abaixo %}background:#fff7ed{% endif %}">
+        <td style="padding:7px 10px;font-family:monospace;font-size:.82rem;color:#475569">{{ p.codigo_ref or '—' }}</td>
+        <td style="padding:7px 10px">
+          <strong>{{ p.nome }}</strong>
+          {% if p.observacoes %}<br><small style="color:#94a3b8">{{ p.observacoes }}</small>{% endif %}
+        </td>
+        <td style="padding:7px 10px;text-align:center">{{ p.unidade }}</td>
+        <td style="padding:7px 10px;text-align:center">
+          <span style="font-weight:700;font-size:1.05rem;color:{% if abaixo %}#dc2626{% elif p.estoque_atual == 0 %}#94a3b8{% else %}#059669{% endif %}">
+            {% if p.estoque_atual == p.estoque_atual|int %}{{ p.estoque_atual|int }}{% else %}{{ "%.2f"|format(p.estoque_atual) }}{% endif %}
+          </span>
+          {% if abaixo %}<br><small style="color:#dc2626;font-weight:700">⚠ Baixo</small>{% endif %}
+        </td>
+        <td style="padding:7px 10px;text-align:center;color:#64748b">
+          {% if p.estoque_minimo == p.estoque_minimo|int %}{{ p.estoque_minimo|int }}{% else %}{{ "%.2f"|format(p.estoque_minimo) }}{% endif %}
+        </td>
+        <td style="padding:7px 10px">
+          {% if p.equip_nomes %}
+            {% for eq_str in p.equip_nomes.split(' | ') %}
+            <span style="display:inline-block;background:#dbeafe;color:#1e3a8a;border-radius:4px;padding:1px 7px;font-size:.75rem;margin:.1rem .1rem .1rem 0;white-space:nowrap">{{ eq_str }}</span>
+            {% endfor %}
+          {% else %}
+            <span style="color:#94a3b8;font-size:.82rem;font-style:italic">Não vinculada</span>
+          {% endif %}
+        </td>
+        <td style="padding:7px 10px;text-align:center;white-space:nowrap">
+          <button onclick="toggleMovForm({{ p.id }})" class="btn btn-xs btn-primary">📦 Estoque</button>
+          <a href="{{ url_for('pecas.editar', pid=p.id) }}" class="btn btn-xs btn-outline">✏</a>
+          <form method="POST" action="{{ url_for('pecas.desativar', pid=p.id) }}" style="display:inline"
+                onsubmit="return confirm('Desativar a peça &quot;{{ p.nome }}&quot;?')">
+            <input type="hidden" name="redirect_eq_id" value="{{ eq_id }}">
+            <button type="submit" class="btn btn-xs btn-danger" title="Desativar">✕</button>
+          </form>
+        </td>
+      </tr>
+      <!-- Linha de movimentação de estoque -->
+      <tr id="mov_row_{{ p.id }}" style="display:none;background:#eff6ff">
+        <td colspan="7" style="padding:.75rem 1rem">
+          <form method="POST" action="{{ url_for('pecas.movimentar', pid=p.id) }}"
+                style="display:flex;gap:.75rem;align-items:flex-end;flex-wrap:wrap">
+            <input type="hidden" name="redirect_eq_id" value="{{ eq_id }}">
+            <div>
+              <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.2rem">Tipo</label>
+              <select name="tipo" class="form-control" style="width:145px">
+                <option value="entrada">+ Entrada (acréscimo)</option>
+                <option value="saida">− Saída (baixa)</option>
+                <option value="ajuste">= Ajuste (valor exato)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.2rem">Quantidade</label>
+              <input type="number" name="quantidade" class="form-control" style="width:100px"
+                     min="0" step="0.01" required>
+            </div>
+            <div style="flex:1;min-width:160px">
+              <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.2rem">Motivo <small style="color:#64748b">(opcional)</small></label>
+              <input type="text" name="motivo" class="form-control"
+                     placeholder="Ex: Compra, uso na OS, inventário...">
+            </div>
+            <div style="display:flex;gap:.5rem;align-items:center">
+              <span style="font-size:.8rem;color:#475569">
+                Atual: <strong>{% if p.estoque_atual == p.estoque_atual|int %}{{ p.estoque_atual|int }}{% else %}{{ "%.2f"|format(p.estoque_atual) }}{% endif %} {{ p.unidade }}</strong>
+              </span>
+              <button type="submit" class="btn btn-primary">Confirmar</button>
+              <button type="button" onclick="toggleMovForm({{ p.id }})" class="btn btn-secondary">Cancelar</button>
+            </div>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:3rem;color:#94a3b8;background:#f8fafc">
+  Nenhuma peça cadastrada{% if eq %} vinculada a este equipamento{% endif %}.
+  <br>
+  <button onclick="toggleNovaForm()" class="btn btn-primary" style="margin-top:1rem">+ Cadastrar Peça</button>
+</div>
+{% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleNovaForm() {
+  const d = document.getElementById('div_nova_form');
+  d.style.display = d.style.display === 'none' ? '' : 'none';
+  if (d.style.display !== 'none') d.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function toggleMovForm(pid) {
+  const row = document.getElementById('mov_row_' + pid);
+  row.style.display = row.style.display === 'none' ? '' : 'none';
+}
+
+function pecasPodeAtualizar() {
+  const novaForm = document.getElementById('div_nova_form');
+  if (novaForm && novaForm.style.display !== 'none') return false;
+  if ([...document.querySelectorAll('[id^="mov_row_"]')].some(row => row.style.display !== 'none')) return false;
+  const active = document.activeElement;
+  return !(active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName));
+}
+
+function setPecasSyncStatus(texto, atualizando) {
+  const badge = document.getElementById('pecasSyncBadge');
+  const label = badge?.querySelector('.pecas-sync-text');
+  if (!badge || !label) return;
+  badge.classList.toggle('is-updating', !!atualizando);
+  label.textContent = texto;
+}
+
+async function atualizarListaPecas() {
+  if (!pecasPodeAtualizar()) return;
+  setPecasSyncStatus('Atualizando estoque...', true);
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('_pecas_refresh', Date.now().toString());
+    const resp = await fetch(url.toString(), {headers: {'X-Requested-With': 'fetch'}});
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const html = await resp.text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const novo = doc.getElementById('pecas-live-region');
+    const atual = document.getElementById('pecas-live-region');
+    if (novo && atual) atual.innerHTML = novo.innerHTML;
+    setPecasSyncStatus('Atualizado agora', false);
+    setTimeout(() => setPecasSyncStatus('Atualizando a cada 5s', false), 1500);
+  } catch (err) {
+    setPecasSyncStatus('Falha ao atualizar', false);
+    setTimeout(() => setPecasSyncStatus('Atualizando a cada 5s', false), 2500);
+  }
+}
+
+setInterval(atualizarListaPecas, 5000);
+</script>
+{% endblock %}
+

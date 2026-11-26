@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>SGM — Login</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; min-height: 100vh;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; }
+    .card {
+      background: #fff; border-radius: .75rem; box-shadow: 0 4px 20px rgba(0,0,0,.08);
+      padding: 2rem 1.5rem; width: 100%; max-width: 360px;
+    }
+    .logo { text-align: center; margin-bottom: 1.5rem; }
+    .logo-icon { font-size: 2.5rem; }
+    .logo h1 { font-size: 1.1rem; font-weight: 800; color: #1e3a8a; margin-top: .4rem; }
+    .logo p { font-size: .82rem; color: #64748b; margin-top: .2rem; }
+    label { display: block; font-size: .8rem; font-weight: 600; color: #475569; margin-bottom: .3rem; }
+    input[type=text], input[type=password] {
+      width: 100%; padding: .65rem .85rem; border: 1.5px solid #cbd5e1;
+      border-radius: .5rem; font-size: 1rem; margin-bottom: 1rem;
+      transition: border-color .15s;
+    }
+    input:focus { outline: none; border-color: #3b82f6; }
+    .btn {
+      width: 100%; padding: .75rem; background: #1e3a8a; color: #fff;
+      border: none; border-radius: .5rem; font-size: 1rem; font-weight: 700;
+      cursor: pointer; margin-top: .25rem;
+    }
+    .btn:active { background: #1e40af; }
+    .erro {
+      background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;
+      border-radius: .5rem; padding: .65rem .85rem; margin-bottom: 1rem;
+      font-size: .88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">
+      <div class="logo-icon">⚙</div>
+      <h1>SGM Manutenção</h1>
+      <p>Escaneie e registre manutenções</p>
+    </div>
+    {% if erro %}
+    <div class="erro">{{ erro }}</div>
+    {% endif %}
+    <form method="POST" action="/qr/scan/{{ eid }}">
+      <label for="u">Usuário</label>
+      <input type="text" id="u" name="username" autocomplete="username"
+             autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <label for="p">Senha</label>
+      <input type="password" id="p" name="senha" autocomplete="current-password" required>
+      <button type="submit" class="btn">Entrar</button>
+    </form>
+  </div>
+</body>
+</html>

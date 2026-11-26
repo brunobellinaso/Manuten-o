@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Editar {{ ordem.numero }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>✏ Editar Chamado {{ ordem.numero }}</h2>
+  <a href="{{ url_for('os.detalhe', oid=ordem.id) }}" class="btn btn-secondary">← Voltar</a>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="POST">
+      <div class="form-row">
+        <div class="form-group col-4">
+          <label>Número *</label>
+          <input type="text" name="numero" class="form-control" value="{{ ordem.numero }}" required>
+        </div>
+        <div class="form-group col-4">
+          <label>Criação (data e hora)</label>
+          <input type="datetime-local" name="criado_em" class="form-control"
+                 value="{{ (ordem.criado_em or '')[:16]|replace(' ', 'T') }}">
+        </div>
+        <div class="form-group col-4">
+          <label>Conclusão (data e hora)</label>
+          <input type="datetime-local" name="concluido_em" class="form-control"
+                 value="{{ (ordem.concluido_em or '')[:16]|replace(' ', 'T') }}">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-8">
+          <label>Equipamento *</label>
+          <input type="text" id="busca-equipamento" class="form-control"
+                 placeholder="Filtrar pelo nome..."
+                 autocomplete="off"
+                 oninput="filtrarEquipamento(this.value)"
+                 style="margin-bottom:.3rem">
+          <select name="equipamento_id" id="sel-equipamento" class="form-control" required>
+            <option value="">— Selecione —</option>
+            {% for e in equipamentos %}
+            <option value="{{ e.id }}" {% if e.id == ordem.equipamento_id %}selected{% endif %}>
+              {{ e.codigo|cod_curto }} — {{ e.nome }} ({{ e.setor_nome or e.fabrica }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group col-4">
+          <label>Tipo *</label>
+          <select name="tipo" class="form-control" required>
+            {% for t in tipos %}
+            <option value="{{ t }}" {% if t == ordem.tipo %}selected{% endif %}>{{ t|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group col-3">
+          <label>Prioridade</label>
+          <select name="prioridade" class="form-control">
+            {% for p in prioridades %}
+            <option value="{{ p }}" {% if p == ordem.prioridade %}selected{% endif %}>{{ p|upper }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group col-3">
+          <label>Status</label>
+          <select name="status" class="form-control">
+            {% for val, label in status_labels.items() %}
+            <option value="{{ val }}" {% if val == ordem.status %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group col-3">
+          <label>Data de Abertura</label>
+          <input type="date" name="data_abertura" class="form-control"
+                 value="{{ ordem.data_abertura or '' }}">
+        </div>
+        <div class="form-group col-3">
+          <label>Prazo</label>
+          <input type="date" name="prazo" class="form-control"
+                 value="{{ ordem.prazo or '' }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Solicitante</label>
+        <select name="solicitante_id" class="form-control">
+          <option value="">— Sem solicitante —</option>
+          {% for c in colaboradores %}
+          <option value="{{ c.id }}" {% if c.id == ordem.solicitante_id %}selected{% endif %}>{{ c.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Executante</label>
+        <select name="executor_id" class="form-control">
+          <option value="">— Sem executante definido —</option>
+          {% for c in colaboradores %}
+          <option value="{{ c.id }}" {% if c.id == ordem.executor_id %}selected{% endif %}>
+            {{ c.nome }}{% if c.cargo %} — {{ c.cargo }}{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Equipe</label>
+        <select name="equipe" class="form-control">
+          <option value="">— Mecânico/Eletricista —</option>
+          <option value="eletricista" {% if ordem.equipe == 'eletricista' %}selected{% endif %}>Eletricista</option>
+          <option value="mecânico" {% if ordem.equipe == 'mecânico' %}selected{% endif %}>Mecânico</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Descrição do Problema / Serviço *</label>
+        <textarea name="descricao" class="form-control" rows="4" required>{{ ordem.descricao }}</textarea>
+      </div>
+      <hr>
+      <div class="form-row">
+        <div class="form-group col-4">
+          <label>Data da Execução</label>
+          <input type="date" name="data_execucao" class="form-control" value="{{ ordem.data_execucao or '' }}">
+        </div>
+        <div class="form-group col-4">
+          <label>Custo</label>
+          <input type="number" name="custo" class="form-control" min="0" step="0.01" value="{{ ordem.custo or 0 }}">
+        </div>
+        <div class="form-group col-4">
+          <label>Data da Validação</label>
+          <input type="date" name="data_validacao" class="form-control" value="{{ ordem.data_validacao or '' }}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Descrição da Execução</label>
+        <textarea name="descricao_execucao" class="form-control" rows="3">{{ ordem.descricao_execucao or '' }}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Validado por</label>
+        <select name="lider_validador_id" class="form-control">
+          <option value="">— Sem validador —</option>
+          {% for c in colaboradores %}
+          <option value="{{ c.id }}" {% if c.id == ordem.lider_validador_id %}selected{% endif %}>{{ c.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Motivo da Reprovação</label>
+        <textarea name="motivo_reprovacao" class="form-control" rows="2">{{ ordem.motivo_reprovacao or '' }}</textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+        <a href="{{ url_for('os.detalhe', oid=ordem.id) }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var _eqMaster = null;
+function _initEqMaster() {
+  if (_eqMaster) return;
+  var sel = document.getElementById('sel-equipamento');
+  if (!sel) return;
+  _eqMaster = Array.from(sel.options)
+    .filter(function(o) { return o.value !== ''; })
+    .map(function(o) { return { value: o.value, text: o.text }; });
+}
+function filtrarEquipamento(q) {
+  _initEqMaster();
+  var sel = document.getElementById('sel-equipamento');
+  if (!sel || !_eqMaster) return;
+  var qLow = q.toLowerCase().trim();
+  var currentVal = sel.value;
+  sel.innerHTML = '<option value="">— Selecione —</option>';
+  _eqMaster.forEach(function(o) {
+    if (!qLow || o.text.toLowerCase().includes(qLow)) {
+      var opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.text;
+      sel.appendChild(opt);
+    }
+  });
+  if (currentVal) sel.value = currentVal;
+}
+</script>
+{% endblock %}

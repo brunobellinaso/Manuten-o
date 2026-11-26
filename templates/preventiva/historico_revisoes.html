@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% block title %}Histórico de Revisões — {{ eq.codigo|cod_curto }}{% endblock %}
+
+{% block head %}
+<style>
+.eq-card {
+  background:#fff; border-radius:10px; padding:1rem 1.4rem;
+  box-shadow:0 1px 4px rgba(0,0,0,.08);
+  display:flex; align-items:center; gap:1.2rem; flex-wrap:wrap;
+}
+.eq-card-code { font-family:monospace; font-size:1rem; font-weight:700; color:#1e3a8a; }
+.eq-card-name { font-size:1rem; font-weight:600; }
+.eq-card-meta { font-size:.82rem; color:#64748b; }
+
+.rev-badge {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:2.5rem; height:1.8rem; border-radius:7px;
+  font-size:.82rem; font-weight:700; letter-spacing:.04em; padding:0 .55rem;
+}
+.rev-ok   { background:#dcfce7; color:#166534; }
+.rev-none { background:#fef3c7; color:#92400e; }
+
+.planos-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap:.6rem;
+}
+.plano-card {
+  background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;
+  padding:.65rem .9rem; font-size:.82rem;
+}
+.plano-card-nome { font-weight:600; color:#1e3a8a; margin-bottom:.2rem; }
+.plano-card-meta { color:#64748b; font-size:.77rem; }
+
+.rev-row { border-bottom:1px solid #f1f5f9; }
+.rev-row:last-child { border-bottom:none; }
+.rev-row td { padding:.7rem .85rem; vertical-align:middle; }
+.rev-num { font-family:monospace; font-weight:700; font-size:.9rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>📋 Histórico de Revisões</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.1rem">
+      <a href="{{ url_for('preventiva.lista_mestra') }}" style="color:#3b82f6">Lista Mestra</a>
+      › {{ eq.codigo|cod_curto }} — {{ eq.nome }}
+    </div>
+  </div>
+  <a href="{{ url_for('preventiva.lista_mestra') }}" class="btn btn-outline">← Lista Mestra</a>
+</div>
+
+<!-- Cabeçalho do equipamento -->
+<div class="eq-card" style="margin-bottom:1.25rem">
+  <span class="eq-card-code">{{ eq.codigo|cod_curto }}</span>
+  <span class="eq-card-name">{{ eq.nome }}</span>
+  <span class="eq-card-meta">{{ eq.setor_nome or '—' }} · {{ eq.fabrica }}</span>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:.75rem">
+    {% if eq.revisao_planos %}
+    <span class="rev-badge rev-ok" style="font-size:.88rem;height:2rem;padding:0 .75rem">
+      Rev. {{ '%02d'|format(eq.revisao_planos) }} vigente
+    </span>
+    {% else %}
+    <span class="rev-badge rev-none" style="font-size:.88rem;height:2rem;padding:0 .75rem">
+      Sem revisão
+    </span>
+    {% endif %}
+    <a href="{{ url_for('equipamentos.detalhe', eid=eq.id) }}" class="btn btn-sm btn-outline">
+      🏭 Equipamento
+    </a>
+  </div>
+</div>
+
+<!-- Planos ativos (estado atual) -->
+<div class="card" style="margin-bottom:1.25rem">
+  <div style="display:flex;align-items:center;justify-content:space-between;
+              padding:.7rem 1.1rem;border-bottom:1px solid #e2e8f0">
+    <strong style="font-size:.9rem">Planos ativos — estado atual</strong>
+    <span style="font-size:.78rem;color:#64748b">{{ planos_atuais|length }} plano(s)</span>
+  </div>
+  <div style="padding:1rem">
+    {% if planos_atuais %}
+    <div class="planos-grid">
+      {% for p in planos_atuais %}
+      <div class="plano-card">
+        <div class="plano-card-nome">{{ p.nome }}</div>
+        <div class="plano-card-meta">
+          {% if p.tipo_gatilho == 'tempo' %}
+            ⏱ {{ p.intervalo_dias }} dia{% if p.intervalo_dias != 1 %}s{% endif %}
+          {% else %}
+            🔩 {{ p.intervalo_horas|int }}h horímetro
+          {% endif %}
+          &nbsp;·&nbsp; {{ p.qtd_checklist }} item{% if p.qtd_checklist != 1 %}ns{% endif %} checklist
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="color:#94a3b8;font-size:.85rem;text-align:center;padding:1rem">
+      Nenhum plano ativo cadastrado.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Histórico de revisões -->
+<div class="card">
+  <div style="padding:.7rem 1.1rem;border-bottom:1px solid #e2e8f0;
+              display:flex;align-items:center;justify-content:space-between">
+    <strong style="font-size:.9rem">Histórico de revisões</strong>
+    <span style="font-size:.78rem;color:#64748b">{{ revisoes|length }} entrada(s)</span>
+  </div>
+
+  {% if revisoes %}
+  <table class="table" style="margin:0">
+    <thead>
+      <tr>
+        <th style="width:90px">Revisão</th>
+        <th style="width:110px">Data</th>
+        <th style="width:160px">Promovida por</th>
+        <th>Motivo / Descrição</th>
+        <th style="width:100px;text-align:center">Conteúdo</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in revisoes %}
+    <tr class="rev-row">
+      <td>
+        <span class="rev-num rev-badge rev-ok">Rev. {{ '%02d'|format(r.revisao) }}</span>
+      </td>
+      <td style="color:#475569">{{ r.criado_em|br_date }}</td>
+      <td style="color:#475569">{{ r.usuario_nome or '—' }}</td>
+      <td style="color:#475569;font-style:{{ 'normal' if r.motivo else 'italic' }}">
+        {{ r.motivo or '—' }}
+      </td>
+      <td style="text-align:center">
+        {% if r.tem_snapshot %}
+        <a href="{{ url_for('preventiva.ver_snapshot', rev_id=r.id) }}"
+           class="btn btn-sm btn-outline" title="Ver conteúdo desta revisão">📄 Ver</a>
+        {% else %}
+        <span style="color:#cbd5e1;font-size:.75rem">sem snapshot</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="text-align:center;padding:2.5rem;color:#94a3b8">
+    Nenhuma revisão registrada.<br>
+    <small>Use o botão <strong>✏ Rev.</strong> na Lista Mestra para definir a revisão inicial.</small>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

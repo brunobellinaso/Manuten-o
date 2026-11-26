@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Configurar Planta — {{ fabrica }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>⚙ Configurar Posições — {{ fabrica }}</h2>
+  <div>
+    <button class="btn btn-primary" id="btnSalvar">💾 Salvar Todas as Posições</button>
+    <a href="{{ url_for('planta.visualizar', fabrica=fabrica) }}" class="btn btn-secondary">← Visualizar</a>
+  </div>
+</div>
+
+<div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+  <!-- Lista de equipamentos -->
+  <div style="width:280px;flex-shrink:0">
+    <div class="card">
+      <div class="card-header">Equipamentos (clique para posicionar)</div>
+      <div style="max-height:70vh;overflow-y:auto">
+        {% for eq in equipamentos %}
+        <div class="eq-item {% if eq.planta_x is not none %}posicionado{% endif %}"
+             data-eq="{{ eq.id }}" data-nome="{{ eq.codigo|cod_curto }}"
+             onclick="selecionarEq({{ eq.id }}, '{{ eq.codigo|cod_curto }}', '{{ eq.nome }}')">
+          {{ eq.codigo|cod_curto }} <small>{{ eq.nome }}</small>
+          {% if eq.planta_x is not none %}
+          <span class="badge badge-success" style="float:right">📍</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Planta interativa -->
+  <div style="flex:1">
+    <div class="planta-config-container" id="plantaContainer">
+      <img src="{{ url_for('planta.img', filename=planta.arquivo) }}"
+           id="plantaImg" class="planta-img-config" alt="Planta {{ fabrica }}"
+           onclick="colocarMarcador(event)">
+
+      {% for eq in equipamentos %}
+      {% if eq.planta_x is not none %}
+      <div class="planta-marker-config marker-ok"
+           style="left:{{ eq.planta_x }}%;top:{{ eq.planta_y }}%;"
+           id="mark-{{ eq.id }}"
+           data-eq="{{ eq.id }}" data-x="{{ eq.planta_x }}" data-y="{{ eq.planta_y }}">
+        <div class="marker-dot"></div>
+        <div class="marker-label">{{ eq.codigo|cod_curto }}</div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <small class="text-muted">Selecione um equipamento à esquerda, depois clique na planta para posicioná-lo.</small>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let equipSelecionado = null;
+const posicoes = {};
+
+// Pré-preencher posições existentes
+{% for eq in equipamentos %}
+{% if eq.planta_x is not none %}
+posicoes[{{ eq.id }}] = {x: {{ eq.planta_x }}, y: {{ eq.planta_y }}};
+{% endif %}
+{% endfor %}
+
+function selecionarEq(id, codigo, nome) {
+  equipSelecionado = {id, codigo, nome};
+  document.querySelectorAll('.eq-item').forEach(e => e.classList.remove('selected'));
+  document.querySelector(`[data-eq="${id}"]`).classList.add('selected');
+  document.getElementById('plantaContainer').style.cursor = 'crosshair';
+}
+
+function colocarMarcador(evt) {
+  if (!equipSelecionado) { alert('Selecione um equipamento primeiro.'); return; }
+  const container = document.getElementById('plantaContainer');
+  const rect = container.getBoundingClientRect();
+  const x = ((evt.clientX - rect.left) / rect.width * 100).toFixed(2);
+  const y = ((evt.clientY - rect.top) / rect.height * 100).toFixed(2);
+
+  posicoes[equipSelecionado.id] = {x, y};
+
+  // Remover marcador existente
+  const old = document.getElementById('mark-' + equipSelecionado.id);
+  if (old) old.remove();
+
+  // Criar novo marcador
+  const div = document.createElement('div');
+  div.id = 'mark-' + equipSelecionado.id;
+  div.className = 'planta-marker-config marker-ok';
+  div.style.left = x + '%';
+  div.style.top = y + '%';
+  div.innerHTML = `<div class="marker-dot"></div><div class="marker-label">${equipSelecionado.codigo}</div>`;
+  container.appendChild(div);
+
+  // Marcar item como posicionado
+  const item = document.querySelector(`.eq-item[data-eq="${equipSelecionado.id}"]`);
+  if (item) item.classList.add('posicionado');
+}
+
+document.getElementById('btnSalvar').addEventListener('click', async function() {
+  const lista = Object.entries(posicoes).map(([id, pos]) => ({id: parseInt(id), x: parseFloat(pos.x), y: parseFloat(pos.y)}));
+  if (!lista.length) { alert('Nenhuma posição para salvar.'); return; }
+  const resp = await fetch('{{ url_for("planta.salvar_posicao_bulk") }}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({posicoes: lista})
+  });
+  const data = await resp.json();
+  if (data.ok) alert(`${data.atualizados} posição(ões) salva(s) com sucesso!`);
+  else alert('Erro ao salvar.');
+});
+</script>
+{% endblock %}

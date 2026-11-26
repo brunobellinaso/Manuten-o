@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Relatório Vazão de Gás{% endblock %}
+
+{% block head %}
+<style>
+@media print {
+  .no-print, .sidebar, .topbar, .flash-container { display: none !important; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .print-header { display: flex !important; }
+  body { font-size: 9pt; }
+  .vg-table { font-size: 8.5pt; }
+  .vg-table th, .vg-table td { padding: 3px 6px; }
+  @page { size: A4 landscape; margin: .7cm 1cm; }
+  .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tr.row-fora td { background: #fff5f5 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tr.setor-hdr td { background: #dbeafe !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.print-header { display: none; align-items: center; border-bottom: 2px solid #1e3a8a; padding-bottom: .4rem; margin-bottom: .6rem; }
+.print-logo   { height: 44px; width: auto; margin-right: 1rem; object-fit: contain; }
+.print-logo-fallback { font-size: 1.2rem; font-weight: 800; color: #1e3a8a; margin-right: 1rem; }
+.print-title  { font-size: 1rem; font-weight: 700; color: #1e3a8a; }
+.print-sub    { font-size: .75rem; color: #475569; }
+
+.vg-table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+.vg-table th { background: #1e3a8a; color: #fff; padding: 5px 7px; font-size: .78rem; text-align: left; white-space: nowrap; }
+.vg-table td { border-bottom: 1px solid #e2e8f0; padding: 4px 7px; }
+.vg-table tr:nth-child(even) td { background: #f8fafc; }
+.vg-table tr.setor-hdr td { background: #dbeafe; color: #1e40af; font-weight: 700; font-size: .8rem; }
+.vg-table tr.row-fora td { background: #fff5f5; }
+.ok    { color: #16a34a; font-weight: 700; }
+.fora  { color: #dc2626; font-weight: 700; }
+.badge-ok      { background:#dcfce7; color:#166534; padding:1px 7px; border-radius:9px; font-size:.72rem; font-weight:600; }
+.badge-fora    { background:#fee2e2; color:#991b1b; padding:1px 7px; border-radius:9px; font-size:.72rem; font-weight:600; }
+.badge-semled  { background:#f1f5f9; color:#64748b; padding:1px 7px; border-radius:9px; font-size:.72rem; font-weight:600; }
+code { font-family: monospace; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="print-header">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}" class="print-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="print-logo-fallback" style="display:none">SCREW</span>
+  <div style="flex:1">
+    <div class="print-title">Relatório de Vazão de Gás — Equipamentos de Solda</div>
+    <div class="print-sub">
+      Referência: <strong>{{ ref_min }}–{{ ref_max }} L/min</strong> &nbsp;|&nbsp;
+      Total de equipamentos: <strong>{{ equipamentos|length }}</strong> &nbsp;|&nbsp;
+      Emissão: <strong>{{ hoje }}</strong>
+    </div>
+  </div>
+</div>
+
+<div class="page-header no-print">
+  <h2>🔵 Relatório Geral — Vazão de Gás</h2>
+  <div style="display:flex;gap:.5rem">
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF (A4 Paisagem)</button>
+    <a href="{{ url_for('vazao_gas.painel') }}" class="btn btn-outline">← Painel</a>
+  </div>
+</div>
+
+<table class="vg-table">
+  <thead>
+    <tr>
+      <th>TAG</th>
+      <th>Equipamento</th>
+      <th>Setor / Local</th>
+      <th>Última Leitura</th>
+      <th>M — Manômetro</th>
+      <th>T — Tocha</th>
+      <th>Status</th>
+      <th>Última Ação</th>
+      <th>Total Leituras</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% set ns = namespace(setor_atual='') %}
+  {% for e in equipamentos %}
+    {% set setor_label = e.setor_nome or 'Sem setor' %}
+    {% if setor_label != ns.setor_atual %}
+      {% set ns.setor_atual = setor_label %}
+      <tr class="setor-hdr">
+        <td colspan="9">{{ setor_label }}</td>
+      </tr>
+    {% endif %}
+    {% set m_ok = e.ultimo_m is not none and ref_min <= e.ultimo_m <= ref_max %}
+    {% set t_ok = e.ultimo_t is not none and ref_min <= e.ultimo_t <= ref_max %}
+    {% set fora = (e.ultimo_m is not none and (e.ultimo_m < ref_min or e.ultimo_m > ref_max)) or
+                  (e.ultimo_t is not none and (e.ultimo_t < ref_min or e.ultimo_t > ref_max)) %}
+    <tr {% if fora %}class="row-fora"{% endif %}>
+      <td><code>{{ e.codigo }}</code></td>
+      <td>{{ e.nome }}</td>
+      <td>{{ e.setor_nome or '—' }}{% if e.local_setor %}<br><small style="color:#64748b">{{ e.local_setor }}</small>{% endif %}</td>
+      <td style="white-space:nowrap">{{ e.ultima_data|br_date if e.ultima_data else '—' }}</td>
+      <td>
+        {% if e.ultimo_m is not none %}
+          <span class="{{ 'ok' if m_ok else 'fora' }}">{{ '%.1f'|format(e.ultimo_m) }} L/min</span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if e.ultimo_t is not none %}
+          <span class="{{ 'ok' if t_ok else 'fora' }}">{{ '%.1f'|format(e.ultimo_t) }} L/min</span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if not e.ultima_data %}<span class="badge-semled">Sem leitura</span>
+        {% elif fora %}<span class="badge-fora">Fora da faixa</span>
+        {% else %}<span class="badge-ok">OK</span>{% endif %}
+      </td>
+      <td>
+        {% if e.ultima_acao %}
+          {% if e.ultima_acao == 8 %}Outro
+          {% else %}{{ acoes[e.ultima_acao] }}{% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td style="text-align:center">{{ e.total_leituras }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:1.5rem">Nenhum equipamento configurado.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<script>
+window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 400); });
+</script>
+{% endblock %}

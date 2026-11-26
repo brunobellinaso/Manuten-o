@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% block title %}Postergações — Direção{% endblock %}
+{% block content %}
+<div class="page-header" style="display:flex;align-items:center;justify-content:space-between">
+  <h2>📅 Postergações de Manutenções Preventivas</h2>
+  <span style="font-size:.85rem;color:#6b7280">Tela da Direção</span>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-row">
+  <div class="kpi-card" style="background:#fef3c7">
+    <div class="kpi-val" style="color:#92400e">{{ pendentes|length }}</div>
+    <div class="kpi-label">Aguardando Decisão</div>
+  </div>
+  <div class="kpi-card kpi-success">
+    <div class="kpi-val">{{ historico|selectattr('status','eq','aprovada')|list|length }}</div>
+    <div class="kpi-label">Aprovadas (histórico)</div>
+  </div>
+  <div class="kpi-card kpi-danger">
+    <div class="kpi-val">{{ historico|selectattr('status','eq','rejeitada')|list|length }}</div>
+    <div class="kpi-label">Rejeitadas (histórico)</div>
+  </div>
+</div>
+
+<!-- PENDENTES -->
+{% if pendentes %}
+<div style="margin-bottom:1rem">
+  <h3 style="color:#92400e;border-bottom:2px solid #fbbf24;padding-bottom:.4rem;margin-bottom:1rem">
+    ⏳ Solicitações Pendentes ({{ pendentes|length }})
+  </h3>
+
+  {% for pg in pendentes %}
+  <div class="card mb-3" style="border-left:4px solid #f59e0b">
+    <div style="padding:1rem;display:grid;grid-template-columns:1fr auto;gap:1.5rem;align-items:start">
+
+      <!-- Informações da solicitação -->
+      <div>
+        <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;flex-wrap:wrap">
+          <strong style="font-size:1.05rem">{{ pg.plano_nome }}</strong>
+          <span style="background:#e0e7ff;color:#3730a3;padding:.2rem .6rem;border-radius:.25rem;font-size:.8rem">{{ pg.eq_codigo|cod_curto }}</span>
+          <span style="background:#f3f4f6;color:#374151;padding:.2rem .6rem;border-radius:.25rem;font-size:.8rem">{{ pg.setor_nome or 'Sem setor' }}</span>
+          <span style="background:#fef3c7;color:#92400e;padding:.2rem .6rem;border-radius:.25rem;font-size:.8rem;font-weight:600">
+            {{ pg.mes_referencia | replace('-','/') }}
+          </span>
+        </div>
+
+        <table style="font-size:.9rem;width:100%;margin-bottom:.75rem">
+          <tr>
+            <td style="color:#6b7280;width:130px;padding-bottom:.3rem">Equipamento:</td>
+            <td><strong>{{ pg.eq_nome }}</strong></td>
+          </tr>
+          <tr>
+            <td style="color:#6b7280;padding-bottom:.3rem">Solicitado por:</td>
+            <td><strong>{{ pg.solicitante_nome }}</strong> em {{ pg.criado_em[:10]|br_date }}</td>
+          </tr>
+          <tr>
+            <td style="color:#6b7280;vertical-align:top;padding-top:.1rem">Motivo:</td>
+            <td style="font-style:italic;color:#374151">"{{ pg.motivo }}"</td>
+          </tr>
+          {% if pg.risco_nivel %}
+          <tr>
+            <td style="color:#6b7280;vertical-align:top;padding-top:.1rem">Risco:</td>
+            <td>
+              {% set risco_cores = {'baixo':'#166534','medio':'#92400e','alto':'#991b1b','critico':'#6d28d9'} %}
+              {% set risco_icons = {'baixo':'🟢','medio':'🟡','alto':'🔴','critico':'⛔'} %}
+              <span style="font-weight:700;color:{{ risco_cores.get(pg.risco_nivel,'#374151') }}">
+                {{ risco_icons.get(pg.risco_nivel,'') }} {{ pg.risco_nivel|title }}
+              </span>
+            </td>
+          </tr>
+          {% endif %}
+          {% if pg.risco_analise %}
+          <tr>
+            <td style="color:#6b7280;vertical-align:top;padding-top:.1rem">Análise:</td>
+            <td style="font-size:.85rem;color:#374151">{{ pg.risco_analise }}</td>
+          </tr>
+          {% endif %}
+        </table>
+      </div>
+
+      <!-- Formulário de decisão -->
+      <div style="min-width:280px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:.5rem;padding:1rem">
+        <p style="font-weight:600;margin-bottom:.75rem;font-size:.9rem">Decisão da Direção:</p>
+        <form method="post" action="{{ url_for('postergacao.avaliar', pid=pg.id) }}">
+
+          <div style="margin-bottom:.85rem">
+            <label style="display:block;font-size:.82rem;color:#374151;margin-bottom:.4rem;font-weight:600">Tipo de postergação:</label>
+            <label style="display:flex;align-items:flex-start;gap:.45rem;margin-bottom:.4rem;cursor:pointer;font-size:.83rem;color:#374151">
+              <input type="radio" name="escopo" value="unica" checked
+                     style="margin-top:.2rem;flex-shrink:0">
+              <span>
+                <strong>Somente esta ocorrência</strong><br>
+                <span style="color:#6b7280;font-size:.78rem">A próxima manutenção volta ao calendário original.</span>
+              </span>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:.45rem;cursor:pointer;font-size:.83rem;color:#374151">
+              <input type="radio" name="escopo" value="todas"
+                     style="margin-top:.2rem;flex-shrink:0">
+              <span>
+                <strong>Esta e todas as seguintes</strong><br>
+                <span style="color:#6b7280;font-size:.78rem">Todas as próximas manutenções são deslocadas proporcionalmente.</span>
+              </span>
+            </label>
+          </div>
+
+          <div style="margin-bottom:.75rem">
+            <label style="display:block;font-size:.82rem;color:#374151;margin-bottom:.3rem">Novo prazo (se aprovar):</label>
+            <input type="date" name="novo_prazo"
+              style="width:100%;padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:.25rem;font-size:.9rem">
+          </div>
+          <div style="margin-bottom:.75rem">
+            <label style="display:block;font-size:.82rem;color:#374151;margin-bottom:.3rem">
+              Observação <span style="color:#dc2626;font-weight:700">*</span>
+            </label>
+            <textarea name="obs_aprovador" rows="2" required
+              style="width:100%;padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:.25rem;font-size:.85rem;resize:vertical"
+              placeholder="Obrigatório — justifique a decisão tomada"></textarea>
+          </div>
+          <div style="display:flex;gap:.5rem">
+            <button type="submit" name="acao" value="aprovar"
+              style="flex:1;background:#059669;color:#fff;border:none;padding:.45rem .5rem;border-radius:.25rem;font-size:.85rem;font-weight:600;cursor:pointer">
+              ✅ Aprovar
+            </button>
+            <button type="submit" name="acao" value="rejeitar"
+              onclick="return confirm('Confirma a rejeição desta solicitação?')"
+              style="flex:1;background:#dc2626;color:#fff;border:none;padding:.45rem .5rem;border-radius:.25rem;font-size:.85rem;font-weight:600;cursor:pointer">
+              ❌ Rejeitar
+            </button>
+          </div>
+        </form>
+      </div>
+
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:2rem;color:#6b7280;background:#f9fafb">
+  <div style="font-size:2rem;margin-bottom:.5rem">✅</div>
+  <strong>Nenhuma solicitação pendente no momento.</strong><br>
+  <small>Todas as solicitações foram avaliadas.</small>
+</div>
+{% endif %}
+
+<!-- HISTÓRICO -->
+{% if historico %}
+<div class="card mt-3">
+  <div class="card-header">🗂 Histórico de Solicitações Avaliadas (últimas {{ historico|length }})</div>
+  <div style="overflow-x:auto">
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          <th>Plano</th>
+          <th>Equipamento</th>
+          <th>Mês Ref.</th>
+          <th>Solicitante</th>
+          <th>Status</th>
+          <th>Tipo</th>
+          <th>Novo Prazo</th>
+          <th>Avaliado por</th>
+          <th>Data Avaliação</th>
+          <th>Observação</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pg in historico %}
+        <tr>
+          <td>{{ pg.plano_nome }}</td>
+          <td><code>{{ pg.eq_codigo|cod_curto }}</code> {{ pg.eq_nome }}</td>
+          <td>{{ pg.mes_referencia | replace('-','/') }}</td>
+          <td>{{ pg.solicitante_nome }}</td>
+          <td>
+            {% if pg.status == 'aprovada' %}
+            <span style="background:#d1fae5;color:#065f46;padding:.15rem .5rem;border-radius:.25rem;font-size:.8rem;font-weight:600">✅ Aprovada</span>
+            {% else %}
+            <span style="background:#fee2e2;color:#991b1b;padding:.15rem .5rem;border-radius:.25rem;font-size:.8rem;font-weight:600">❌ Rejeitada</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if pg.escopo == 'unica' or pg.escopo == 'unica_consumida' %}
+            <span style="font-size:.78rem;background:#eff6ff;color:#1d4ed8;padding:1px 7px;border-radius:9999px">Somente esta</span>
+            {% elif pg.escopo == 'todas' %}
+            <span style="font-size:.78rem;background:#fef3c7;color:#92400e;padding:1px 7px;border-radius:9999px">Todas as seguintes</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ pg.novo_prazo|br_date if pg.novo_prazo else '—' }}</td>
+          <td>{{ pg.aprovador_nome or '—' }}</td>
+          <td>{{ pg.data_aprovacao[:10]|br_date if pg.data_aprovacao else '—' }}</td>
+          <td style="font-size:.82rem;color:#6b7280;max-width:200px">{{ pg.obs_aprovador or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

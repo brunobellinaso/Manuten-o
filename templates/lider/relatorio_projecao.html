@@ -1,0 +1,743 @@
+{% extends 'base.html' %}
+{% block title %}Projeção de Tempo — {{ periodo_str }}{% endblock %}
+
+{% block head %}
+<style>
+/* ── Layout geral ───────────────────────────────────────────────────────── */
+.secao        { margin-bottom: 1.5rem; }
+.secao-header {
+  padding: .5rem .85rem;
+  font-weight: 700; font-size: .88rem;
+  border-radius: 5px 5px 0 0;
+  display: flex; align-items: center; gap: .5rem;
+}
+.secao-cnt {
+  margin-left: auto; font-size: .73rem; font-weight: 700;
+  padding: .1rem .5rem; border-radius: 999px;
+}
+.secao-table {
+  width: 100%; border-collapse: collapse; font-size: .83rem; background: #fff;
+}
+.secao-table th {
+  color: #fff; padding: .4rem .7rem; text-align: left;
+  font-weight: 600; font-size: .76rem; white-space: nowrap;
+}
+.secao-table td {
+  padding: .45rem .7rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+}
+.secao-table tr:nth-child(even) td { background: #f8fafc; }
+.secao-table tr:last-child td      { border-bottom: none; }
+.secao-table tr:hover td           { background: #eff6ff; }
+.secao-empty {
+  padding: .65rem .85rem; font-size: .82rem; color: #94a3b8;
+  font-style: italic; background: #fff; border: 1px solid #e2e8f0;
+  border-top: none; border-radius: 0 0 5px 5px;
+}
+
+/* ── Cores de seção ─────────────────────────────────────────────────────── */
+/* Executadas / Executor — verde */
+.s-exec .secao-header { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.s-exec .secao-cnt    { background: #dcfce7; color: #166534; }
+.s-exec .secao-table  { border: 1px solid #bbf7d0; border-top: none; border-radius: 0 0 5px 5px; }
+.s-exec .secao-table th { background: #166534; }
+.s-exec .secao-table tfoot td {
+  background: #dcfce7; font-weight: 700; color: #166534;
+  border-top: 2px solid #bbf7d0;
+}
+
+/* OS — roxo */
+.s-os .secao-header { background: #faf5ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+.s-os .secao-cnt    { background: #f3e8ff; color: #6b21a8; }
+.s-os .secao-table  { border: 1px solid #e9d5ff; border-top: none; border-radius: 0 0 5px 5px; }
+.s-os .secao-table th { background: #6b21a8; }
+
+/* Projeção — azul */
+.s-proj .secao-header { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+.s-proj .secao-cnt    { background: #dbeafe; color: #1e40af; }
+.s-proj .secao-table  { border: 1px solid #bfdbfe; border-top: none; border-radius: 0 0 5px 5px; }
+.s-proj .secao-table th { background: #1e3a8a; }
+
+/* Anual — azul escuro */
+.s-anual .secao-header { background: #1e3a8a; color: #fff; border: 1px solid #1e3a8a; }
+.s-anual .secao-cnt    { background: rgba(255,255,255,.2); color: #fff; }
+.s-anual .secao-table  { border: 1px solid #bfdbfe; border-top: none; border-radius: 0 0 5px 5px; }
+.s-anual .secao-table th { background: #1e40af; }
+.s-anual .secao-table tfoot td {
+  background: #dbeafe; font-weight: 700; color: #1e3a8a;
+  border-top: 2px solid #93c5fd;
+}
+
+/* ── Cards de resumo ────────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: .75rem; margin-bottom: 1.5rem;
+}
+.kpi-box {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: .85rem 1rem; display: flex; flex-direction: column; gap: .2rem;
+}
+.kpi-box .kv { font-size: 1.55rem; font-weight: 800; color: #1e3a8a; }
+.kpi-box .kl { font-size: .72rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.kpi-box.g .kv { color: #166534; }
+.kpi-box.a .kv { color: #92400e; }
+.kpi-box.p .kv { color: #6b21a8; }
+.kpi-box.r .kv { color: #991b1b; }
+
+/* ── Filtros ────────────────────────────────────────────────────────────── */
+.filtro-bar {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: .75rem 1rem; display: flex; flex-wrap: wrap; gap: .75rem;
+  align-items: flex-end; margin-bottom: 1.25rem;
+}
+.filtro-bar label { font-size: .75rem; font-weight: 700; color: #475569; display: block; margin-bottom: .2rem; }
+.filtro-bar select, .filtro-bar input {
+  font-size: .82rem; border: 1px solid #cbd5e1; border-radius: 6px;
+  padding: .3rem .55rem; background: #fff; color: #1e293b;
+}
+.filtro-bar .btn-filtro {
+  background: #1e3a8a; color: #fff; border: none; border-radius: 6px;
+  padding: .35rem .9rem; font-size: .82rem; font-weight: 700; cursor: pointer;
+}
+.filtro-bar .btn-filtro:hover { background: #1e40af; }
+
+/* ── Badges ─────────────────────────────────────────────────────────────── */
+.b-ext   { display:inline-block; font-size:.66rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#dbeafe; color:#1e40af; }
+.b-int   { display:inline-block; font-size:.66rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#d1fae5; color:#065f46; }
+.b-nd    { display:inline-block; font-size:.66rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#f1f5f9; color:#64748b; }
+.b-valid { display:inline-block; font-size:.66rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#dcfce7; color:#166534; }
+.b-exec  { display:inline-block; font-size:.66rem; padding:.1rem .4rem; border-radius:3px; font-weight:700; background:#fef3c7; color:#92400e; }
+
+/* ── Nota de campo sem dados ─────────────────────────────────────────────── */
+.nota-nd { color: #94a3b8; font-style: italic; }
+
+/* ── Cabeçalho e rodapé de impressão ───────────────────────────────────── */
+.print-header { display: none; }
+.print-logo   { height: 44px; width: auto; margin-right: .9rem; object-fit: contain; }
+.print-logo-fallback { font-size: 1.1rem; font-weight: 900; color: #1e3a8a; margin-right: .9rem; letter-spacing: .05em; }
+.print-title  { font-size: .95rem; font-weight: 700; color: #1e3a8a; }
+.print-sub    { font-size: .74rem; color: #475569; margin-top: .15rem; }
+.print-footer { display: none; }
+
+/* ── @media print ────────────────────────────────────────────────────────── */
+@media print {
+  @page { size: A4 landscape; margin: .7cm 1cm; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; background: #fff !important; color: #1a1a1a; }
+
+  .no-print, .sidebar, .topbar, .flash-container { display: none !important; }
+  .main-content { margin-left: 0 !important; padding: 0 !important; }
+  .page-header  { display: none !important; }
+  .filtro-bar   { display: none !important; }
+  .kpi-grid     { display: none !important; }
+
+  .print-header {
+    display: flex !important; align-items: center;
+    border-bottom: 2px solid #1e3a8a; padding-bottom: 5px; margin-bottom: 10px; gap: 10px;
+  }
+
+  .secao { margin-bottom: 10pt; page-break-inside: avoid; }
+  .secao-header {
+    padding: 3pt 7pt; font-size: 8pt; border-radius: 3px 3px 0 0;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .secao-cnt { font-size: 7pt; }
+  .secao-table           { font-size: 7.5pt; }
+  .secao-table th        { padding: 2.5pt 5pt; font-size: 7pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .secao-table td        { padding: 2.5pt 5pt; }
+  .secao-table tr:nth-child(even) td { background: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .secao-table tr:hover td { background: inherit; }
+  .secao-empty { font-size: 7.5pt; padding: 3pt 5pt; }
+  .s-anual .secao-table tfoot td,
+  .s-exec  .secao-table tfoot td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .b-ext, .b-int, .b-nd, .b-valid, .b-exec { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .print-footer {
+    display: flex !important; margin-top: 8pt; padding-top: 4pt;
+    border-top: 1px solid #e2e8f0; font-size: 6.5pt; color: #94a3b8;
+    justify-content: space-between;
+  }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Cabeçalho de tela -->
+<div class="page-header no-print">
+  <div>
+    <h2>📊 Projeção de Tempo de Manutenção</h2>
+    <div style="font-size:.82rem;color:#64748b;margin-top:.1rem">{{ periodo_str }}</div>
+  </div>
+  <div style="display:flex;gap:.5rem;align-items:center">
+    <button onclick="window.print()" class="btn btn-primary">🖨 Exportar PDF (A4 Paisagem)</button>
+    <a href="{{ url_for('lider.relatorio_setor') }}" class="btn btn-outline">📋 Relatório do Setor</a>
+    <a href="{{ url_for('lider.painel') }}" class="btn btn-secondary">← Painel</a>
+  </div>
+</div>
+
+<!-- Cabeçalho de impressão -->
+<div class="print-header">
+  <img src="{{ url_for('static', filename='img/logo_screw.png') }}" class="print-logo"
+       onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+  <span class="print-logo-fallback" style="display:none">SCREW</span>
+  <div style="flex:1">
+    <div class="print-title">Relatório — Projeção de Tempo de Manutenção</div>
+    <div class="print-sub">
+      Período: <strong>{{ periodo_str }}</strong>
+      &nbsp;|&nbsp; Emissão: <script>document.write(new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))</script>
+    </div>
+  </div>
+  <div style="text-align:right;font-size:7pt;color:#64748b;white-space:nowrap">
+    <strong style="color:#1e3a8a;font-size:8pt">{{ user.nome }}</strong><br>
+    SGM — Screw
+  </div>
+</div>
+
+<!-- Filtros -->
+<form method="get" class="filtro-bar no-print">
+  <div>
+    <label>Visualização</label>
+    <select name="tipo">
+      <option value="mensal" {% if tipo=='mensal' %}selected{% endif %}>Mensal</option>
+      <option value="anual"  {% if tipo=='anual'  %}selected{% endif %}>Anual</option>
+    </select>
+  </div>
+  {% if tipo == 'mensal' %}
+  <div>
+    <label>Mês</label>
+    <select name="mes">
+      {% for i in range(1,13) %}
+      <option value="{{ i }}" {% if i==mes %}selected{% endif %}>{{ MESES_PT[i-1] }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div>
+    <label>Ano</label>
+    <select name="ano">
+      {% for y in range(2023, ano+2) %}
+      <option value="{{ y }}" {% if y==ano %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label>Custo mão de obra (R$/h)</label>
+    <input type="text" name="custo_hora" value="{{ custo_hora if custo_hora else '' }}"
+           placeholder="ex: 35,00" style="width:110px">
+  </div>
+  <button type="submit" class="btn-filtro">Aplicar</button>
+</form>
+
+<!-- ══════════════ VISÃO MENSAL ══════════════════════════════════════════ -->
+{% if tipo == 'mensal' %}
+
+<!-- Cards resumo -->
+<div class="kpi-grid no-print">
+  <div class="kpi-box g">
+    <div class="kv">{{ total_prev }}</div>
+    <div class="kl">Preventivas executadas</div>
+  </div>
+  <div class="kpi-box p">
+    <div class="kv">{{ total_os }}</div>
+    <div class="kl">OS executadas</div>
+  </div>
+  {% if min_com_tempo > 0 %}
+  <div class="kpi-box">
+    <div class="kv">{{ '%g'|format(horas_exec) }}h</div>
+    <div class="kl">Horas registradas (com tempo est.)</div>
+  </div>
+  {% endif %}
+  {% if sem_tempo > 0 %}
+  <div class="kpi-box a">
+    <div class="kv">{{ sem_tempo }}</div>
+    <div class="kl">Preventivas sem tempo estimado</div>
+  </div>
+  {% endif %}
+  {% if custo_externo > 0 %}
+  <div class="kpi-box r">
+    <div class="kv">R$ {{ '%.2f'|format(custo_externo)|replace('.',',') }}</div>
+    <div class="kl">Custo externo (OS)</div>
+  </div>
+  {% endif %}
+  {% if custo_interno is not none %}
+  <div class="kpi-box">
+    <div class="kv">R$ {{ '%.2f'|format(custo_interno)|replace('.',',') }}</div>
+    <div class="kl">Custo mão de obra interna (est.)</div>
+  </div>
+  {% endif %}
+  {% if plan_prev %}
+  <div class="kpi-box">
+    <div class="kv">{{ plan_prev|length }}</div>
+    <div class="kl">Manutenções projetadas no mês</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- 1. Preventivas executadas -->
+<div class="secao s-exec">
+  <div class="secao-header">
+    🔧 Preventivas Executadas — {{ periodo_str }}
+    <span class="secao-cnt">{{ exec_prev|length }}</span>
+  </div>
+  {% if exec_prev %}
+  <table class="secao-table">
+    <thead><tr>
+      <th>Data</th><th>Plano / Atividade</th><th>Equipamento</th>
+      <th>Setor</th><th>Executor / Empresa</th>
+      <th>Tempo est. (min)</th><th>Status</th>
+    </tr></thead>
+    <tbody>
+    {% for ep in exec_prev %}
+    <tr>
+      <td style="white-space:nowrap">{{ ep.data_execucao[:10] if ep.data_execucao else '—' }}</td>
+      <td>{{ ep.plano_nome }}</td>
+      <td>{{ ep.codigo }} — {{ ep.eq_nome }}</td>
+      <td>{{ ep.setor_nome or '—' }}</td>
+      <td>
+        {% if ep.empresa_executante %}
+          <span class="b-ext">{{ ep.empresa_executante }}</span>
+        {% else %}
+          {{ ep.executor_nome or '<span class="nota-nd">não informado</span>' }}
+          <span class="b-int" style="margin-left:.25rem">interna</span>
+        {% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if ep.tempo_estimado_min %}
+          {{ ep.tempo_estimado_min }}
+        {% else %}
+          <span class="nota-nd">N/D</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if ep.status == 'validada' %}<span class="b-valid">validada</span>
+        {% else %}<span class="b-exec">executada</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    {% if min_com_tempo > 0 %}
+    <tfoot><tr>
+      <td colspan="5" style="text-align:right;font-weight:700;padding:.45rem .7rem">Total horas estimadas:</td>
+      <td style="text-align:right;font-weight:700;padding:.45rem .7rem">
+        {{ min_com_tempo }} min ({{ '%g'|format(horas_exec) }}h)
+        {% if sem_tempo > 0 %}
+        <br><span class="nota-nd" style="font-size:.72rem">+ {{ sem_tempo }} sem tempo est.</span>
+        {% endif %}
+        {% if custo_interno is not none %}
+        <br><span style="font-size:.72rem;color:#166534">≈ R$ {{ '%.2f'|format(custo_interno)|replace('.',',') }} MO</span>
+        {% endif %}
+      </td>
+      <td></td>
+    </tr></tfoot>
+    {% endif %}
+  </table>
+  {% else %}
+  <div class="secao-empty">Nenhuma preventiva executada em {{ periodo_str }}.</div>
+  {% endif %}
+</div>
+
+<!-- 2. OS executadas -->
+<div class="secao s-os">
+  <div class="secao-header">
+    📋 Ordens de Serviço Executadas — {{ periodo_str }}
+    <span class="secao-cnt">{{ exec_os|length }}</span>
+  </div>
+  {% if exec_os %}
+  <table class="secao-table">
+    <thead><tr>
+      <th>Data</th><th>OS Nº</th><th>Equipamento</th>
+      <th>Setor</th><th>Tipo</th><th>Executor</th>
+      <th>Custo (R$)</th><th>Status</th>
+    </tr></thead>
+    <tbody>
+    {% for os in exec_os %}
+    <tr>
+      <td style="white-space:nowrap">{{ os.data_execucao[:10] if os.data_execucao else '—' }}</td>
+      <td style="white-space:nowrap"><strong>{{ os.numero }}</strong></td>
+      <td>{{ os.codigo }} — {{ os.eq_nome }}</td>
+      <td>{{ os.setor_nome or '—' }}</td>
+      <td>{{ os.tipo or '—' }}</td>
+      <td>{{ os.executor_nome or '<span class="nota-nd">não informado</span>' }}</td>
+      <td style="text-align:right">
+        {% if os.custo %}
+          R$ {{ '%.2f'|format(os.custo|float)|replace('.',',') }}
+        {% else %}
+          <span class="nota-nd">—</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if os.status == 'validada' %}<span class="b-valid">validada</span>
+        {% else %}<span class="b-exec">executada</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    {% if custo_externo > 0 %}
+    <tfoot><tr>
+      <td colspan="6" style="text-align:right;font-weight:700;padding:.45rem .7rem">Total custo OS:</td>
+      <td style="text-align:right;font-weight:700;padding:.45rem .7rem">R$ {{ '%.2f'|format(custo_externo)|replace('.',',') }}</td>
+      <td></td>
+    </tr></tfoot>
+    {% endif %}
+  </table>
+  {% else %}
+  <div class="secao-empty">Nenhuma OS executada em {{ periodo_str }}.</div>
+  {% endif %}
+</div>
+
+<!-- 3. Projeção — planos agendados para o mês -->
+<div class="secao s-proj">
+  <div class="secao-header">
+    📅 Projeção — Planos Agendados para {{ periodo_str }}
+    <span class="secao-cnt">{{ plan_prev|length }}</span>
+  </div>
+  {% if plan_prev %}
+  <table class="secao-table">
+    <thead><tr>
+      <th>Data prevista</th><th>Plano / Atividade</th><th>Equipamento</th>
+      <th>Setor</th><th>Executor / Fornecedor</th>
+      <th>Tempo est. (min)</th><th>Tipo</th>
+    </tr></thead>
+    <tbody>
+    {% for p in plan_prev %}
+    <tr>
+      <td style="white-space:nowrap">{{ p.data_prevista if p.data_prevista else '—' }}</td>
+      <td>{{ p.nome }}</td>
+      <td>{{ p.codigo }} — {{ p.eq_nome }}</td>
+      <td>{{ p.setor_nome or '—' }}</td>
+      <td>
+        {% if p.manutencao_externa and p.fornecedor %}
+          <span class="b-ext">{{ p.fornecedor }}</span>
+        {% elif p.manutencao_externa %}
+          <span class="b-ext">externa</span>
+        {% else %}
+          {{ p.executor_nome or '<span class="nota-nd">não designado</span>' }}
+        {% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if p.tempo_estimado_min %}{{ p.tempo_estimado_min }}
+        {% else %}<span class="nota-nd">N/D</span>{% endif %}
+      </td>
+      <td>
+        {% if p.manutencao_externa %}<span class="b-ext">externa</span>
+        {% else %}<span class="b-int">interna</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    {% if proj_min > 0 %}
+    <tfoot><tr>
+      <td colspan="5" style="text-align:right;font-weight:700;padding:.45rem .7rem">Total horas projetadas:</td>
+      <td style="text-align:right;font-weight:700;padding:.45rem .7rem">
+        {{ proj_min }} min ({{ '%g'|format(proj_horas) }}h)
+        {% if proj_sem_tempo > 0 %}
+        <br><span class="nota-nd" style="font-size:.72rem">+ {{ proj_sem_tempo }} sem tempo est.</span>
+        {% endif %}
+        {% if proj_custo_int is not none %}
+        <br><span style="font-size:.72rem;color:#166534">≈ R$ {{ '%.2f'|format(proj_custo_int)|replace('.',',') }} MO</span>
+        {% endif %}
+      </td>
+      <td></td>
+    </tr></tfoot>
+    {% endif %}
+  </table>
+  {% else %}
+  <div class="secao-empty">Nenhum plano agendado para {{ periodo_str }}.</div>
+  {% endif %}
+</div>
+
+<!-- 4. Projeção por executor -->
+{% if exec_breakdown and exec_breakdown|length > 0 %}
+<div class="secao s-exec">
+  <div class="secao-header">
+    👤 Projeção de Carga por Executor — {{ periodo_str }}
+    <span class="secao-cnt">{{ exec_breakdown|length }} executor(es)</span>
+  </div>
+  <table class="secao-table">
+    <thead><tr>
+      <th>Executor</th>
+      <th style="text-align:right">Atividades</th>
+      <th style="text-align:right">Horas est. (min)</th>
+      <th style="text-align:right">Horas est. (h)</th>
+      <th style="text-align:right">Sem tempo est.</th>
+      {% if custo_hora is not none %}<th style="text-align:right">Custo MO (R$)</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for e in exec_breakdown %}
+    <tr>
+      <td><strong>{{ e.nome }}</strong></td>
+      <td style="text-align:right">{{ e.count }}</td>
+      <td style="text-align:right">
+        {% if e.total_min > 0 %}{{ e.total_min }}{% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if e.total_horas > 0 %}{{ '%g'|format(e.total_horas) }}{% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if e.sem_tempo > 0 %}{{ e.sem_tempo }}{% else %}—{% endif %}
+      </td>
+      {% if custo_hora is not none %}
+      <td style="text-align:right">
+        {% if e.custo_interno is not none and e.custo_interno > 0 %}
+          R$ {{ '%.2f'|format(e.custo_interno)|replace('.',',') }}
+        {% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+    {% if proj_min > 0 or exec_breakdown|sum(attribute='count') > 0 %}
+    <tfoot><tr>
+      <td><strong>Total</strong></td>
+      <td style="text-align:right"><strong>{{ exec_breakdown|sum(attribute='count') }}</strong></td>
+      <td style="text-align:right">
+        {% if proj_min > 0 %}<strong>{{ proj_min }}</strong>{% else %}—{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if proj_horas > 0 %}<strong>{{ '%g'|format(proj_horas) }}h</strong>{% else %}—{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if proj_sem_tempo > 0 %}<strong>{{ proj_sem_tempo }}</strong>{% else %}—{% endif %}
+      </td>
+      {% if custo_hora is not none %}
+      <td style="text-align:right">
+        {% if proj_custo_int is not none and proj_custo_int > 0 %}
+          <strong>R$ {{ '%.2f'|format(proj_custo_int)|replace('.',',') }}</strong>
+        {% else %}—{% endif %}
+      </td>
+      {% endif %}
+    </tr></tfoot>
+    {% endif %}
+  </table>
+</div>
+{% endif %}
+
+{% endif %}{# fim visão mensal #}
+
+<!-- ══════════════ VISÃO ANUAL ═══════════════════════════════════════════ -->
+{% if tipo == 'anual' %}
+
+<!-- Cards resumo anual -->
+<div class="kpi-grid no-print">
+  <div class="kpi-box g">
+    <div class="kv">{{ ano_total_prev }}</div>
+    <div class="kl">Preventivas executadas</div>
+  </div>
+  <div class="kpi-box p">
+    <div class="kv">{{ ano_total_os }}</div>
+    <div class="kl">OS executadas</div>
+  </div>
+  {% if ano_total_min > 0 %}
+  <div class="kpi-box">
+    <div class="kv">{{ '%g'|format(ano_total_horas) }}h</div>
+    <div class="kl">Horas estimadas (manutenções c/ tempo)</div>
+  </div>
+  {% endif %}
+  {% if ano_sem_tempo > 0 %}
+  <div class="kpi-box a">
+    <div class="kv">{{ ano_sem_tempo }}</div>
+    <div class="kl">Preventivas sem tempo estimado</div>
+  </div>
+  {% endif %}
+  {% if ano_custo_ext > 0 %}
+  <div class="kpi-box r">
+    <div class="kv">R$ {{ '%.2f'|format(ano_custo_ext)|replace('.',',') }}</div>
+    <div class="kl">Custo externo total (OS)</div>
+  </div>
+  {% endif %}
+  {% if ano_custo_int is not none %}
+  <div class="kpi-box">
+    <div class="kv">R$ {{ '%.2f'|format(ano_custo_int)|replace('.',',') }}</div>
+    <div class="kl">Custo MO interna estimado</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Tabela anual mensal -->
+<div class="secao s-anual">
+  <div class="secao-header">
+    📊 Resumo Mensal — Ano {{ ano }}
+    <span class="secao-cnt">12 meses</span>
+  </div>
+  <table class="secao-table">
+    <thead><tr>
+      <th>Mês</th>
+      <th style="text-align:right">Preventivas</th>
+      <th style="text-align:right">OS</th>
+      <th style="text-align:right">Total ativid.</th>
+      <th style="text-align:right">Horas est. (min)</th>
+      <th style="text-align:right">Horas est. (h)</th>
+      <th style="text-align:right">Sem tempo est.</th>
+      {% if custo_hora is not none %}
+      <th style="text-align:right">Custo MO (R$)</th>
+      {% endif %}
+      <th style="text-align:right">Custo ext. (R$)</th>
+    </tr></thead>
+    <tbody>
+    {% for m in meses_data %}
+    <tr {% if m.total_prev == 0 and m.total_os == 0 %}style="opacity:.45"{% endif %}>
+      <td style="font-weight:{% if m.total_prev > 0 or m.total_os > 0 %}700{% else %}400{% endif %}">
+        {{ m.mes_nome }}
+      </td>
+      <td style="text-align:right">{{ m.total_prev if m.total_prev else '—' }}</td>
+      <td style="text-align:right">{{ m.total_os   if m.total_os   else '—' }}</td>
+      <td style="text-align:right;font-weight:700">
+        {{ (m.total_prev + m.total_os) if (m.total_prev + m.total_os) else '—' }}
+      </td>
+      <td style="text-align:right">
+        {% if m.total_min > 0 %}{{ m.total_min }}{% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if m.total_horas > 0 %}{{ '%g'|format(m.total_horas) }}{% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if m.sem_tempo > 0 %}{{ m.sem_tempo }}{% else %}—{% endif %}
+      </td>
+      {% if custo_hora is not none %}
+      <td style="text-align:right">
+        {% if m.custo_interno is not none and m.custo_interno > 0 %}
+          R$ {{ '%.2f'|format(m.custo_interno)|replace('.',',') }}
+        {% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      {% endif %}
+      <td style="text-align:right">
+        {% if m.custo_externo > 0 %}
+          R$ {{ '%.2f'|format(m.custo_externo)|replace('.',',') }}
+        {% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <td><strong>Total {{ ano }}</strong></td>
+      <td style="text-align:right"><strong>{{ ano_total_prev }}</strong></td>
+      <td style="text-align:right"><strong>{{ ano_total_os }}</strong></td>
+      <td style="text-align:right"><strong>{{ ano_total_prev + ano_total_os }}</strong></td>
+      <td style="text-align:right">
+        {% if ano_total_min > 0 %}<strong>{{ ano_total_min }}</strong>{% else %}—{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if ano_total_horas > 0 %}<strong>{{ '%g'|format(ano_total_horas) }}</strong>{% else %}—{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if ano_sem_tempo > 0 %}<strong>{{ ano_sem_tempo }}</strong>{% else %}—{% endif %}
+      </td>
+      {% if custo_hora is not none %}
+      <td style="text-align:right">
+        {% if ano_custo_int is not none and ano_custo_int > 0 %}
+          <strong>R$ {{ '%.2f'|format(ano_custo_int)|replace('.',',') }}</strong>
+        {% else %}—{% endif %}
+      </td>
+      {% endif %}
+      <td style="text-align:right">
+        {% if ano_custo_ext > 0 %}
+          <strong>R$ {{ '%.2f'|format(ano_custo_ext)|replace('.',',') }}</strong>
+        {% else %}—{% endif %}
+      </td>
+    </tr></tfoot>
+  </table>
+</div>
+
+<!-- Nota sobre dados de custo -->
+{% if ano_sem_tempo > 0 or ano_total_min == 0 %}
+<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:.75rem 1rem;font-size:.8rem;color:#92400e;margin-bottom:1rem">
+  ⚠️ <strong>Atenção:</strong>
+  {% if ano_sem_tempo > 0 and ano_total_min == 0 %}
+    Nenhuma atividade possui tempo estimado cadastrado. Para calcular horas e custo de mão de obra, preencha o campo <em>Tempo Estimado (min)</em> nos planos de manutenção.
+  {% elif ano_sem_tempo > 0 %}
+    {{ ano_sem_tempo }} atividade(s) não possuem tempo estimado cadastrado e não foram contabilizadas nas horas. Preencha o campo <em>Tempo Estimado (min)</em> nos planos para um cálculo completo.
+  {% endif %}
+  {% if custo_hora is none %}
+    Para calcular o custo de mão de obra interna, informe o valor por hora (R$/h) no filtro acima.
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Projeção de carga por executor — anual -->
+{% if exec_breakdown and exec_breakdown|length > 0 %}
+<div class="secao s-exec">
+  <div class="secao-header">
+    👤 Projeção de Carga por Executor — Ano {{ ano }}
+    <span class="secao-cnt">{{ exec_breakdown|length }} executor(es)</span>
+  </div>
+  <table class="secao-table">
+    <thead><tr>
+      <th>Executor</th>
+      <th style="text-align:right">Atividades</th>
+      <th style="text-align:right">Horas est. (min)</th>
+      <th style="text-align:right">Horas est. (h)</th>
+      <th style="text-align:right">Sem tempo est.</th>
+      {% if custo_hora is not none %}<th style="text-align:right">Custo MO (R$)</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for e in exec_breakdown %}
+    <tr>
+      <td><strong>{{ e.nome }}</strong></td>
+      <td style="text-align:right">{{ e.count }}</td>
+      <td style="text-align:right">
+        {% if e.total_min > 0 %}{{ e.total_min }}{% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if e.total_horas > 0 %}{{ '%g'|format(e.total_horas) }}{% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if e.sem_tempo > 0 %}{{ e.sem_tempo }}{% else %}—{% endif %}
+      </td>
+      {% if custo_hora is not none %}
+      <td style="text-align:right">
+        {% if e.custo_interno is not none and e.custo_interno > 0 %}
+          R$ {{ '%.2f'|format(e.custo_interno)|replace('.',',') }}
+        {% else %}<span class="nota-nd">—</span>{% endif %}
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <td><strong>Total</strong></td>
+      <td style="text-align:right"><strong>{{ exec_breakdown|sum(attribute='count') }}</strong></td>
+      <td style="text-align:right">
+        {% if ano_total_min > 0 %}<strong>{{ ano_total_min }}</strong>{% else %}—{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if ano_total_horas > 0 %}<strong>{{ '%g'|format(ano_total_horas) }}h</strong>{% else %}—{% endif %}
+      </td>
+      <td style="text-align:right">
+        {% if ano_sem_tempo > 0 %}<strong>{{ ano_sem_tempo }}</strong>{% else %}—{% endif %}
+      </td>
+      {% if custo_hora is not none %}
+      <td style="text-align:right">
+        {% if ano_custo_int is not none and ano_custo_int > 0 %}
+          <strong>R$ {{ '%.2f'|format(ano_custo_int)|replace('.',',') }}</strong>
+        {% else %}—{% endif %}
+      </td>
+      {% endif %}
+    </tr></tfoot>
+  </table>
+</div>
+{% endif %}
+
+{% endif %}{# fim visão anual #}
+
+<!-- Nota informativa geral -->
+{% if tipo == 'mensal' and (sem_tempo > 0 or (custo_hora is none and (total_prev > 0 or total_os > 0))) %}
+<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:.75rem 1rem;font-size:.8rem;color:#92400e;margin-bottom:1rem no-print">
+  ⚠️ <strong>Atenção:</strong>
+  {% if sem_tempo > 0 %}
+    {{ sem_tempo }} preventiva(s) sem tempo estimado não foram contabilizadas nas horas.
+  {% endif %}
+  {% if custo_hora is none %}
+    Informe o custo de mão de obra (R$/h) para calcular o custo interno.
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Rodapé de impressão -->
+<div class="print-footer">
+  <span>SGM — Screw &nbsp;|&nbsp; Relatório gerado em {{ hoje_fmt }}</span>
+  <span>Período: {{ periodo_str }}</span>
+  <span>{{ user.nome }} &nbsp;|&nbsp; Página <span class="page-num"></span></span>
+</div>
+
+{% endblock %}

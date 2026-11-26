@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}Preventivas a Vencer{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>⚠ Preventivas a Vencer / Vencidas</h2>
+  <small class="text-muted">Horizonte: próximos 30 dias (até {{ horizonte }})</small>
+</div>
+
+<form method="POST" action="{{ url_for('preventiva.gerar_os') }}">
+
+{% if por_tempo %}
+<div class="card mb-3">
+  <div class="card-header">
+    Por Tempo — Vencidas ou próximas
+    <span class="badge badge-danger">{{ por_tempo|length }}</span>
+  </div>
+  <table class="table table-sm">
+    <thead><tr>
+      <th><input type="checkbox" id="selAll1" onclick="selAll(this,'tempo')"> Sel.</th>
+      <th>Plano</th><th>Equipamento</th><th>Fábrica/Setor</th>
+      <th>Última Exec.</th><th>Próxima</th><th>Situação</th>
+    </tr></thead>
+    <tbody>
+      {% for p in por_tempo %}
+      <tr class="{% if p.proxima_execucao_data and p.proxima_execucao_data < hoje %}row-atrasada{% endif %}">
+        <td>
+          {% if p.id not in os_abertas %}
+          <input type="checkbox" name="planos[]" value="{{ p.id }}" class="cb-tempo">
+          {% else %}
+          <span title="OS já aberta" class="text-muted">✓</span>
+          {% endif %}
+        </td>
+        <td>{{ p.nome }}</td>
+        <td><code>{{ p.codigo|cod_curto }}</code> {{ p.eq_nome }}</td>
+        <td>{{ p.fabrica }} / {{ p.setor_nome or '—' }}</td>
+        <td>{{ p.ultima_execucao_data|br_date or 'Nunca' }}</td>
+        <td>{{ p.proxima_execucao_data|br_date }}</td>
+        <td>
+          {% if p.id in os_abertas %}
+          <span class="badge badge-info">OS em aberto</span>
+          {% elif p.proxima_execucao_data and p.proxima_execucao_data < hoje %}
+          <span class="badge badge-danger">Vencida</span>
+          {% else %}
+          <span class="badge badge-warning">A vencer</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if alertas_hora %}
+<div class="card mb-3">
+  <div class="card-header">
+    Por Horímetro — Próximas ou vencidas
+    <span class="badge badge-warning">{{ alertas_hora|length }}</span>
+  </div>
+  <table class="table table-sm">
+    <thead><tr>
+      <th><input type="checkbox" id="selAll2" onclick="selAll(this,'hora')"> Sel.</th>
+      <th>Plano</th><th>Equipamento</th><th>Horas Atuais</th><th>Próxima em</th><th>Faltam</th>
+    </tr></thead>
+    <tbody>
+      {% for a in alertas_hora %}
+      {% set vencida_tempo = a.tipo_gatilho == 'duplo' and a.proxima_execucao_data and a.proxima_execucao_data < hoje %}
+      <tr class="{% if vencida_tempo or a.faltam <= 0 %}row-atrasada{% endif %}">
+        <td>
+          {% if a.id not in os_abertas %}
+          <input type="checkbox" name="planos[]" value="{{ a.id }}" class="cb-hora">
+          {% else %}
+          <span class="text-muted">✓</span>
+          {% endif %}
+        </td>
+        <td>
+          {{ a.nome }}
+          {% if vencida_tempo %}
+          <br><small style="color:#dc2626;font-weight:600">⏰ Prazo de {{ a.intervalo_dias }} dias vencido</small>
+          {% endif %}
+        </td>
+        <td><code>{{ a.codigo|cod_curto }}</code> {{ a.eq_nome }}</td>
+        <td>{{ a.horas_atuais }}h</td>
+        <td>{{ a.proxima_execucao_horas }}h</td>
+        <td>
+          {% if vencida_tempo %}
+          <span class="badge badge-danger">Vencida (prazo {{ a.proxima_execucao_data|br_date }})</span>
+          {% elif a.faltam <= 0 %}
+          <span class="badge badge-danger">Vencida ({{ '%.1f'|format(-a.faltam) }}h atrás)</span>
+          {% else %}
+          <span class="badge badge-warning">{{ '%.1f'|format(a.faltam) }}h</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if not por_tempo and not alertas_hora %}
+<div class="card">
+  <div class="card-body text-center text-muted" style="padding:3rem">
+    ✅ Nenhuma preventiva vencida ou a vencer nos próximos 30 dias.
+  </div>
+</div>
+{% else %}
+<div class="form-actions">
+  <button type="submit" class="btn btn-warning"
+          onclick="return confirm('Gerar OS preventivas para os planos selecionados?')">
+    ⚙ Gerar OS Pendentes
+  </button>
+</div>
+{% endif %}
+
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+function selAll(cb, cls) {
+  document.querySelectorAll('.cb-' + cls).forEach(c => c.checked = cb.checked);
+}
+</script>
+{% endblock %}

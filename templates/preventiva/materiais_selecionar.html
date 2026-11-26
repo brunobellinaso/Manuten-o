@@ -1,0 +1,132 @@
+﻿{% extends 'base.html' %}
+{% block title %}Selecionar materiais - {{ equipamento.codigo|cod_curto }}{% endblock %}
+
+{% block content %}
+<style>
+.ms-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap;margin-bottom:1rem}.ms-head h2{margin:0;color:#17345f}.ms-sub{color:#64748b;margin:.25rem 0 0}.ms-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:1rem;align-items:start}.ms-card{background:#fff;border:1px solid #d7e0ec;border-radius:8px;overflow:hidden}.ms-card-head{padding:.85rem 1rem;border-bottom:1px solid #d7e0ec;background:#f8fbff;display:flex;justify-content:space-between;gap:.75rem;align-items:center}.ms-card-head h3{margin:0;color:#17345f}.ms-sync{display:inline-flex;align-items:center;gap:.38rem;font-size:.74rem;color:#1e3a8a;font-weight:900;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:.24rem .55rem}.ms-sync-icon{width:16px;height:16px;border:2px solid #9fc0f4;border-top-color:#1d4ed8;border-radius:50%;display:inline-block;animation:ms-spin .8s linear infinite}@keyframes ms-spin{to{transform:rotate(360deg)}}.ms-filter{padding:.85rem 1rem;border-bottom:1px solid #e5ebf3}.ms-filter input{width:100%}.ms-list{max-height:65vh;overflow:auto}.ms-table{width:100%;border-collapse:collapse;font-size:.84rem}.ms-table th{position:sticky;top:0;background:#123773;color:#fff;text-align:left;padding:.55rem .65rem;z-index:1}.ms-table td{padding:.55rem .65rem;border-bottom:1px solid #edf1f6;vertical-align:middle}.ms-item:hover td{background:#f8fbff}.ms-item input[type=checkbox]{width:18px;height:18px}.ms-qty{width:74px;height:30px;border:1px solid #cbd5e1;border-radius:5px;padding:0 .45rem;text-align:right;font-weight:800;color:#17345f;background:#fff}.ms-code{font-family:Consolas,monospace;font-weight:900;color:#17345f;white-space:nowrap}.ms-name strong{display:block;color:#172b4d}.ms-name small{color:#64748b}.ms-stock{text-align:right;font-weight:900;white-space:nowrap}.ms-low{color:#dc2626}.ms-ok{color:#059669}.ms-side{padding:1rem}.ms-plan{border-bottom:1px solid #e5ebf3;padding:.55rem 0}.ms-plan strong{display:block;color:#17345f}.ms-actions{display:flex;justify-content:flex-end;gap:.5rem;padding:1rem;border-top:1px solid #d7e0ec;background:#f8fbff;position:sticky;bottom:0}.ms-actions .push-left{margin-right:auto}.ms-empty{padding:2rem;text-align:center;color:#64748b}.materials-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2000;display:none;align-items:center;justify-content:center;padding:1rem}.materials-modal.open{display:flex}.materials-dialog{background:#fff;border-radius:8px;border:1px solid #cbd5e1;box-shadow:0 22px 60px rgba(15,23,42,.28);width:min(1120px,96vw);max-height:92vh;display:flex;flex-direction:column}.materials-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;padding:1rem;border-bottom:1px solid #e2e8f0}.materials-head h3{margin:0;color:#17345f}.materials-head p{margin:.2rem 0 0;color:#64748b;font-size:.86rem}.materials-actions{display:flex;gap:.5rem;align-items:center}.materials-body{padding:1rem;overflow:auto}.materials-print-title{display:none}.materials-table{width:100%;border-collapse:collapse;font-size:.82rem}.materials-table th{background:#123773;color:#fff;text-align:left;padding:.5rem}.materials-table td{border-bottom:1px solid #e2e8f0;padding:.48rem;vertical-align:middle}.materials-barcode{display:flex;align-items:center;gap:.45rem;min-width:210px}.materials-barcode svg{width:150px;height:38px}.materials-barcode code{font-size:.76rem;color:#17345f;font-weight:900}.materials-local{font-weight:800;color:#334155}.materials-muted{color:#94a3b8;font-style:italic}.materials-empty{padding:2rem;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px}@media(max-width:950px){.ms-layout{grid-template-columns:1fr}.ms-table{font-size:.78rem}.ms-table th:nth-child(6),.ms-table td:nth-child(6){display:none}.ms-actions .push-left{margin-right:0}}@media print{body *{visibility:hidden!important}.materials-modal,.materials-modal *{visibility:visible!important}.materials-modal{position:absolute!important;inset:0!important;display:block!important;background:#fff!important;padding:0!important}.materials-dialog{width:100%!important;max-height:none!important;border:0!important;box-shadow:none!important}.materials-head,.materials-actions{display:none!important}.materials-body{padding:0!important;overflow:visible!important}.materials-print-title{display:block!important;margin:0 0 12px;color:#111827}.materials-table th{background:#e5e7eb!important;color:#111827!important}.materials-table td,.materials-table th{border:1px solid #d1d5db!important}.materials-barcode svg{width:140px;height:36px}}
+</style>
+<style>
+.materials-barcode{min-width:330px}
+.materials-barcode svg{width:240px;height:62px;fill:#000}
+@page{size:A4 portrait;margin:10mm}
+@media print{
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .materials-modal,.materials-modal *{color:#000!important;background:#fff!important;box-shadow:none!important;text-shadow:none!important}
+  .materials-print-title{font-size:16pt!important;margin-bottom:10mm!important}
+  .materials-table{font-size:10.5pt!important;width:100%!important}
+  .materials-table th{background:#fff!important;color:#000!important;font-weight:900!important}
+  .materials-table td,.materials-table th{border:1px solid #000!important;padding:6px!important}
+  .materials-barcode{min-width:360px!important;gap:8px!important}
+  .materials-barcode svg{width:275px!important;height:76px!important;fill:#000!important}
+  .materials-barcode code{font-size:10pt!important;color:#000!important}
+  .materials-local{color:#000!important}
+}
+</style>
+
+<div class="ms-head">
+  <div>
+    <h2>Selecionar materiais da preventiva</h2>
+    <p class="ms-sub"><strong>{{ equipamento.codigo|cod_curto }}</strong> — {{ equipamento.nome }} · {{ equipamento.setor_nome or 'Sem setor' }} · {{ equipamento.status|title }}</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('preventiva.materiais', q=equipamento.codigo) }}">Voltar</a>
+</div>
+
+<div class="ms-layout">
+  <form method="post" class="ms-card" id="materialsForm">
+    <div class="ms-card-head">
+      <h3>Materiais do estoque</h3>
+      <span class="ms-sync" title="O estoque é atualizado automaticamente a cada 5 segundos">
+        <span class="ms-sync-icon" aria-hidden="true"></span>
+        {% if sync and sync.ok %}{{ sync.total }} itens sincronizados{% else %}Atualizando a cada 5s{% endif %}
+      </span>
+    </div>
+    <div class="ms-filter"><input class="form-control" id="materialSearch" type="search" placeholder="Filtrar por código, descrição ou localização"></div>
+    <div class="ms-list" id="materialList">
+      <table class="ms-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Código</th>
+            <th>Descrição</th>
+            <th style="text-align:right">Qtd. preventiva</th>
+            <th style="text-align:right">Estoque atual</th>
+            <th>Estoque</th>
+          </tr>
+        </thead>
+        <tbody>
+      {% for p in pecas %}
+      {% set baixo = p.estoque_minimo and p.estoque_atual <= p.estoque_minimo %}
+      <tr class="ms-item" data-code="{{ p.codigo_ref or '' }}" data-name="{{ p.nome|e }}" data-obs="{{ p.observacoes or '' }}" data-unit="{{ p.unidade or 'un' }}" data-search="{{ (p.nome ~ ' ' ~ (p.codigo_ref or '') ~ ' ' ~ (p.observacoes or ''))|lower }}">
+        <td><input type="checkbox" name="peca_ids[]" value="{{ p.id }}" {% if p.selecionada %}checked{% endif %}></td>
+        <td><span class="ms-code">{{ p.codigo_ref or '-' }}</span></td>
+        <td><span class="ms-name"><strong>{{ p.nome }}</strong>{% if p.observacoes %}<small>{{ p.observacoes }}</small>{% endif %}</span></td>
+        <td style="text-align:right"><input class="ms-qty" type="number" name="quantidade_prev_{{ p.id }}" value="{% if p.quantidade_prev == p.quantidade_prev|int %}{{ p.quantidade_prev|int }}{% else %}{{ '%.2f'|format(p.quantidade_prev) }}{% endif %}" min="0.01" step="0.01"></td>
+        <td class="ms-stock {% if baixo %}ms-low{% else %}ms-ok{% endif %}">{% if p.estoque_atual == p.estoque_atual|int %}{{ p.estoque_atual|int }}{% else %}{{ '%.2f'|format(p.estoque_atual) }}{% endif %} {{ p.unidade or 'un' }}</td>
+        <td>{% if baixo %}<span class="ms-low">Baixo</span>{% else %}<span class="ms-ok">OK</span>{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6"><div class="ms-empty">Nenhum material encontrado na aba Estoque da planilha.</div></td></tr>
+      {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="ms-actions">
+      <button type="button" class="btn btn-outline push-left" id="showMaterials">Materiais</button>
+      <button type="button" class="btn btn-outline" id="markAll">Marcar visíveis</button>
+      <button type="button" class="btn btn-outline" id="clearAll">Limpar visíveis</button>
+      <button type="submit" class="btn btn-primary">Salvar materiais</button>
+    </div>
+  </form>
+
+  <aside class="ms-card ms-side">
+    <h3 style="margin-top:0;color:#17345f">Planos preventivos</h3>
+    {% for plano in planos %}
+    <div class="ms-plan">
+      <strong>{{ plano.nome }}</strong>
+      <small>{{ plano.tipo_gatilho|title }}{% if plano.proxima_execucao_data %} · Próx.: {{ plano.proxima_execucao_data|br_date }}{% endif %}{% if plano.proxima_execucao_horas %} · {{ plano.proxima_execucao_horas }} h{% endif %}</small>
+    </div>
+    {% else %}
+    <p class="ms-sub">Nenhum plano ativo encontrado para esta MF.</p>
+    {% endfor %}
+  </aside>
+</div>
+
+<div class="materials-modal" id="materialsModal" aria-hidden="true">
+  <div class="materials-dialog" role="dialog" aria-modal="true" aria-labelledby="materialsTitle">
+    <div class="materials-head">
+      <div>
+        <h3 id="materialsTitle">Materiais da MF {{ equipamento.codigo|cod_curto }}</h3>
+        <p>{{ equipamento.nome }} · {{ equipamento.setor_nome or 'Sem setor' }}</p>
+      </div>
+      <div class="materials-actions">
+        <button type="button" class="btn btn-primary" id="printMaterials">Imprimir</button>
+        <button type="button" class="btn btn-secondary" id="closeMaterials">Fechar</button>
+      </div>
+    </div>
+    <div class="materials-body" id="materialsPrintArea">
+      <h3 class="materials-print-title">Materiais da MF {{ equipamento.codigo|cod_curto }} - {{ equipamento.nome }}</h3>
+      <div id="materialsList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const search=document.getElementById('materialSearch'),items=[...document.querySelectorAll('.ms-item')];
+function visibleItems(){return items.filter(item=>!item.hidden)}
+function filterMaterials(){const q=(search.value||'').toLowerCase().trim();items.forEach(item=>{item.hidden=q&&!item.dataset.search.includes(q)})}
+search?.addEventListener('input',filterMaterials);
+document.getElementById('markAll')?.addEventListener('click',()=>visibleItems().forEach(item=>item.querySelector('input').checked=true));
+document.getElementById('clearAll')?.addEventListener('click',()=>visibleItems().forEach(item=>item.querySelector('input').checked=false));
+document.querySelectorAll('.ms-qty').forEach(input=>input.addEventListener('input',()=>{const check=input.closest('.ms-item')?.querySelector('input[type=checkbox]');if(check)check.checked=true}));
+const modal=document.getElementById('materialsModal'),materialsList=document.getElementById('materialsList');
+function extractLocal(obs){const match=String(obs||'').match(/(?:^|\|)\s*Local:\s*([^|]+)/i);return match?match[1].trim():'-'}
+const code39={'0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw','5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn','A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn','F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn','K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn','P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn','U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn','Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','$':'nwnwnwnnn','/':'nwnwnnnwn','+':'nwnnnwnwn','%':'nnnwnwnwn','*':'nwnnwnwnn'};
+function barcodeSvg(value){const raw=String(value||'').toUpperCase().replace(/\s+/g,' ').trim(),safe=raw.replace(/[^0-9A-Z.\- $/+%]/g,'-'),full='*'+safe+'*';let x=0,parts=[];for(const ch of full){const pat=code39[ch]||code39['-'];for(let i=0;i<pat.length;i++){const w=pat[i]==='w'?3:1;if(i%2===0)parts.push(`<rect x="${x}" y="0" width="${w}" height="34"></rect>`);x+=w}x+=1}return `<svg viewBox="0 0 ${x} 34" preserveAspectRatio="none" aria-label="Código de barras ${safe}">${parts.join('')}</svg>`}
+function selectedMaterials(){return items.filter(row=>row.querySelector('input[type=checkbox]')?.checked).map(row=>{const qty=row.querySelector('.ms-qty')?.value||'1';return{code:row.dataset.code||'-',name:row.dataset.name||'',local:extractLocal(row.dataset.obs),qty:qty,unit:row.dataset.unit||'un'}})}
+function renderMaterials(){const selected=selectedMaterials();if(!selected.length){materialsList.innerHTML='<div class="materials-empty">Nenhum material selecionado para esta MF.</div>';return}materialsList.innerHTML=`<table class="materials-table"><thead><tr><th>Código / barras</th><th>Descrição</th><th>Qtd.</th><th>Local</th></tr></thead><tbody>${selected.map(item=>`<tr><td><div class="materials-barcode">${barcodeSvg(item.code)}<code>${item.code}</code></div></td><td><strong>${item.name}</strong></td><td>${item.qty} ${item.unit}</td><td><span class="materials-local">${item.local||'-'}</span></td></tr>`).join('')}</tbody></table>`}
+document.getElementById('showMaterials')?.addEventListener('click',()=>{renderMaterials();modal.classList.add('open');modal.setAttribute('aria-hidden','false')});
+document.getElementById('closeMaterials')?.addEventListener('click',()=>{modal.classList.remove('open');modal.setAttribute('aria-hidden','true')});
+document.getElementById('printMaterials')?.addEventListener('click',()=>{renderMaterials();window.print()});
+modal?.addEventListener('click',event=>{if(event.target===modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}});
+</script>
+{% endblock %}

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Gestao de Manutencao{% endblock %} - SGM</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/vs-tema.css') }}?v=20261123b">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('sgm-appearance')||'light'}catch(_){}</script>
+  <style>
+    .notification-center{position:relative}.notification-bell{position:relative;width:38px;height:38px;border:0;border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:1.15rem;cursor:pointer}.notification-bell:hover{background:rgba(255,255,255,.18)}
+    .notification-count{position:absolute;right:-4px;top:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font:800 11px/18px Arial;text-align:center;border:2px solid #244493}.notification-count[hidden]{display:none}
+    .notification-panel{display:none;position:absolute;z-index:2000;right:0;top:46px;width:min(390px,calc(100vw - 24px));max-height:520px;background:#fff;color:#172033;border:1px solid #d7e0ea;border-radius:14px;box-shadow:0 18px 45px rgba(15,23,42,.28);overflow:hidden}.notification-panel.open{display:block}
+    .notification-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e5eaf0}.notification-head strong{font-size:.95rem}.notification-head button{border:0;background:none;color:#2563eb;font-size:.76rem;font-weight:700;cursor:pointer}
+    .notification-list{max-height:350px;overflow:auto}.notification-empty{padding:30px 16px;text-align:center;color:#64748b}.notification-item{display:block;padding:11px 14px;border-bottom:1px solid #edf1f5;color:#172033;text-decoration:none}.notification-item:hover{background:#f4f8ff}.notification-item.unread{background:#eef5ff;border-left:4px solid #2563eb;padding-left:10px}.notification-item-title{font-weight:800;font-size:.82rem}.notification-item-message{font-size:.76rem;color:#526274;margin-top:3px;line-height:1.3}.notification-item-time{font-size:.68rem;color:#94a3b8;margin-top:5px}
+    .notification-settings{border-top:1px solid #dfe6ee;padding:10px 14px;background:#f8fafc}.notification-settings summary{cursor:pointer;font-size:.78rem;font-weight:800;color:#334155}.notification-option{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:.76rem}.notification-save{margin-top:9px;border:0;border-radius:7px;background:#244493;color:#fff;padding:6px 10px;font-size:.73rem;font-weight:700;cursor:pointer}
+    .notification-live-toast{position:fixed;z-index:5000;right:20px;top:72px;width:min(370px,calc(100vw - 30px));padding:14px 42px 14px 16px;border-radius:12px;background:#fff;color:#172033;border-left:5px solid #f59e0b;box-shadow:0 16px 40px rgba(15,23,42,.3);transform:translateX(calc(100% + 35px));opacity:0;transition:.3s ease;cursor:pointer}.notification-live-toast.show{transform:translateX(0);opacity:1}.notification-live-toast strong{display:block;color:#92400e;margin-bottom:4px}.notification-live-toast span{display:block;font-size:.82rem;line-height:1.35;color:#475569}.notification-live-toast button{position:absolute;right:10px;top:8px;border:0;background:none;font-size:20px;color:#64748b;cursor:pointer}
+    .appearance-menu{position:relative}.appearance-menu summary{list-style:none;cursor:pointer;border:1px solid #ffffff55;border-radius:8px;color:#fff;padding:.45rem .65rem;font-size:.78rem;font-weight:800}.appearance-menu summary::-webkit-details-marker{display:none}.appearance-options{position:absolute;z-index:2100;right:0;top:42px;width:145px;padding:7px;background:#fff;border:1px solid #d7e0ea;border-radius:9px;box-shadow:0 12px 30px #0f172a44}.appearance-options button{display:block;width:100%;border:0;border-radius:6px;background:transparent;color:#172033;text-align:left;padding:.55rem .65rem;cursor:pointer;font-weight:700}.appearance-options button:hover,.appearance-options button.active{background:#e8f1ff;color:#174fae}
+    html[data-theme="dark"] body{background:#050b14!important;color:#dce9ff!important}html[data-theme="dark"] .main-content{background:#08111f!important}html[data-theme="dark"] .card,html[data-theme="dark"] .op-report,html[data-theme="dark"] .op-calendar,html[data-theme="dark"] .manager-dashboard,html[data-theme="dark"] .manager-chart-card,html[data-theme="dark"] .manager-kpi,html[data-theme="dark"] .manager-pending-card,html[data-theme="dark"] .calendar-dashboard-card{background:#0c1728!important;color:#dce9ff!important;border-color:#23466f!important}html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] strong{color:#e7f1ff}html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] summary{background:#111f33!important;color:#e7f1ff!important;border-color:#31577f!important}html[data-theme="dark"] .op-table td,html[data-theme="dark"] .manager-pending-table td{background:#0c1728;color:#dce9ff;border-color:#203b5e}html[data-theme="dark"] .op-table tbody tr:hover td{background:#132743!important}html[data-theme="dark"] .cal-day{background:#101e31;color:#dce9ff;border-color:#294c73}html[data-theme="dark"] .cal-week span,html[data-theme="dark"] p,html[data-theme="dark"] small{color:#9eb4cf!important}html[data-theme="dark"] .op-summary,html[data-theme="dark"] .cal-stat{border-color:#294c73}html[data-theme="dark"] .op-chip{background:#142b49;color:#9fc5ff}html[data-theme="dark"] .appearance-options,html[data-theme="dark"] .notification-panel{background:#0c1728;color:#e7f1ff;border-color:#31577f}
+    html[data-theme="dark"]{color-scheme:dark}html[data-theme="dark"] body{background:#0b1220!important;color:#e5edf8!important}html[data-theme="dark"] .main-content{background:linear-gradient(145deg,#0b1220,#101b2d)!important}html[data-theme="dark"] .topbar{background:linear-gradient(90deg,#13233e,#173d79)!important;border-bottom:1px solid #315a8e!important;box-shadow:0 2px 12px #02061788!important}html[data-theme="dark"] .card,html[data-theme="dark"] .op-report,html[data-theme="dark"] .op-calendar,html[data-theme="dark"] .manager-dashboard,html[data-theme="dark"] .manager-chart-card,html[data-theme="dark"] .manager-kpi,html[data-theme="dark"] .manager-pending-card{background:#131f31!important;color:#e5edf8!important;border-color:#334b68!important;box-shadow:0 8px 22px #02061733!important}html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] h4{color:#f3f7ff!important}html[data-theme="dark"] p,html[data-theme="dark"] small,html[data-theme="dark"] label{color:#b8c7dc!important}html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] .form-control,html[data-theme="dark"] .th-filter input,html[data-theme="dark"] .th-filter summary{background:#0d1726!important;color:#eef5ff!important;border-color:#46617f!important}html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#8294ac!important;opacity:1}html[data-theme="dark"] table{color:#e5edf8!important}html[data-theme="dark"] th,html[data-theme="dark"] .op-table th{background:#1b3d6d!important;color:#fff!important;border-color:#3b5d86!important}html[data-theme="dark"] td{background:#131f31!important;color:#e5edf8!important;border-color:#30445f!important}html[data-theme="dark"] tbody tr:nth-child(even) td{background:#17263a!important}html[data-theme="dark"] tbody tr:hover td{background:#203652!important}html[data-theme="dark"] a{color:#83b9ff}html[data-theme="dark"] .op-summary{background:#101b2b!important;border-color:#334b68!important}html[data-theme="dark"] .op-chip{background:#1b3558!important;color:#bcd8ff!important;border:1px solid #365a83!important}html[data-theme="dark"] .filter-menu,html[data-theme="dark"] .appearance-options,html[data-theme="dark"] .notification-panel{background:#172337!important;color:#e8f1ff!important;border-color:#46617f!important}html[data-theme="dark"] .filter-menu label:hover,html[data-theme="dark"] .appearance-options button:hover,html[data-theme="dark"] .appearance-options button.active{background:#25405f!important;color:#fff!important}html[data-theme="dark"] .appearance-options button{color:#dce9ff!important}html[data-theme="dark"] .calendar-rail{background:#101b2b!important;border-color:#334b68!important}html[data-theme="dark"] .calendar-toggle{background:#203e68!important;color:#9fc8ff!important}html[data-theme="dark"] .cal-week span{color:#aebed3!important}html[data-theme="dark"] .cal-day{background:#101c2d!important;border-color:#34516f!important;color:#eaf2ff!important}html[data-theme="dark"] .cal-day.today{background:#172b46!important;border-color:#60a5fa!important}html[data-theme="dark"] .cal-stat{background:#101c2d!important;border-color:#34516f!important;color:#c8d8ec!important}html[data-theme="dark"] .cal-stat b{color:#eaf2ff!important}html[data-theme="dark"] .cal-event.pending{background:#61460d!important;color:#ffe58a!important}html[data-theme="dark"] .cal-event.done{background:#10513d!important;color:#b7f7d8!important}html[data-theme="dark"] .cal-event.warning{background:#713f12!important;color:#fde68a!important}html[data-theme="dark"] .st-realizado{background:#14533f!important;color:#b9f6d9!important}html[data-theme="dark"] .st-pendente,html[data-theme="dark"] .st-aguardando{background:#1d3f70!important;color:#c9dcff!important}html[data-theme="dark"] .st-atencao,html[data-theme="dark"] .st-andamento{background:#684b12!important;color:#ffe9a8!important}html[data-theme="dark"] .btn-outline,html[data-theme="dark"] .btn-secondary{background:#263a55!important;color:#eef5ff!important;border-color:#506986!important}html[data-theme="dark"] ::-webkit-scrollbar{width:11px;height:11px}html[data-theme="dark"] ::-webkit-scrollbar-track{background:#0b1422}html[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#435b78;border-radius:8px;border:2px solid #0b1422}
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<!-- Topbar -->
+<header class="topbar">
+  {% if session.get('user_papel') == 'operador' or request.endpoint in ('os.nova', 'preventiva.lista_mestra', 'os.acompanhamento') %}
+  <a class="portal-back-button" href="{{ sistema_portal_url }}/?tab=inicio" target="_top" title="Voltar para a tela de início">&larr; Voltar</a>
+  {% else %}
+  <a class="portal-back-button" href="{{ sistema_portal_url }}/?tab=manutencao" target="_top" title="Voltar para a tela anterior"
+     onclick="return voltarUltimaTela(event)">&larr; Voltar</a>
+  {% endif %}
+  <a class="portal-logo-button" href="{{ sistema_portal_url }}/" target="_top" title="Ir para o portal principal" aria-label="Ir para o portal principal">
+    <img src="{{ url_for('static', filename='img/logo_screw.png') }}" alt="SCREW">
+  </a>
+  <div class="topbar-brand">
+    <span class="brand-icon">&#9881;</span>
+    <span class="brand-text">SGM - Gestao de Manutencao</span>
+  </div>
+  <div class="topbar-right">
+    {% if g.current_user %}
+    <div class="notification-center" id="notificationCenter">
+      <button type="button" class="notification-bell" id="notificationBell" title="Notificacoes" aria-label="Abrir notificacoes">&#128276;<span class="notification-count" id="notificationCount" hidden>0</span></button>
+      <div class="notification-panel" id="notificationPanel">
+        <div class="notification-head"><strong>Notificacoes</strong><button type="button" id="notificationReadAll">Marcar todas como lidas</button></div>
+        <div class="notification-list" id="notificationList"><div class="notification-empty">Carregando...</div></div>
+        <details class="notification-settings"><summary>&#9881; Minhas configuracoes</summary>
+          <label class="notification-option"><input type="checkbox" id="notifyNewOrders"> Novas O.S. abertas</label>
+          <label class="notification-option"><input type="checkbox" id="notifyOwnChanges"> Alteracoes nas O.S. que eu abri</label>
+          <button type="button" class="notification-save" id="notificationSave">Salvar configuracoes</button>
+        </details>
+      </div>
+    </div>
+    <details class="appearance-menu" id="appearanceMenu"><summary>Aparencia</summary><div class="appearance-options"><button type="button" data-theme-choice="light">Claro</button><button type="button" data-theme-choice="dark">Escuro</button></div></details>
+    <span class="user-info">
+      <span class="user-role badge-{{ g.current_user.papel }}">{{ g.current_user.papel|upper }}</span>
+      {{ g.current_user.nome }}
+    </span>
+    <a href="{{ url_for('auth.alterar_senha') }}" class="btn-icon" title="Alterar senha">&#128274;</a>
+    <a href="{{ url_for('auth.logout') }}" class="btn-icon" title="Sair">&#9211;</a>
+    {% endif %}
+  </div>
+</header>
+
+{% if false %}
+<!-- Menu lateral antigo removido: a navegaÃ§Ã£o agora volta ao portal principal. -->
+<nav class="sidebar collapsed" id="sidebar">
+  <div class="sidebar-logo">
+    <span style="font-size:2rem">âš™</span>
+    <div class="sidebar-logo-text">
+      <strong>SGM</strong><br>
+      <small>ManutenÃ§Ã£o Industrial</small>
+    </div>
+  </div>
+
+  <ul class="sidebar-menu">
+    <li class="menu-section">GERAL</li>
+    <li>
+      <a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint and request.endpoint.startswith('dashboard') %}active{% endif %}">
+        <span class="menu-icon">ðŸ“Š</span> Dashboard
+      </a>
+    </li>
+
+    <li class="menu-section">EQUIPAMENTOS</li>
+    <li>
+      <a href="{{ url_for('equipamentos.lista') }}" class="{% if request.endpoint and request.endpoint.startswith('equipamentos') %}active{% endif %}">
+        <span class="menu-icon">ðŸ­</span> Cadastro de MÃ¡quinas
+      </a>
+    </li>
+    {% if g.has_horimetro %}
+    <li>
+      <a href="{{ url_for('horimetro.lista') }}" class="{% if request.endpoint and request.endpoint.startswith('horimetro') %}active{% endif %}">
+        <span class="menu-icon">â±</span> HorÃ­metro
+      </a>
+    </li>
+    {% endif %}
+    {% if g.has_vazao_gas %}
+    <li>
+      <a href="{{ url_for('vazao_gas.painel') }}" class="{% if request.endpoint and request.endpoint.startswith('vazao_gas') %}active{% endif %}">
+        <span class="menu-icon">ðŸ”µ</span> VazÃ£o de GÃ¡s
+      </a>
+    </li>
+    {% endif %}
+    <li>
+      <a href="{{ url_for('documentos.lista', eid=0) }}" style="display:none"></a>
+    </li>
+    {% if session.get('user_papel') == 'admin' %}
+    <li>
+      <a href="{{ url_for('preventiva.lista_mestra') }}" class="{% if request.endpoint in ('preventiva.lista_mestra','preventiva.historico_revisoes','preventiva.ver_snapshot','preventiva.definir_revisao') %}active{% endif %}">
+        <span class="menu-icon">ðŸ“‹</span> Lista Mestra
+      </a>
+    </li>
+    {% endif %}
+
+    {% if g.has_pecas %}
+    <li>
+      <a href="{{ url_for('pecas.lista') }}" class="{% if request.endpoint and request.endpoint.startswith('pecas') %}active{% endif %}">
+        <span class="menu-icon">ðŸ”©</span> PeÃ§as de ReposiÃ§Ã£o
+      </a>
+    </li>
+    {% endif %}
+
+
+    <li class="menu-section">CORRETIVA</li>
+    {% if session.get('user_papel') not in ('lider', 'operador') %}
+    <li>
+      <a href="{{ url_for('planta.index') }}" class="{% if request.endpoint and request.endpoint.startswith('planta') %}active{% endif %}">
+        <span class="menu-icon">ðŸ—º</span> Mapa
+      </a>
+    </li>
+    {% endif %}
+    <li>
+      <a href="{{ url_for('os.nova') }}" class="{% if request.endpoint == 'os.nova' %}active{% endif %}">
+        <span class="menu-icon">âž•</span> Criar Chamado
+      </a>
+    </li>
+{% if session.get('user_papel') != 'operador' %}
+    <li>
+      <a href="{{ url_for('os.lista') }}" class="{% if request.endpoint == 'os.lista' or request.endpoint in ('os.nova','os.detalhe','os.executar','os.validar','os.iniciar') %}active{% endif %}">
+        <span class="menu-icon">ðŸ“‹</span> Chamados
+      </a>
+    </li>
+    <li>
+      <a href="{{ url_for('os.acompanhamento') }}" class="{% if request.endpoint == 'os.acompanhamento' %}active{% endif %}">
+        <span class="menu-icon">ðŸ“ˆ</span> Acompanhamento Chamados
+      </a>
+    </li>
+{% endif %}
+    <li>
+      <a href="{{ url_for('preventiva.lista') }}" class="{% if request.endpoint and request.endpoint.startswith('preventiva') and request.endpoint not in ('preventiva.lista_mestra','preventiva.historico_revisoes','preventiva.ver_snapshot','preventiva.definir_revisao','preventiva.materiais','preventiva.materiais_selecionar','preventiva.planos_alterados') %}active{% endif %}">
+        <span class="menu-icon">ðŸ”§</span> Preventiva
+      </a>
+    </li>
+    <li>
+      <a href="{{ url_for('preventiva.materiais') }}" class="{% if request.endpoint in ('preventiva.materiais','preventiva.materiais_selecionar') %}active{% endif %}">
+        <span class="menu-icon">▣</span> Materiais para preventiva
+      </a>
+    </li>
+    <li>
+      <a href="{{ url_for('preventiva.planos_alterados') }}" class="{% if request.endpoint == 'preventiva.planos_alterados' %}active{% endif %}">
+        <span class="menu-icon">↺</span> Planos alterados
+      </a>
+    </li>
+    {% if g.current_user and g.current_user.papel == 'admin' %}
+    <li class="menu-section">PESSOAS</li>
+    <li>
+      <a href="{{ url_for('colaboradores.setores') }}" class="{% if 'setor' in (request.endpoint or '') %}active{% endif %}">
+        <span class="menu-icon">ðŸ¢</span> Setores
+      </a>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+<!-- ConteÃºdo principal -->
+<main class="main-content expanded" id="mainContent">
+  {% if g.user_filtro %}
+  <div style="background:#eff6ff;border-bottom:1px solid #bfdbfe;padding:.45rem 1.25rem;font-size:.82rem;color:#1d4ed8;display:flex;align-items:center;gap:.5rem">
+    <span>ðŸ”’</span>
+    {% if g.user_filtro.tipo == 'lider' %}
+      <strong>VisÃ£o filtrada â€” LÃ­der:</strong>
+      {% if g.user_filtro.setor_nomes %}
+        Exibindo apenas: {{ g.user_filtro.setor_nomes | join(', ') }}
+      {% else %}
+        Nenhum setor associado ao seu cadastro.
+      {% endif %}
+    {% elif g.user_filtro.tipo == 'lider_executor' %}
+      <strong>VisÃ£o filtrada â€” LÃ­der + Executor:</strong>
+      {% if g.user_filtro.setor_nomes %}Setores: {{ g.user_filtro.setor_nomes | join(', ') }} &nbsp;|&nbsp;{% endif %}
+      mais planos atribuÃ­dos a vocÃª como executor.
+    {% elif g.user_filtro.tipo == 'executor' %}
+      <strong>VisÃ£o filtrada â€” Executor:</strong> Exibindo apenas planos e chamados atribuÃ­dos a vocÃª.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-container">
+      {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }}">
+        {{ msg }}
+        <button class="alert-close" onclick="this.parentElement.remove()">Ã—</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</main>
+
+<script>
+  (function(){
+    const current=()=>document.documentElement.dataset.theme||'light';
+    const paint=()=>document.querySelectorAll('[data-theme-choice]').forEach(b=>b.classList.toggle('active',b.dataset.themeChoice===current()));
+    document.querySelectorAll('[data-theme-choice]').forEach(button=>button.addEventListener('click',()=>{document.documentElement.dataset.theme=button.dataset.themeChoice;localStorage.setItem('sgm-appearance',button.dataset.themeChoice);paint();document.getElementById('appearanceMenu')?.removeAttribute('open')}));
+    paint();
+  })();
+  (function(){
+    const key='sgm-navigation-history';
+    let history=[];
+    try{history=JSON.parse(sessionStorage.getItem(key)||'[]');}catch(_){history=[];}
+    const current=location.pathname+location.search+location.hash;
+    if(history[history.length-1]!==current){history.push(current);history=history.slice(-30);sessionStorage.setItem(key,JSON.stringify(history));}
+    window.voltarUltimaTela=function(event){
+      event?.preventDefault();
+      let items=[];try{items=JSON.parse(sessionStorage.getItem(key)||'[]');}catch(_){}
+      while(items.length&&items[items.length-1]===current)items.pop();
+      const previous=items.pop();
+      sessionStorage.setItem(key,JSON.stringify(items));
+      if(previous){location.href=previous;return false;}
+      if(history.length>1){window.history.back();return false;}
+      window.top.location.href='{{ sistema_portal_url }}/?tab=manutencao';return false;
+    };
+  })();
+  // Toggle sidebar
+  document.getElementById('sidebarToggle')?.addEventListener('click', function() {
+    document.getElementById('sidebar').classList.toggle('collapsed');
+    document.getElementById('mainContent').classList.toggle('expanded');
+  });
+  // Auto-dismiss alerts
+  setTimeout(() => {
+    document.querySelectorAll('.alert').forEach(a => a.remove());
+  }, 6000);
+
+  const notificationBell = document.getElementById('notificationBell');
+  const notificationPanel = document.getElementById('notificationPanel');
+  const notificationCount = document.getElementById('notificationCount');
+  const notificationList = document.getElementById('notificationList');
+  let notificationItems = [];
+  const notificationStorageKey = 'sgm-notification-keys-{{ g.current_user.id }}';
+  let knownNotificationKeys = null;
+  try {
+    const storedKeys = localStorage.getItem(notificationStorageKey);
+    if (storedKeys !== null) knownNotificationKeys = new Set(JSON.parse(storedKeys));
+  } catch (_) { knownNotificationKeys = new Set(); }
+  let notificationAudioContext = null;
+  const unlockNotificationAudio = () => {
+    try {
+      notificationAudioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (notificationAudioContext.state === 'suspended') notificationAudioContext.resume();
+    } catch (_) {}
+  };
+  document.addEventListener('pointerdown', unlockNotificationAudio, {once:true});
+  document.addEventListener('keydown', unlockNotificationAudio, {once:true});
+  const notificationSoundKey = 'sgm-notification-sound-{{ g.current_user.id }}';
+  const getNotificationSound = () => {
+    try { return localStorage.getItem(notificationSoundKey) || 'alerta'; } catch (_) { return 'alerta'; }
+  };
+  const playNotificationPoff = (soundName) => {
+    unlockNotificationAudio();
+    if (!notificationAudioContext || notificationAudioContext.state !== 'running') return;
+    const ctx=notificationAudioContext, now=ctx.currentTime;
+    const sounds = {
+      suave: {notes:[660, 784], offsets:[0, .34], wave:'sine', volume:.16, duration:.36},
+      alerta: {notes:[660, 784, 988], offsets:[0, .30, .62], wave:'triangle', volume:.24, duration:.28},
+      campainha: {notes:[784, 1047, 1319], offsets:[0, .22, .48], wave:'sine', volume:.22, duration:.48},
+      urgente: {notes:[880, 880, 1047, 880], offsets:[0, .20, .40, .64], wave:'square', volume:.12, duration:.17},
+      ping: {notes:[1047], offsets:[0], wave:'sine', volume:.28, duration:.58},
+      duplo: {notes:[740, 740], offsets:[0, .28], wave:'triangle', volume:.22, duration:.22},
+      digital: {notes:[523, 659, 784, 1047], offsets:[0, .14, .28, .44], wave:'square', volume:.10, duration:.14},
+      sirene: {notes:[740, 932, 740, 932], offsets:[0, .20, .40, .60], wave:'sawtooth', volume:.09, duration:.17},
+      sino: {notes:[659, 784, 659], offsets:[0, .42, .84], wave:'sine', volume:.20, duration:.50},
+      chamado: {notes:[440, 554, 659, 880], offsets:[0, .18, .36, .58], wave:'triangle', volume:.20, duration:.30}
+    };
+    const sound = sounds[soundName || getNotificationSound()] || sounds.alerta;
+    sound.offsets.forEach((offset, index) => {
+      const oscillator=ctx.createOscillator(), gain=ctx.createGain();
+      oscillator.type=sound.wave;
+      oscillator.frequency.setValueAtTime(sound.notes[index], now + offset);
+      gain.gain.setValueAtTime(.0001, now + offset);
+      gain.gain.linearRampToValueAtTime(sound.volume, now + offset + .025);
+      gain.gain.exponentialRampToValueAtTime(.0001, now + offset + sound.duration);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + sound.duration + .03);
+    });
+  };
+  window.sgmNotificationSound = {
+    current: getNotificationSound,
+    select: name => { try { localStorage.setItem(notificationSoundKey, name); } catch (_) {} },
+    test: name => playNotificationPoff(name)
+  };
+  const showNotificationToast = item => {
+    document.querySelector('.notification-live-toast')?.remove();
+    const toast=document.createElement('div'); toast.className='notification-live-toast';
+    toast.innerHTML=`<button type="button" aria-label="Fechar">Ã—</button><strong>${notificationEscape(item.title)}</strong><span>${notificationEscape(item.message)}</span>`;
+    toast.addEventListener('click',event=>{if(event.target.tagName==='BUTTON'){toast.remove();return;} window.location.href=item.url;});
+    document.body.appendChild(toast); requestAnimationFrame(()=>toast.classList.add('show'));
+    window.setTimeout(()=>{toast.classList.remove('show');window.setTimeout(()=>toast.remove(),350);},9000);
+  };
+  const notificationDate = value => {
+    if (!value) return '';
+    const date = new Date(String(value).replace(' ', 'T'));
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
+  };
+  const notificationEscape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const renderNotifications = data => {
+    const incomingItems = data.items || [];
+    if (knownNotificationKeys === null) {
+      knownNotificationKeys = new Set(incomingItems.map(item => item.key));
+    } else {
+      const freshCorrectives = incomingItems.filter(item => item.sound && !item.read && !knownNotificationKeys.has(item.key));
+      if (freshCorrectives.length) { playNotificationPoff(); showNotificationToast(freshCorrectives[0]); }
+      incomingItems.forEach(item => knownNotificationKeys.add(item.key));
+    }
+    try { localStorage.setItem(notificationStorageKey, JSON.stringify(Array.from(knownNotificationKeys).slice(-200))); } catch (_) {}
+    notificationItems = incomingItems;
+    const unread = Number(data.unread || 0);
+    notificationCount.textContent = unread > 99 ? '99+' : unread;
+    notificationCount.hidden = unread === 0;
+    document.getElementById('notifyNewOrders').checked = !!data.preferences?.novos_chamados;
+    document.getElementById('notifyOwnChanges').checked = !!data.preferences?.alteracoes_meus_chamados;
+    notificationList.innerHTML = notificationItems.length ? notificationItems.map(item => `
+      <a class="notification-item ${item.read ? '' : 'unread'}" href="${notificationEscape(item.url)}" data-notification-key="${notificationEscape(item.key)}">
+        <div class="notification-item-title">${notificationEscape(item.title)}</div>
+        <div class="notification-item-message">${notificationEscape(item.message)}</div>
+        <div class="notification-item-time">${notificationDate(item.created_at)}</div>
+      </a>`).join('') : '<div class="notification-empty">Nenhuma notificaÃ§Ã£o no momento.</div>';
+    notificationList.querySelectorAll('[data-notification-key]').forEach(link => link.addEventListener('click', () => {
+      navigator.sendBeacon?.('{{ url_for("notificacoes_ler") }}', new Blob([JSON.stringify({keys:[link.dataset.notificationKey]})], {type:'application/json'}));
+    }));
+  };
+  const loadNotifications = () => fetch('{{ url_for("notificacoes_api") }}', {headers:{'Accept':'application/json'}}).then(r => r.ok ? r.json() : Promise.reject()).then(renderNotifications).catch(() => {});
+  notificationBell?.addEventListener('click', event => { event.stopPropagation(); notificationPanel.classList.toggle('open'); if (notificationPanel.classList.contains('open')) loadNotifications(); });
+  document.addEventListener('click', event => { if (!document.getElementById('notificationCenter')?.contains(event.target)) notificationPanel?.classList.remove('open'); });
+  document.getElementById('notificationReadAll')?.addEventListener('click', () => {
+    const keys = notificationItems.filter(item => !item.read).map(item => item.key);
+    if (!keys.length) return;
+    fetch('{{ url_for("notificacoes_ler") }}', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({keys})}).then(loadNotifications);
+  });
+  document.getElementById('notificationSave')?.addEventListener('click', () => {
+    fetch('{{ url_for("notificacoes_preferencias") }}', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({novos_chamados:document.getElementById('notifyNewOrders').checked, alteracoes_meus_chamados:document.getElementById('notifyOwnChanges').checked})}).then(loadNotifications);
+  });
+  if (notificationBell) { loadNotifications(); window.setInterval(loadNotifications, 10000); }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
+
+
+

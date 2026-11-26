@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% block title %}Horímetro — {{ eq.codigo|cod_curto }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>⏱ Horímetro — <code>{{ eq.codigo|cod_curto }}</code> {{ eq.nome }}</h2>
+  <div>
+    <a href="{{ url_for('horimetro.registrar', eid=eq.id) }}" class="btn btn-primary">+ Nova Leitura</a>
+    <a href="{{ url_for('horimetro.lista') }}" class="btn btn-secondary">← Voltar</a>
+  </div>
+</div>
+
+<!-- KPIs -->
+<div class="kpi-row" style="margin-bottom:1rem">
+  {% if leituras %}
+  <div class="kpi-card kpi-info">
+    <div class="kpi-val">{{ leituras[0].horas|int }}h</div>
+    <div class="kpi-label">Última Leitura</div>
+  </div>
+  {% endif %}
+  {% if media_mensal is not none %}
+  <div class="kpi-card kpi-success">
+    <div class="kpi-val">{{ media_mensal }}h</div>
+    <div class="kpi-label">Média Mensal de Uso</div>
+  </div>
+  {% endif %}
+  <div class="kpi-card" style="background:{% if eq.leitura_sgq %}#d1fae5{% else %}#f1f5f9{% endif %}">
+    <div class="kpi-val" style="font-size:1.2rem">{% if eq.leitura_sgq %}✓ SGQ{% else %}—{% endif %}</div>
+    <div class="kpi-label">Leitura pelo SGQ</div>
+  </div>
+</div>
+
+<!-- Botão toggle SGQ -->
+<div style="margin-bottom:1rem">
+  <form method="POST" action="{{ url_for('horimetro.toggle_sgq', eid=eq.id) }}" style="display:inline">
+    {% if eq.leitura_sgq %}
+    <button type="submit" class="btn btn-outline btn-sm">Remover indicador SGQ</button>
+    {% else %}
+    <button type="submit" class="btn btn-outline btn-sm">Marcar como leitura do SGQ</button>
+    {% endif %}
+  </form>
+  <small class="text-muted" style="margin-left:.5rem">Indica que este equipamento tem horímetro controlado pelo SGQ.</small>
+</div>
+
+{% if planos %}
+<div class="card mb-3">
+  <div class="card-header">Planos Preventivos por Horímetro</div>
+  <table class="table table-sm">
+    <thead><tr><th>Plano</th><th>Intervalo</th><th>Próxima em</th><th>Situação</th></tr></thead>
+    <tbody>
+      {% for p in planos %}
+      {% set horas_atuais = leituras[0].horas if leituras else 0 %}
+      <tr>
+        <td>{{ p.nome }}</td>
+        <td>{{ p.intervalo_horas }}h</td>
+        <td>{{ p.proxima_execucao_horas or '—' }}h</td>
+        <td>
+          {% if p.proxima_execucao_horas and horas_atuais >= p.proxima_execucao_horas %}
+          <span class="badge badge-danger">Vencida</span>
+          {% elif p.proxima_execucao_horas and horas_atuais >= p.proxima_execucao_horas - p.intervalo_horas * 0.15 %}
+          <span class="badge badge-warning">Próxima</span>
+          {% else %}
+          <span class="badge badge-success">Em dia</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Gráfico de evolução -->
+{% if labels %}
+<div class="card mb-3">
+  <div class="card-header">Evolução do Horímetro</div>
+  <div class="card-body">
+    <canvas id="horimetroChart" height="120"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header" style="display:flex;align-items:center;gap:1rem">
+    Histórico de Leituras
+    <span style="font-size:.8rem;font-weight:400;color:#64748b;display:flex;gap:.75rem;margin-left:auto">
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#2563eb;margin-right:.25rem"></span>Leitura manual</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#10b981;margin-right:.25rem"></span>Manutenção preventiva</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#f59e0b;margin-right:.25rem"></span>Referência do plano</span>
+    </span>
+  </div>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Data</th>
+        <th>Horas</th>
+        <th>Origem</th>
+        <th>Responsável</th>
+        <th>Observação / Plano</th>
+        {% if session.get('user_papel') == 'admin' %}<th style="width:110px"></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in leituras %}
+      <tr style="{% if l.origem == 'manutencao' %}background:#f0fdf4{% endif %}">
+        <td>{{ l.data_leitura|br_date }}</td>
+        <td><strong>{{ l.horas }}h</strong></td>
+        <td>
+          {% if l.origem == 'manutencao' %}
+          <span class="badge badge-success" style="background:#d1fae5;color:#065f46">🔧 Manutenção</span>
+          {% elif l.origem == 'plano' %}
+          <span class="badge" style="background:#fef3c7;color:#92400e">📌 Ref. Plano</span>
+          {% else %}
+          <span class="badge" style="background:#dbeafe;color:#1e40af">📋 Manual</span>
+          {% endif %}
+        </td>
+        <td>{{ l.registrado_nome or '—' }}</td>
+        <td style="font-size:.85rem;color:#475569">
+          {% if l.origem == 'manutencao' and l.plano_nome %}
+            {{ l.plano_nome }}
+          {% else %}
+            {{ l.observacao or '—' }}
+          {% endif %}
+        </td>
+        {% if session.get('user_papel') == 'admin' %}
+        <td style="white-space:nowrap">
+          {% if l.origem == 'manual' %}
+          <button type="button" class="btn btn-xs btn-outline"
+                  data-lid="{{ l.id }}"
+                  data-data="{{ l.data_leitura }}"
+                  data-horas="{{ l.horas }}"
+                  data-obs="{{ l.observacao or '' }}"
+                  data-url="{{ url_for('horimetro.leitura_editar', lid=l.id) }}"
+                  onclick="abrirEditar(this)"
+                  title="Editar leitura">✏️</button>
+          <form method="POST" action="{{ url_for('horimetro.leitura_excluir', lid=l.id) }}"
+                style="display:inline"
+                onsubmit="return confirm('Excluir a leitura de {{ l.horas }}h em {{ l.data_leitura|br_date }}?')">
+            <button type="submit" class="btn btn-xs btn-danger" title="Excluir leitura">🗑</button>
+          </form>
+          {% elif l.origem == 'plano' %}
+          <form method="POST" action="{{ url_for('horimetro.plano_ref_excluir', pid=l.id) }}"
+                style="display:inline"
+                onsubmit="return confirm('Remover a referência de {{ l.horas }}h ({{ l.data_leitura|br_date }}) do plano &quot;{{ l.plano_nome }}&quot;?\n\nIsso limpa o campo de última execução do plano, mas mantém a próxima execução programada.')">
+            <button type="submit" class="btn btn-xs btn-danger" title="Remover referência do plano">🗑</button>
+          </form>
+          {% else %}
+          <span style="font-size:.75rem;color:#cbd5e1">—</span>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="{% if session.get('user_papel') == 'admin' %}6{% else %}5{% endif %}" class="text-center text-muted">Sem leituras.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if session.get('user_papel') == 'admin' %}
+<div id="modalEditarLeitura"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:1rem"
+     onclick="if(event.target===this)fecharEditar()">
+  <div style="background:#fff;border-radius:10px;width:100%;max-width:380px;box-shadow:0 8px 32px rgba(0,0,0,.25);overflow:hidden">
+    <div style="padding:.8rem 1rem;background:#1e3a8a;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:space-between">
+      <span>✏️ Editar Leitura</span>
+      <button type="button" onclick="fecharEditar()" style="background:none;border:none;color:#fff;font-size:1.3rem;cursor:pointer;line-height:1">×</button>
+    </div>
+    <form method="POST" id="formEditarLeitura">
+      <div style="padding:1.25rem;display:flex;flex-direction:column;gap:.85rem">
+        <div class="form-group" style="margin:0">
+          <label>Data</label>
+          <input type="date" name="data_leitura" id="editData" class="form-control" required>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Leitura (horas)</label>
+          <input type="number" name="horas" id="editHoras" class="form-control" step="0.1" min="0" required>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Observação <span style="font-weight:400;color:#94a3b8">(opcional)</span></label>
+          <input type="text" name="observacao" id="editObs" class="form-control">
+        </div>
+      </div>
+      <div style="padding:.75rem 1.25rem;border-top:1px solid #e2e8f0;display:flex;gap:.5rem;justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="fecharEditar()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if session.get('user_papel') == 'admin' %}
+<script>
+function abrirEditar(btn) {
+  document.getElementById('formEditarLeitura').action = btn.dataset.url;
+  document.getElementById('editData').value  = btn.dataset.data;
+  document.getElementById('editHoras').value = btn.dataset.horas;
+  document.getElementById('editObs').value   = btn.dataset.obs;
+  document.getElementById('modalEditarLeitura').style.display = 'flex';
+}
+function fecharEditar() {
+  document.getElementById('modalEditarLeitura').style.display = 'none';
+}
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') fecharEditar(); });
+</script>
+{% endif %}
+{% if labels %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script>
+const origens = {{ origens | tojson }};
+const ptCores = origens.map(o => o === 'manutencao' ? '#10b981' : o === 'plano' ? '#f59e0b' : '#2563eb');
+const ctx = document.getElementById('horimetroChart').getContext('2d');
+new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: {{ labels | tojson }},
+    datasets: [{
+      label: 'Horas',
+      data: {{ valores | tojson }},
+      borderColor: '#2563eb',
+      backgroundColor: 'rgba(37,99,235,0.08)',
+      tension: 0.3,
+      fill: true,
+      pointRadius: 6,
+      pointBackgroundColor: ptCores,
+      pointBorderColor: ptCores,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          afterLabel: function(ctx) {
+            const o = origens[ctx.dataIndex];
+            return o === 'manutencao' ? '🔧 Manutenção preventiva' : o === 'plano' ? '📌 Referência do plano' : '📋 Leitura manual';
+          }
+        }
+      }
+    },
+    scales: {
+      y: { beginAtZero: false, title: { display: true, text: 'Horas' } },
+      x: { title: { display: true, text: 'Data' } }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}

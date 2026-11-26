@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>OS_{{ o.os or o.id }}</title>
+<style>
+@page{size:A4 portrait;margin:9mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:9.5px;color:#000}
+.page{page-break-after:always;break-after:page}.page:last-child{page-break-after:auto;break-after:auto}
+table{width:100%;border-collapse:collapse;table-layout:fixed}td{border:1px solid #000;padding:2px 4px;vertical-align:middle;overflow-wrap:anywhere}
+.c{text-align:center}.b{font-weight:bold}.desc{height:60mm;text-align:center;white-space:pre-line;font-size:9px;line-height:1.25}
+.ln td{height:7mm}.sig td{height:15mm;vertical-align:bottom;text-align:center}.sig span{display:inline-block;width:42%;border-top:1px solid #000;padding-top:2px}
+.obs-text{white-space:pre-line;height:auto!important;min-height:7mm}
+.p2 td{font-size:8.5px}.p2 .hd{background:#e5e7eb;font-weight:bold}.p2 .title{background:#222;color:#fff;font-size:13px;font-weight:bold;text-align:center;padding:4px}
+.p2 .item td{height:6mm}.p2 .box{text-align:center;font-size:11px}.p2 .ln td{height:7.5mm}.empty{font-style:italic}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+</style></head><body>
+<section class="page"><table><colgroup><col style="width:9%"><col style="width:12%"><col style="width:19%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"></colgroup>
+<tr><td colspan="8" class="c">SCREW - INDUSTRIA METALMECANICA LTDA</td></tr>
+<tr><td colspan="3" class="c">ORDEM DE SERVIÇO N °:</td><td colspan="5" class="c b">{{ o.os or '' }}</td></tr>
+<tr><td colspan="3" class="c">DESCRIÇÃO DA MANUTENÇÃO MECÂNICA:</td><td colspan="5" class="desc">{{ o.servico_mecanico or '' }}</td></tr>
+<tr><td colspan="3" class="c">DESCRIÇÃO DA MANUTENÇÃO ELÉTRICA:</td><td colspan="5" class="desc">{{ o.servico_eletrico or '' }}</td></tr>
+<tr><td colspan="3" class="c">EQUIPAMENTO:</td><td colspan="5" class="c b">{{ equipamento }}</td></tr>
+<tr><td class="c">TIPO:</td><td colspan="2" class="c">PREVENTIVA</td><td class="c">SETOR:</td><td colspan="4" class="c b">{{ o.setor or '' }}</td></tr>
+<tr><td colspan="3" class="c">MECÂNICO:</td><td colspan="5" class="c">{{ o.mecanico or '' }}</td></tr>
+<tr><td colspan="3" class="c">ELETRICISTA:</td><td colspan="5" class="c">{{ o.eletricista or '' }}</td></tr>
+<tr><td colspan="3" class="c">DATA OS:</td><td colspan="5" class="c">{{ data_os }}</td></tr>
+<tr><td colspan="8" class="c">ATIVIDADE ORDEM DE SERVIÇO</td></tr>
+<tr><td class="c">ETAPA</td><td colspan="3" class="c">ATIVIDADE</td><td class="c">DATA<br>INICIO</td><td class="c">HORA<br>INICIO</td><td class="c">DATA<br>CONCLUSÃO</td><td class="c">HORA<br>CONCLUSÃO</td></tr>
+<tr><td rowspan="2" class="c">1</td><td colspan="3" class="c">MANUTENÇÃO PREVENTIVA (MECÂNICA)</td><td></td><td></td><td></td><td></td></tr>
+<tr><td colspan="3" class="c">MANUTENÇÃO PREVENTIVA (ELÉTRICA)</td><td></td><td></td><td></td><td></td></tr>
+<tr><td colspan="8">OBSERVAÇÃO&nbsp; OPERACIONAL:</td></tr>
+{% if observacao %}<tr class="ln"><td colspan="8" class="obs-text">{{ observacao }}</td></tr>{% for _ in range(5) %}<tr class="ln"><td colspan="8"></td></tr>{% endfor %}
+{% else %}{% for _ in range(6) %}<tr class="ln"><td colspan="8"></td></tr>{% endfor %}{% endif %}
+<tr class="sig"><td colspan="8"><span>EXECUTANTE(S)</span></td></tr>
+<tr><td colspan="6">ANÁLISE DE RISCO E OBSERVAÇÃO ADMINISTRATIVA</td><td colspan="2" class="c">NUMERO DA OS CORRETIVA</td></tr>
+{% for _ in range(3) %}<tr class="ln"><td colspan="6"></td><td colspan="2"></td></tr>{% endfor %}
+<tr><td colspan="6">EXECUTANTE DA ANALISE:DE RISCO:</td><td colspan="2"></td></tr></table></section>
+
+<section class="page p2"><table><colgroup><col style="width:46%"><col style="width:5%"><col style="width:7%"><col style="width:42%"></colgroup>
+<tr><td colspan="4" class="c b">SCREW - INDÚSTRIA METALMECÂNICA LTDA</td></tr>
+<tr><td colspan="4" class="title">ORDEM DE SERVIÇO Nº {{ o.os or '' }}</td></tr>
+<tr><td colspan="4" class="b">SETOR: {{ o.setor or '' }} &nbsp; | &nbsp; EQUIPAMENTO: {{ equipamento }}</td></tr>
+{% for parte in partes %}
+<tr class="hd"><td class="hd">PARTE {{ parte.nome }} / ITENS DE VERIFICAÇÃO</td><td class="hd c">OK</td><td class="hd c">NÃO OK</td><td class="hd">Se NÃO OK, especifique o motivo / Observações adicionais</td></tr>
+{% for item in parte.itens %}<tr class="item"><td>{{ item }}</td><td class="box">☐</td><td class="box">☐</td><td></td></tr>
+{% else %}<tr><td colspan="4" class="empty">Nenhum item {{ parte.adjetivo }} mapeado para esta máquina.</td></tr>{% endfor %}
+<tr><td colspan="2" class="b">EXECUTANTE ({{ parte.quem }}):</td><td colspan="2" class="b">ASSINATURA:</td></tr>
+<tr><td colspan="2">DATA INÍCIO: ____/____/______ &nbsp; HORA INÍCIO: ____:____</td><td colspan="2">DATA CONCLUSÃO: ____/____/______ &nbsp; HORA CONCLUSÃO: ____:____</td></tr>
+<tr><td colspan="4" class="hd">OBSERVAÇÕES / ANOTAÇÕES TÉCNICAS (PARTE {{ parte.nome }})</td></tr>
+{% for _ in range(7) %}<tr class="ln"><td colspan="4"></td></tr>{% endfor %}
+{% endfor %}
+</table></section>
+{% if auto_print %}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300))</script>{% endif %}
+</body></html>

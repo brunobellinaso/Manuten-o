@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block title %}Novo PDCA de Treinamento{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>📝 Registrar PDCA de Treinamento</h2>
+  <a href="{{ url_for('treinamento.lista') }}" class="btn btn-outline">← Voltar</a>
+</div>
+
+<form method="POST" style="max-width:720px">
+
+  <!-- ── Dados do Treinamento ── -->
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-header">Dados do Treinamento</div>
+    <div style="padding:1rem">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+        <div class="form-group" style="margin-bottom:0">
+          <label>Data do Treinamento <span style="color:red">*</span></label>
+          <input type="date" name="data_treinamento" class="form-control" value="{{ hoje }}" required>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Instrutor <span style="color:red">*</span></label>
+          <select name="instrutor_id" class="form-control" required>
+            <option value="">— Selecione —</option>
+            {% for c in colaboradores %}
+            <option value="{{ c.id }}">{{ c.nome }}{% if c.cargo %} — {{ c.cargo }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem">
+        <div class="form-group" style="margin-bottom:0">
+          <label>Carga Horária</label>
+          <input type="text" name="carga_horaria" class="form-control"
+                 placeholder="Ex: 1h, 0,50, 2 horas">
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Revisão do Doc / Instrução</label>
+          <input type="text" name="revisao_doc" class="form-control"
+                 placeholder="Ex: 38, Rev. 02">
+        </div>
+      </div>
+      <div class="form-group" style="margin-top:1rem;margin-bottom:0">
+        <label>Descrição do Treinamento / Conteúdo abordado</label>
+        <textarea name="observacoes" class="form-control" rows="3"
+          placeholder="Descreva os tópicos abordados, procedimentos revisados, documento ou instrução de trabalho referenciada, etc."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Participantes ── -->
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+      <span>Participantes Treinados <span style="color:red">*</span></span>
+      <span id="cnt-treinados" style="font-size:.8rem;color:#64748b;font-weight:400"></span>
+    </div>
+    <div style="padding:.75rem 1rem">
+      <input type="text" id="busca-treinados" class="form-control" style="margin-bottom:.6rem"
+             placeholder="🔍 Buscar colaborador..." oninput="filtrar('treinados')">
+      <div id="lista-treinados"
+           style="max-height:260px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:.375rem;padding:.35rem .5rem">
+        {% for c in colaboradores %}
+        <label class="check-item" data-nome="{{ c.nome|lower }}{% if c.cargo %} {{ c.cargo|lower }}{% endif %}"
+               style="display:flex;align-items:center;gap:.5rem;padding:.3rem .4rem;cursor:pointer;border-radius:3px">
+          <input type="checkbox" name="treinados[]" value="{{ c.id }}"
+                 onchange="atualizarContador('treinados')" style="flex-shrink:0">
+          <span style="font-size:.88rem">
+            <strong>{{ c.nome }}</strong>
+            {% if c.cargo %}<span style="color:#94a3b8;font-size:.78rem"> — {{ c.cargo }}</span>{% endif %}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <div style="margin-top:.4rem;display:flex;gap:.5rem">
+        <button type="button" onclick="selecionarVisiveis('treinados', true)"
+                class="btn btn-xs btn-outline">Marcar visíveis</button>
+        <button type="button" onclick="selecionarVisiveis('treinados', false)"
+                class="btn btn-xs btn-outline">Desmarcar visíveis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Equipamentos ── -->
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+      <span>Equipamentos Abordados <span style="color:red">*</span></span>
+      <span id="cnt-equipamentos" style="font-size:.8rem;color:#64748b;font-weight:400"></span>
+    </div>
+    <div style="padding:.75rem 1rem">
+      <input type="text" id="busca-equipamentos" class="form-control" style="margin-bottom:.6rem"
+             placeholder="🔍 Buscar TAG ou nome..." oninput="filtrar('equipamentos')">
+      <div id="lista-equipamentos"
+           style="max-height:260px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:.375rem;padding:.35rem .5rem">
+        {% for eq in equipamentos %}
+        <label class="check-item" data-nome="{{ eq.codigo|lower }} {{ eq.nome|lower }}{% if eq.setor_nome %} {{ eq.setor_nome|lower }}{% endif %}"
+               style="display:flex;align-items:center;gap:.5rem;padding:.3rem .4rem;cursor:pointer;border-radius:3px">
+          <input type="checkbox" name="equipamentos[]" value="{{ eq.id }}"
+                 onchange="atualizarContador('equipamentos')" style="flex-shrink:0">
+          <span style="font-size:.88rem">
+            <strong style="font-family:monospace;color:#1e3a8a">{{ eq.codigo|cod_curto }}</strong>
+            — {{ eq.nome }}
+            {% if eq.setor_nome %}<span style="color:#94a3b8;font-size:.78rem"> · {{ eq.setor_nome }}</span>{% endif %}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <div style="margin-top:.4rem;display:flex;gap:.5rem">
+        <button type="button" onclick="selecionarVisiveis('equipamentos', true)"
+                class="btn btn-xs btn-outline">Marcar visíveis</button>
+        <button type="button" onclick="selecionarVisiveis('equipamentos', false)"
+                class="btn btn-xs btn-outline">Desmarcar visíveis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Ações ── -->
+  <div style="display:flex;gap:1rem;align-items:center;margin-bottom:2rem">
+    <button type="submit" class="btn btn-primary">💾 Registrar PDCA</button>
+    <a href="{{ url_for('treinamento.lista') }}" class="btn btn-outline">Cancelar</a>
+    <span style="font-size:.8rem;color:#94a3b8">Número gerado automaticamente no formato XXXX-AA</span>
+  </div>
+
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filtrar(grupo) {
+  var termo = document.getElementById('busca-' + grupo).value.toLowerCase().trim();
+  var lista  = document.getElementById('lista-' + grupo);
+  lista.querySelectorAll('.check-item').forEach(function(el) {
+    var match = !termo || el.dataset.nome.includes(termo);
+    el.style.display = match ? 'flex' : 'none';
+  });
+}
+
+function selecionarVisiveis(grupo, marcar) {
+  var lista = document.getElementById('lista-' + grupo);
+  lista.querySelectorAll('.check-item').forEach(function(el) {
+    if (el.style.display !== 'none') {
+      el.querySelector('input[type="checkbox"]').checked = marcar;
+    }
+  });
+  atualizarContador(grupo);
+}
+
+function atualizarContador(grupo) {
+  var lista = document.getElementById('lista-' + grupo);
+  var total    = lista.querySelectorAll('input[type="checkbox"]').length;
+  var marcados = lista.querySelectorAll('input[type="checkbox"]:checked').length;
+  var cnt = document.getElementById('cnt-' + grupo);
+  if (cnt) {
+    cnt.textContent = marcados > 0
+      ? marcados + ' de ' + total + ' selecionado' + (marcados !== 1 ? 's' : '')
+      : total + ' disponíve' + (total !== 1 ? 'is' : 'l');
+    cnt.style.color = marcados > 0 ? '#166534' : '#64748b';
+    cnt.style.fontWeight = marcados > 0 ? '700' : '400';
+  }
+}
+
+// Inicializar contadores
+document.addEventListener('DOMContentLoaded', function() {
+  ['treinados', 'equipamentos'].forEach(atualizarContador);
+  // Hover suave nos itens
+  document.querySelectorAll('.check-item').forEach(function(el) {
+    el.addEventListener('mouseenter', function() { this.style.background = '#f8fafc'; });
+    el.addEventListener('mouseleave', function() { this.style.background = ''; });
+  });
+});
+</script>
+{% endblock %}

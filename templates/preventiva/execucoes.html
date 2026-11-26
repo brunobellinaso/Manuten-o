@@ -1,0 +1,298 @@
+{% extends 'base.html' %}
+{% block title %}Execuções Preventivas{% endblock %}
+
+{% block head %}
+<style>
+.filter-chip {
+  display: inline-flex; align-items: center; gap: .3rem;
+  background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;
+  border-radius: 999px; padding: .15rem .6rem; font-size: .75rem; font-weight: 600;
+}
+.filter-chip a { color: #1e40af; text-decoration: none; font-weight: 700; margin-left: .15rem; }
+.filter-chip a:hover { color: #dc2626; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h2>🔧 Execuções de Manutenção Preventiva</h2>
+  <a href="{{ url_for('preventiva.lista') }}" class="btn btn-secondary">← Planos</a>
+</div>
+
+<!-- Filtros -->
+<div class="card filter-bar">
+  <form method="GET" class="filter-form" id="frmFiltro">
+
+    <!-- Busca livre -->
+    <input type="text" name="busca" class="form-control" style="min-width:200px"
+           placeholder="Buscar equipamento ou plano..." value="{{ busca_f }}">
+
+    <!-- Equipamento -->
+    <div style="position:relative;min-width:200px" id="eqWrap">
+      {% set eq_label = '' %}
+      {% for e in equipamentos_lista %}{% if e.id|string == eq_id_f %}{% set eq_label = e.codigo ~ ' — ' ~ e.nome %}{% endif %}{% endfor %}
+      <input type="text" id="eqSearch" class="form-control" autocomplete="off"
+             placeholder="Filtrar equipamento..." value="{{ eq_label }}">
+      <input type="hidden" name="eq_id" id="eqHidden" value="{{ eq_id_f }}">
+      <div id="eqDrop" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;
+           border:1px solid #cbd5e1;border-radius:6px;max-height:220px;overflow-y:auto;
+           z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.12)">
+        <div class="eq-opt" data-id="" data-txt=""
+             style="padding:6px 10px;cursor:pointer;font-size:.82rem;color:#64748b">
+          — Todos equipamentos —
+        </div>
+        {% for e in equipamentos_lista %}
+        <div class="eq-opt" data-id="{{ e.id }}" data-txt="{{ e.codigo|cod_curto }} — {{ e.nome }}"
+             style="padding:6px 10px;cursor:pointer;font-size:.82rem">
+          {{ e.codigo|cod_curto }} — {{ e.nome }}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Plano (só aparece se equipamento selecionado) -->
+    {% if planos_lista %}
+    <select name="plano_id" class="form-control" style="min-width:180px">
+      <option value="">Todos os planos</option>
+      {% for p in planos_lista %}
+      <option value="{{ p.id }}" {% if p.id|string == plano_id_f %}selected{% endif %}>{{ p.nome }}</option>
+      {% endfor %}
+    </select>
+    {% else %}
+    <input type="hidden" name="plano_id" value="">
+    {% endif %}
+
+    <!-- Status -->
+    <select name="status" class="form-control" style="min-width:160px">
+      <option value="">Todos os status</option>
+      <option value="executada"  {% if status_f=='executada'  %}selected{% endif %}>Aguardando Validação</option>
+      <option value="validada"   {% if status_f=='validada'   %}selected{% endif %}>Validada</option>
+      <option value="reprovada"  {% if status_f=='reprovada'  %}selected{% endif %}>Reprovada</option>
+    </select>
+
+    <!-- Período -->
+    <input type="date" name="data_ini" class="form-control" style="width:140px"
+           value="{{ data_ini_f }}" title="Data inicial">
+    <input type="date" name="data_fim" class="form-control" style="width:140px"
+           value="{{ data_fim_f }}" title="Data final">
+
+    <button type="submit" class="btn btn-primary">Filtrar</button>
+    <a href="{{ url_for('preventiva.execucoes') }}" class="btn btn-secondary">Limpar</a>
+  </form>
+</div>
+
+<!-- Chips dos filtros ativos -->
+{% set tem_filtro = busca_f or eq_id_f or plano_id_f or status_f or data_ini_f or data_fim_f %}
+{% if tem_filtro %}
+<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.75rem;align-items:center">
+  <span style="font-size:.78rem;color:#64748b">Filtros:</span>
+  {% if busca_f %}
+  <span class="filter-chip">Busca: "{{ busca_f }}" <a href="{{ url_for('preventiva.execucoes', eq_id=eq_id_f, plano_id=plano_id_f, status=status_f, data_ini=data_ini_f, data_fim=data_fim_f) }}">✕</a></span>
+  {% endif %}
+  {% if eq_id_f %}
+  {% for e in equipamentos_lista %}{% if e.id|string == eq_id_f %}
+  <span class="filter-chip">Equip: {{ e.codigo|cod_curto }} <a href="{{ url_for('preventiva.execucoes', busca=busca_f, status=status_f, data_ini=data_ini_f, data_fim=data_fim_f) }}">✕</a></span>
+  {% endif %}{% endfor %}
+  {% endif %}
+  {% if plano_id_f %}
+  {% for p in planos_lista %}{% if p.id|string == plano_id_f %}
+  <span class="filter-chip">Plano: {{ p.nome }} <a href="{{ url_for('preventiva.execucoes', busca=busca_f, eq_id=eq_id_f, status=status_f, data_ini=data_ini_f, data_fim=data_fim_f) }}">✕</a></span>
+  {% endif %}{% endfor %}
+  {% endif %}
+  {% if status_f %}
+  <span class="filter-chip">Status: {{ status_f|title }} <a href="{{ url_for('preventiva.execucoes', busca=busca_f, eq_id=eq_id_f, plano_id=plano_id_f, data_ini=data_ini_f, data_fim=data_fim_f) }}">✕</a></span>
+  {% endif %}
+  {% if data_ini_f or data_fim_f %}
+  <span class="filter-chip">
+    Período: {{ data_ini_f|replace('-','/') if data_ini_f else '…' }} → {{ data_fim_f|replace('-','/') if data_fim_f else '…' }}
+    <a href="{{ url_for('preventiva.execucoes', busca=busca_f, eq_id=eq_id_f, plano_id=plano_id_f, status=status_f) }}">✕</a>
+  </span>
+  {% endif %}
+  <span style="font-size:.78rem;color:#64748b;margin-left:.25rem">{{ execucoes|length }} resultado(s)</span>
+</div>
+{% endif %}
+
+<!-- Tabela -->
+<div class="card">
+  <table class="table table-hover">
+    <thead>
+      <tr>
+        <th>Equipamento</th>
+        <th>Plano</th>
+        <th>Executor</th>
+        <th>Data Exec.</th>
+        <th>Horímetro</th>
+        <th>Status</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ep in execucoes %}
+      <tr>
+        <td><code>{{ ep.codigo|cod_curto }}</code> {{ ep.eq_nome }}</td>
+        <td>
+          <strong>{{ ep.plano_nome }}</strong>
+          {% if ep.descricao and 'histórico' in ep.descricao|lower %}
+          <br><span style="font-size:.72rem;background:#f5f3ff;color:#7c3aed;border-radius:3px;padding:0 5px">📋 Importado</span>
+          {% endif %}
+        </td>
+        <td>{{ ep.executor_nome or '—' }}</td>
+        <td>{{ ep.data_execucao|br_date }}</td>
+        <td>
+          {% if ep.leitura_horimetro %}
+          <strong>{{ '%.1f'|format(ep.leitura_horimetro) }}h</strong>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if ep.status == 'executada' %}
+          <span class="badge badge-warning">Aguard. Validação</span>
+          {% elif ep.status == 'validada' %}
+          <span class="badge badge-success">Validada</span>
+          {% elif ep.status == 'reprovada' %}
+          <span class="badge badge-danger">Reprovada</span>
+          {% endif %}
+        </td>
+        <td style="white-space:nowrap">
+          {% if ep.status == 'executada' %}
+          <a href="{{ url_for('preventiva.validar_execucao', exec_id=ep.id) }}" class="btn btn-sm btn-success">Validar</a>
+          {% endif %}
+          <a href="{{ url_for('preventiva.execucoes', eq_id=ep.equipamento_id) }}"
+             class="btn btn-sm btn-outline" title="Ver só este equipamento" style="font-size:.72rem">⊙</a>
+          {% if session['user_papel'] == 'admin' %}
+          <button type="button" class="btn btn-sm btn-outline" title="Editar registro"
+                  style="color:#2563eb"
+                  onclick="abrirEditarExec(this)"
+                  data-id="{{ ep.id }}"
+                  data-data="{{ ep.data_execucao }}"
+                  data-status="{{ ep.status }}"
+                  data-horimetro="{{ ep.leitura_horimetro if ep.leitura_horimetro else '' }}"
+                  data-descricao="{{ ep.descricao|e if ep.descricao else '' }}">✏️</button>
+          <form method="POST" action="{{ url_for('preventiva.execucao_excluir', exec_id=ep.id) }}"
+                style="display:inline"
+                onsubmit="return confirm('Excluir este registro de execução?\nEsta ação não pode ser desfeita.')">
+            <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626" title="Excluir">🗑</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-center text-muted" style="padding:2rem">
+        Nenhuma execução encontrada.
+        {% if tem_filtro %}
+        <br><a href="{{ url_for('preventiva.execucoes') }}" class="btn btn-sm btn-outline" style="margin-top:.5rem">Limpar filtros</a>
+        {% endif %}
+      </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if session['user_papel'] == 'admin' %}
+<div id="modalEditExec"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;
+            align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;padding:1.5rem;max-width:500px;width:93%;
+              max-height:92vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.1rem">
+      <h3 style="margin:0;font-size:1.05rem">✏️ Editar Registro de Execução</h3>
+      <button onclick="fecharEditarExec()"
+              style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:#64748b;line-height:1">✕</button>
+    </div>
+    <form id="frmEditExec" method="POST" action="#">
+      <div class="form-group">
+        <label>Data de execução</label>
+        <input type="date" name="data_execucao" id="editDataExec" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status" id="editStatus" class="form-control">
+          <option value="executada">Aguardando Validação</option>
+          <option value="validada">Validada</option>
+          <option value="reprovada">Reprovada</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Leitura do horímetro (h) <small class="text-muted">— deixe vazio para remover</small></label>
+        <input type="number" name="leitura_horimetro" id="editHorimetro"
+               class="form-control" step="0.1" min="0" placeholder="ex: 1250.5">
+      </div>
+      <div class="form-group">
+        <label>Descrição / observações</label>
+        <textarea name="descricao" id="editDescricao" class="form-control"
+                  rows="4" style="resize:vertical"></textarea>
+      </div>
+      <div style="display:flex;gap:.75rem;justify-content:flex-end;margin-top:1.25rem">
+        <button type="button" onclick="fecharEditarExec()" class="btn btn-secondary">Cancelar</button>
+        <button type="submit" class="btn btn-primary">💾 Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ── Autocomplete de equipamento ── */
+var eqSearch = document.getElementById('eqSearch');
+var eqHidden = document.getElementById('eqHidden');
+var eqDrop   = document.getElementById('eqDrop');
+var opts     = eqDrop.querySelectorAll('.eq-opt');
+
+eqSearch.addEventListener('input', function() {
+  var v = this.value.toLowerCase();
+  var any = false;
+  opts.forEach(function(o) {
+    var show = !v || o.textContent.toLowerCase().includes(v);
+    o.style.display = show ? '' : 'none';
+    if (show) any = true;
+  });
+  eqDrop.style.display = any ? '' : 'none';
+  if (!this.value) { eqHidden.value = ''; }
+});
+
+eqSearch.addEventListener('focus', function() {
+  opts.forEach(function(o) { o.style.display = ''; });
+  eqDrop.style.display = '';
+});
+
+document.addEventListener('click', function(e) {
+  if (!document.getElementById('eqWrap').contains(e.target)) {
+    eqDrop.style.display = 'none';
+  }
+});
+
+opts.forEach(function(o) {
+  o.addEventListener('mousedown', function(e) {
+    e.preventDefault();
+    eqSearch.value = this.dataset.txt;
+    eqHidden.value = this.dataset.id;
+    eqDrop.style.display = 'none';
+    /* Se selecionou equipamento, resubmete para carregar planos desse equip */
+    if (this.dataset.id) {
+      document.getElementById('frmFiltro').submit();
+    }
+  });
+});
+
+/* ── Modal editar execução (admin) ── */
+var _baseUrlEditar = "{{ url_for('preventiva.execucao_editar', exec_id=0) }}";
+
+function abrirEditarExec(btn) {
+  var id = btn.dataset.id;
+  document.getElementById('frmEditExec').action = _baseUrlEditar.replace('/0/', '/' + id + '/');
+  document.getElementById('editDataExec').value    = btn.dataset.data;
+  document.getElementById('editStatus').value      = btn.dataset.status;
+  document.getElementById('editHorimetro').value   = btn.dataset.horimetro;
+  document.getElementById('editDescricao').value   = btn.dataset.descricao;
+  document.getElementById('modalEditExec').style.display = 'flex';
+}
+
+function fecharEditarExec() {
+  document.getElementById('modalEditExec').style.display = 'none';
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') fecharEditarExec();
+});
+</script>
+{% endblock %}
